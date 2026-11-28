@@ -1,77 +1,24 @@
-# Deploy: check -> API (FastAPI Cloud) -> Web (Netlify).
+# Main kontrolü: main'e her push'ta ci.yml'deki kontroller (lint, typecheck, test) çalışır.
 #
-# Gereken GitHub secrets (repoya sır girilmez, kural #4):
-#   FASTAPI_CLOUD_TOKEN   - FastAPI Cloud deploy token (365 gün; `fastapi cloud setup-ci` üretir)
-#   FASTAPI_CLOUD_APP_ID  - FastAPI Cloud uygulama ID'si (dashboard'daki UUID)
-#   NETLIFY_AUTH_TOKEN    - Netlify kişisel erişim token'ı
-#   NETLIFY_SITE_ID       - Netlify site ID'si
-# Gereken GitHub variable:
-#   NEXT_PUBLIC_API_URL   - API prod adresi, ör. https://<app>.fastapicloud.dev (build-time inline edilir)
-#
-# Not: `uv run fastapi cloud setup-ci` bu secrets'ları otomatik yazar ve kendi
-# deploy.yml taslağını üretir; o taslak bu dosyayla birleştirilir (FastAPI Cloud
-# docs: Advanced Features > Deploy Tokens > GitHub Actions Example).
+# Deploy bu iş akışında YAPILMAZ; platformlar repoya doğrudan bağlıdır:
+#   - API: FastAPI Cloud GitHub entegrasyonu (Root Directory: apps/api), main'e push'ta deploy eder.
+#   - Web: Netlify GitHub entegrasyonu (netlify.toml), main'e push'ta derler, PR'lar için önizleme açar.
+# Netlify ücretsiz planı yalnızca site sahibinin commit'lerini derler: ekip PR açar, PR'ı
+# repo sahibi birleştirir (birleştirme commit'i onun adına olur).
 
-name: Deploy
+name: Main
 
 on:
   push:
     branches: [main]
-  pull_request:
+
+permissions:
+  contents: read
 
 jobs:
-  check:
-    name: Check (lint + typecheck + test)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
-        with:
-          version: "latest-known"
-      - run: npm ci
-      - run: npm run check # turbo: api ruff+pyright+pytest, web eslint+tsc
-
-  deploy-api:
-    name: Deploy API (FastAPI Cloud)
-    needs: check
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
-        with:
-          version: "latest-known"
-      - name: Deploy to FastAPI Cloud
-        working-directory: apps/api
-        run: uv run fastapi deploy
-        env:
-          FASTAPI_CLOUD_TOKEN: ${{ secrets.FASTAPI_CLOUD_TOKEN }}
-          FASTAPI_CLOUD_APP_ID: ${{ secrets.FASTAPI_CLOUD_APP_ID }}
-
-  deploy-web:
-    name: Deploy Web (Netlify)
-    needs: [check, deploy-api]
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    # Not: Netlify'in GitHub App entegrasyonu da bağlıysa main push'u iki kez deploy
-    # eder; Netlify UI'da prod branch auto-deploy'ı kapatın ya da bu job'ı silin
-    # (PR preview'lar GitHub App'ten gelir, bu job'dan değil).
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Deploy to Netlify
-        run: npx netlify-cli deploy --build --prod --site "$NETLIFY_SITE_ID" --auth "$NETLIFY_AUTH_TOKEN"
-        env:
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+  ci:
+    name: ci
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      pull-requests: read

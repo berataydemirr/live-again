@@ -17,7 +17,7 @@ Netlify (apps/web)  ──HTTP──►  FastAPI Cloud (apps/api, Hobby)  ──
 ## Deploy topolojisi
 
 - **Web:** Netlify (`netlify.toml` kökünde). Build monorepo kökünden koşar (`npm ci && npx turbo build --filter=web`), `NEXT_PUBLIC_API_URL` build-time inline edilir. PR'lar preview alır.
-- **API:** FastAPI Cloud Hobby (Nano, kart yok). Root Directory `apps/api`, `max replicas = 1`. Deploy GitHub Actions ile: `.github/workflows/deploy.yml` önce `npm run check`'i koşar, sonra API'yi (FastAPI Cloud deploy token) ve web'i (Netlify CLI) yayınlar.
+- **API:** FastAPI Cloud Hobby (Nano, kart yok). Root Directory `apps/api`, `max replicas = 1`. Deploy FastAPI Cloud'un GitHub entegrasyonuyla main'e push'ta yapılır; web'i Netlify'ın GitHub entegrasyonu derler. GitHub Actions yalnızca kontrolleri çalıştırır.
 - **Medya:** `objectstore.py` R2 değişkenleri doluysa üretilen medyayı Cloudflare R2'ye yükler (anahtar `media/<memory_id>/<ad>`, egress kaydı yazılır). Kapalıysa her şey yerelde `/media` altında kalır — yerel davranış değişmez.
 - Detaylı veri akışı: [`kvkk.md`](kvkk.md).
 

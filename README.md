@@ -81,12 +81,12 @@ Netlify (web) ──► FastAPI Cloud (API, Hobby) ──► fal.ai
 | API | FastAPI Cloud Hobby | `apps/api` içinde `uv run fastapi deploy`; Root Directory `apps/api`, max replicas `1`; env: `FAL_KEY`, `CORS_ORIGINS=<netlify adresi>`, `R2_*`, `LOG_LEVEL=INFO` |
 | Medya arşivi | Cloudflare R2 | Private bucket + public (`r2.dev`) erişim; API token değerleri FastAPI Cloud env'ine girilir (`R2_*`) |
 
-CI/CD: GitHub push'unda `.github/workflows/deploy.yml` önce `npm run check` koşar, sonra main'de API'yi (FastAPI Cloud deploy token) ve web'i (Netlify CLI) yayınlar. Gereken secrets: `FASTAPI_CLOUD_TOKEN` + `FASTAPI_CLOUD_APP_ID` (`apps/api` içinde `uv run fastapi cloud setup-ci` üretir), `NETLIFY_AUTH_TOKEN` + `NETLIFY_SITE_ID`, variable `NEXT_PUBLIC_API_URL`.
+CI/CD: Deploy'u platformlar kendisi yapar: FastAPI Cloud ve Netlify repoya doğrudan bağlıdır, main'e push'ta yayınlar. GitHub Actions yalnızca kontrolleri çalıştırır (`ci.yml` PR'larda, `deploy.yml` main'de). Netlify ücretsiz planı sadece site sahibinin commit'lerini derler: ekip PR açar, PR'ı repo sahibi birleştirir.
 
-Ekip linkleri (ilk deploy sonrası doldurulur):
+Ekip linkleri:
 
-- Web: `https://<site>.netlify.app`
-- API docs: `https://<app>.fastapicloud.dev/docs`
+- Web: https://live-again.netlify.app
+- API docs: https://live-again-main.fastapicloud.dev/docs
 
 Deployed API'de kayıtlar replika restart'ında silinir (medya R2'de kalır); bilinen kısıtlar için [`docs/architecture.md`](docs/architecture.md), veri akışı için [`docs/kvkk.md`](docs/kvkk.md). Uzun işler için `.github/workflows/keep-warm.yml` opsiyoneldir (repo değişkenleriyle açılır).
 
