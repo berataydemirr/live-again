@@ -57,7 +57,25 @@ class Finding(BaseModel):
     count: int
 
 
+class InterviewSegment(BaseModel):
+    start: float
+    end: float
+    text: str
+
+
+class InterviewCandidate(BaseModel):
+    memory_id: str = ""
+    title: str
+    summary: str
+    segments: list[int]
+    contradictions: list[str] = []
+
+
 class MemoryInput(BaseModel):
+    segments: list[InterviewSegment] = []
+    candidates: list[InterviewCandidate] = []
+    processing_seconds: float = 0
+
     id: str
     kind: InputKind
     speaker: Speaker | None = None

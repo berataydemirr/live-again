@@ -48,3 +48,31 @@ export const restore = (text: string, tokens: Record<string, string> = {}) =>
   Object.entries(tokens)
     .sort((a, b) => b[0].length - a[0].length)
     .reduce((t, [k, v]) => t.split(k).join(v), text)
+
+export async function uploadInterview(
+  mid: string,
+  file: File,
+  speaker: string,
+  local: boolean
+) {
+  if (!file.size || file.size > 128 * 1024 * 1024)
+    throw new Error("1 bayt ile 128 MB arasında bir kayıt seçin.")
+  const bytes = await crypto.subtle.digest("SHA-256", await file.arrayBuffer())
+  const digest = Array.from(new Uint8Array(bytes), (b) =>
+    b.toString(16).padStart(2, "0")
+  ).join("")
+  const key = ["ses", mid, digest, speaker, local].join(":")
+  const upload = localStorage.getItem(key) ?? crypto.randomUUID()
+  localStorage.setItem(key, upload)
+  const path = `/api/memories/${mid}/uploads/${upload}`
+  let offset = await api<number>(path)
+  while (offset < file.size) {
+    const form = new FormData()
+    form.append("file", file.slice(offset, offset + 2 * 1024 * 1024))
+    offset = await post<number>(`${path}?offset=${offset}`, form)
+  }
+  const result = await post<Memory>(
+    `${path}/finish?digest=${digest}&speaker=${speaker}&audio_mode=${local ? "local" : "auto"}`
+  )
+  return result
+}

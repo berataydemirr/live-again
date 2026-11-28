@@ -1,10 +1,14 @@
 import asyncio
+import hashlib
+from pathlib import Path
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 
 from app.core import objectstore, store
+from app.core.config import get_settings
 from app.integrations.fal.registry import ALL
 from app.pipeline import ambient, film, ingest, jobs, memory, speech, visuals
 from app.pipeline.dream import BLUR_LABELS
@@ -129,11 +133,75 @@ async def add_file(
     person = store.get_person(m.person_id)
     if kind == "audio" and (not person or (audio_mode != "local" and not person.consent.audio)):
         raise HTTPException(403, "Yerel dökümü seçin veya kişi kartında ses gönderimine onay verin")
-    data = await file.read()
+    data = await file.read(AUDIO_LIMIT + 1) if kind == "audio" else await file.read()
+    if kind == "audio" and len(data) > AUDIO_LIMIT:
+        raise HTTPException(413, "Kayıt sınırı 128 MB.")
     name = file.filename or "girdi"
     return await _start(
         mid, "girdi", lambda: ingest.add_file(mid, kind, name, data, person, audio_mode, speaker)
     )
+
+
+AUDIO_LIMIT = 128 * 1024 * 1024
+CHUNK_SIZE = 2 * 1024 * 1024
+
+
+def _upload_path(mid: str, upload: UUID) -> Path:
+    _memory(mid)
+    directory = get_settings().data_dir / "audio-uploads" / mid
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory / upload.hex
+
+
+@router.get("/memories/{mid}/uploads/{upload}")
+def upload_offset(mid: str, upload: UUID) -> int:
+    existing = next((i for i in _memory(mid).inputs if i.id == upload.hex), None)
+    if existing and existing.file:
+        return store.media_path(existing.file).stat().st_size
+    path = _upload_path(mid, upload)
+    return path.stat().st_size if path.exists() else 0
+
+
+@router.post("/memories/{mid}/uploads/{upload}")
+async def upload_chunk(
+    mid: str, upload: UUID, offset: int, file: Annotated[UploadFile, File()]
+) -> int:
+    path = _upload_path(mid, upload)
+    data = await file.read(CHUNK_SIZE + 1)
+    if not data or len(data) > CHUNK_SIZE or offset + len(data) > AUDIO_LIMIT:
+        raise HTTPException(413, "Parça sınırı 2 MB, kayıt sınırı 128 MB.")
+    # Tek süreçli yerel API: boyut kontrolü ile yazma arasında await yok.
+    with path.open("ab") as stream:
+        if stream.tell() != offset:
+            raise HTTPException(409, "Yükleme konumu değişti. Tekrar deneyin.")
+        stream.write(data)
+        return stream.tell()
+
+
+@router.post("/memories/{mid}/uploads/{upload}/finish")
+async def finish_upload(
+    mid: str, upload: UUID, digest: str, speaker: Speaker, audio_mode: AudioMode
+) -> Memory:
+    m = _memory(mid)
+    if any(item.id == upload.hex for item in m.inputs):
+        return m
+    person = store.get_person(m.person_id)
+    if not person or (audio_mode != "local" and not person.consent.audio):
+        raise HTTPException(403, "Ses gönderimi için onay gerekli.")
+    path = _upload_path(mid, upload)
+    if not path.is_file():
+        raise HTTPException(404, "Yüklenen kayıt bulunamadı.")
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise HTTPException(409, "Dosya özeti uyuşmuyor.")
+
+    async def process() -> None:
+        await ingest.add_file(
+            mid, "audio", "kayit.audio", data, person, audio_mode, speaker, input_id=upload.hex
+        )
+        path.unlink(missing_ok=True)
+
+    return await _start(mid, "girdi", process)
 
 
 @router.post("/memories/{mid}/card")
