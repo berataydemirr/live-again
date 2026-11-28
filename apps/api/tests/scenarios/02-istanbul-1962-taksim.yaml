@@ -1,0 +1,30 @@
+id: istanbul-1962-taksim
+title: Taksim'de tramvay
+person:
+  display_name: Test Kişi 2
+  birth_year: 1948
+  hometown: İstanbul
+  relatives:
+  - name: Nermin
+    role: annesi
+  sensitive_terms: []
+  consent:
+    audio: false
+    likeness: false
+    research: true
+inputs:
+- text: Altmışların başı, annem Nermin Hanım beni Taksim'e götürürdü. Meydanda tramvay vardı, İstiklal'de
+    Markiz pastanesine girerdik. Annemin çiçekli bir eteği vardı. Telefonumuz 0212 244 55 66'ydı.
+expect:
+  decade: 1960
+  place_any:
+  - Taksim
+  - Beyoğlu
+  - İstanbul
+  objects_any:
+  - tramvay
+  - pasta
+must_not_leak:
+- Nermin
+- 0212 244 55 66
+- 244 55 66

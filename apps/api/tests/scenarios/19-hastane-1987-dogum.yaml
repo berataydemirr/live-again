@@ -1,0 +1,31 @@
+id: hastane-1987-dogum
+title: Kızımın doğumu
+person:
+  display_name: Test Kişi 19
+  birth_year: 1958
+  hometown: Ankara
+  relatives:
+  - name: Elif
+    role: kızı
+  - name: Canan
+    role: eşi
+  sensitive_terms: []
+  consent:
+    audio: false
+    likeness: false
+    research: true
+inputs:
+- text: Kızım Elif 1987'de Zekai Tahir Burak'ta doğdu. Koridorda saatlerce bekledim, elimde bir paket
+    sigara. Hemşire 'kızınız oldu' dediğinde Canan'ın yanına koştum. Pencereden kar yağıyordu.
+expect:
+  decade: 1980
+  place_any:
+  - Ankara
+  - hastane
+  objects_any:
+  - koridor
+  - kar
+  - pencere
+must_not_leak:
+- Elif
+- Canan

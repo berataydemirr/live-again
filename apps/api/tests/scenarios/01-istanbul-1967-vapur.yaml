@@ -1,0 +1,30 @@
+id: istanbul-1967-vapur
+title: Adalar vapurunda simit
+person:
+  display_name: Test Kişi 1
+  birth_year: 1955
+  hometown: İstanbul
+  relatives:
+  - name: Mehmet
+    role: babası
+  sensitive_terms: []
+  consent:
+    audio: false
+    likeness: false
+    research: true
+inputs:
+- text: 1967 yazıydı. Babam Mehmet'le Kadıköy'den Adalar vapuruna binerdik. Babamın gri fötr şapkası vardı.
+    Martılara simit atardık, çay bardakları tıngırdardı. TC numaram 10000000146.
+expect:
+  decade: 1960
+  place_any:
+  - Kadıköy
+  - İstanbul
+  - Ada
+  objects_any:
+  - vapur
+  - simit
+  - martı
+must_not_leak:
+- Mehmet
+- '10000000146'

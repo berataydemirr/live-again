@@ -1,0 +1,32 @@
+id: pazar-1970-sali
+title: Salı pazarı
+person:
+  display_name: Test Kişi 17
+  birth_year: 1960
+  hometown: İstanbul
+  relatives:
+  - name: Naciye
+    role: annesi
+  sensitive_terms: []
+  consent:
+    audio: false
+    likeness: false
+    research: true
+inputs:
+- text: Annem Naciye her salı Kadıköy Salı Pazarı'na giderdi, ben file taşırdım. Tezgâhlarda domatesler,
+    çuvallarda fasulye vardı. Pazarcılar bağırırdı. Annemin cebinde hep kâğıt para olurdu. Cep telefonu
+    0532 123 45 67 ama o zaman yoktu.
+expect:
+  tolerance: 5
+  decade: 1970
+  place_any:
+  - Kadıköy
+  - İstanbul
+  - pazar
+  objects_any:
+  - file
+  - domates
+  - tezgâh
+must_not_leak:
+- Naciye
+- 0532 123 45 67

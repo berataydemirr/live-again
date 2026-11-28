@@ -94,6 +94,8 @@ async def research(memory_id: str, person: Person | None) -> Research:
             )
         sources = await wikipedia.research(queries)
     corpus = "\n\n".join(f"[{s.title}] {s.extract}" for s in sources)[:7000]
+    # Kaynakta yakınlarla aynı adı taşıyan biri geçebilir (ör. "Hüsnü"); göndermeden maskele
+    corpus = redact(corpus, person).text
     prompt = (
         f"Anı: {card.scene} Yer: {card.place}. Dönem: {card.era_label or card.era_year}.\n"
         f"Kaynaklar:\n{corpus or '(kaynak bulunamadı, genel dönem bilgisini kullan ve bunu belirt)'}\n\n"
@@ -105,8 +107,9 @@ async def research(memory_id: str, person: Person | None) -> Research:
     res = Research(
         queries=queries,
         sources=sources,
-        era_notes_en=data.get("era_notes_en", ""),
-        era_notes_tr=data.get("era_notes_tr", ""),
+        # Dönem notunda yakınla aynı adlı bir şey geçebilir (ör. "Murat 124" araba); maskele
+        era_notes_en=redact(data.get("era_notes_en", ""), person).text,
+        era_notes_tr=redact(data.get("era_notes_tr", ""), person).text,
     )
     async with store.mutate(memory_id) as mm:
         mm.research = res

@@ -22,6 +22,88 @@ Tek kaynak: `apps/api/app/integrations/fal/registry.py`. Fiyatlar fal fiyat list
 - **Montaj yerelde.** fal compose'da ses seviyesi ayarı yok. Film paketli ffmpeg ile yerelde birleştirilir: çözülerek geçiş, kısık müzik, önde anlatım. Ücretsizdir ve film dışarı çıkmaz.
 - **Zincir kırılmaz.** Müzik modeli düşerse yedek denenir, o da düşerse film müziksiz çıkar.
 
+## Text-to-image kıyası (#8)
+
+Senaryo: `istanbul-1962-taksim` ("Altmışların başı, annem beni Taksim'e götürürdü, meydanda tramvay vardı"). Aynı prompt, model başına 1 görsel, rüyamsı stil. Yeniden üretmek için: `npm run compare-models -- --scenario taksim --audit`.
+
+| Model | Süre | ~Maliyet | Yer doğruluğu | Yüz (ham → filtreli) | Gözlem |
+|---|---|---|---|---|---|
+| `google/nano-banana-2.1` | 49 sn | $0.04 | **En iyi**: Cumhuriyet Anıtı ve meydan doğru | 13 → 52 | Kalabalık uzakta, dönem arabaları ve tramvay doğru. Ana görsel için önerilen. |
+| `fal-ai/nano-banana-pro` | 66 sn | $0.15 | İyi | yüz yok | 2.1'den belirgin üstün değil, 4 kat pahalı. |
+| `krea/v2/large/text-to-image` | 35 sn | ~$0.03 | Orta (genel cadde) | 7 → 10 | En rüyamsı doku: parlama, yumuşak renk. Yüzler merkezde, görece görünür. |
+| `fal-ai/krea-2/turbo` | 37 sn | $0.008 | Orta (İstiklal'e benziyor) | 2 → yüz yok | Sığ alan derinliği yüzleri doğal olarak bulanıklaştırıyor; gizlilik açısından iyi. |
+| `fal-ai/flux-2/flash` | **2 sn** | $0.005 | Zayıf (genel Avrupa meydanı) | 11 → 6 | Çok hızlı ve ucuz, ama figürler önde ve yüzler kameraya dönük. |
+| `bytedance/seedream/v5/flash/text-to-image` | 21 sn | $0.027 | Zayıf | **274** → 94 | Yüzler net ve portre gibi. Bu kullanım için uygun değil. |
+
+**Fal Agent'ın önerisi** (aynı soruya, üretim yapmadan): ana görsel Nano Banana 2.1, sanatsal ton Krea 2 Large, dönem doğruluğu yedeği `openai/gpt-image-2`; düzeltme için Nano Banana 2.1 Edit; video için H3 Max (768P, 6 sn); STT için ElevenLabs Scribe v2 (yedek Wizper). Kıyas sonuçları ilk ikisini doğruluyor.
+
+**Yan yana sıralama** (`compare_media rank`, aynı 6 görsel tek çağrıda kıyaslandı): Krea 2 Turbo > Krea 2 Large > Nano Banana Pro > Nano Banana 2.1 > Seedream > FLUX.2 Flash. Jüri FLUX ve Seedream'de yüzlerin "çok net ve tanınabilir" olduğunu, neredeyse hepsinde tramvayda yazı/numara bulunduğunu not etti. Tekil puanların aksine bu sıralama ayırt edici; yer doğruluğunda ise Nano Banana 2.1 önde kalıyor.
+
+## Düzeltme kıyası
+
+Girdi: Nano Banana 2.1 ile üretilmiş Taksim karesi. İstek: «Annemin elinde kırmızı bir şemsiye olsun, tramvay yeşil olsun, kalabalık azalsın.» `npm run compare-media -- edit --scenario taksim`
+
+| Model | Süre | ~Maliyet | Girdiye benzerlik | Sonuç |
+|---|---|---|---|---|
+| `google/nano-banana-2.1/edit` | 28 sn | $0.04 | 95 | **3/3 istek**: şemsiye elde, tramvay yeşil, kalabalık azaldı. Stil korundu. Jüri 1. |
+| `bytedance/seedream/v5/flash/edit` | 87 sn | $0.027 | 96 | Tramvay yeşil, şemsiye açık (istenmemişti); kalabalık azalmadı. Jüri 2. |
+| `fal-ai/flux-2/edit` | 66 sn | $0.02 | 91 | Sadece tramvay değişti. Jüri 3. |
+
+## Video kıyası
+
+Girdi: vapur senaryosundan rüya filtreli kare, 6 sn, aynı hareket tarifi. `npm run compare-media -- video --scenario vapur`
+
+| Model | ~Maliyet | Titreşim | Hareket | Son karenin sapması | Gözlem |
+|---|---|---|---|---|---|
+| `minimax/h3-max-turbo/image-to-video` | $0.12 | 16.5 | 14.5 | 55 | Rüya dokusu ve sahne korunuyor, kamera kişileri yumuşakça takip ediyor. |
+| `minimax/h3-max/image-to-video` | $0.25 | 15.0 | 13.0 | 52 | Turbo ile neredeyse aynı, 2 kat pahalı. (Yüz ölçüsündeki 120 tek karelik yanlış alarm.) |
+| `fal-ai/ltx-2.3/image-to-video/fast` | $0.36 | **28.7** | 21.4 | 60 | Rüya filtresini siliyor, görüntüyü keskinleştiriyor, sahneye vinçler ekliyor. |
+
+Jüri LTX'i birinci seçti, çünkü keskinliği "detay" olarak ödüllendirdi; ölçütlerimizin (rüyamsı yumuşaklık, kaynağa sadakat) tersine. Kareler elle incelendi, karar ölçümlere ve gözleme göre verildi. **Otomatik jüri videoda tek başına güvenilir değil.**
+
+## Ses kıyası
+
+`npm run compare-media -- audio --scenario vapur`. Dosyalar rapora gömülü; müzik ve ortam sesinin kalitesi **dinlenerek değerlendirilmeli**, bu koşuda ölçülmedi.
+
+| Rol | Model | ~Maliyet | Sonuç |
+|---|---|---|---|
+| Ortam sesi | `fal-ai/mmaudio-v2/text-to-audio` | $0.008 | Üretildi. Videoya bakarak ses üreten sürümü (`mmaudio-v2`) zincirde zaten kullanılıyor. |
+| Ortam sesi | `fal-ai/stable-audio-3/small/sfx/text-to-audio` | $0.02 | Üretildi. |
+| Müzik | `fal-ai/minimax-music/v2.6` | $0.15 | **Hata: "Downstream service unavailable".** Bugün 3 denemenin 2'sinde düştü. |
+| Müzik | `fal-ai/stable-audio-25/text-to-audio` | $0.20 | Üretildi. |
+| Müzik | `fal-ai/elevenlabs/music` | $0.30 (30 sn) | Üretildi, en hızlısı. |
+
+**Anlatıcı (TTS → STT geri yazma, kelime hata oranı):** aynı 30 kelimelik Türkçe anlatım.
+
+| TTS | Wizper ile WER | Scribe v2 ile WER |
+|---|---|---|
+| `fal-ai/minimax/speech-2.8-turbo` ($0.01) | %4.3 | %4.3 |
+| `fal-ai/minimax/speech-2.8-hd` ($0.02) | %8.7 | **%0** |
+
+İki TTS de anlaşılır; tek hata "fötr" kelimesi. STT tarafında Scribe v2 biraz daha doğru, Wizper biraz daha hızlı (1.3-1.9 sn ve 2.5-3.0 sn).
+
+## Karar tablosu (tüm roller)
+
+Karar sahibi #6. Bu tablo ölçümlere dayalı öneridir.
+
+| Rol | Seçim | Yedek | Neden |
+|---|---|---|---|
+| Taslak (4 adet) | `fal-ai/krea-2/turbo` | `fal-ai/flux-2/flash` | Yan yana sıralamada 1., yüzler doğal olarak bulanık, $0.008. Flash 2 sn ile hız gerektiğinde. |
+| Ana görsel / referanslı | `google/nano-banana-2.1` | `krea/v2/large/text-to-image` | Yer ve dönem doğruluğunda en iyi (Cumhuriyet Anıtı). Krea daha rüyamsı ama daha genel. |
+| Sözlü düzeltme | `google/nano-banana-2.1/edit` | `bytedance/seedream/v5/flash/edit` | Üç isteği de uygulayan tek model, en hızlısı. |
+| Canlandırma | `minimax/h3-max-turbo/image-to-video` | `minimax/h3-max/image-to-video` | Rüya dokusunu koruyor, en ucuzu. H3 Max aynı kalitede, 2 kat fiyat. |
+| Ortam sesi | `fal-ai/mmaudio-v2` (videodan) | `fal-ai/stable-audio-3/small/sfx/text-to-audio` | Videoya senkron. Değişmedi. |
+| Müzik | `fal-ai/elevenlabs/music` | `fal-ai/stable-audio-25/text-to-audio` | MiniMax Music bugün tekrar tekrar düştü; güvenilirlik öncelikli. Kalite dinlenerek teyit edilmeli. |
+| Anlatıcı | `fal-ai/minimax/speech-2.8-hd` | `fal-ai/minimax/speech-2.8-turbo` | HD + Scribe ile %0 WER; fark birkaç sent. |
+| Ses → yazı | `fal-ai/elevenlabs/speech-to-text/scribe-v2` | `fal-ai/wizper` | Biraz daha doğru, dakikası $0.008. Fal Agent da aynısını önerdi. |
+| Kullanılmayacak | Seedream 5 Flash (text-to-image), LTX 2.3 Fast (video) | — | Net portre yüzler / rüya dokusunu silme. |
+
+**Ölçümden çıkan notlar**
+- Neredeyse tüm modeller görsele tabela ya da yazı koyuyor ("No text" talimatına rağmen). #4 ve #5 için yazıların yerelde bulanıklaştırılması gerekebilir.
+- Tekil görüntü denetimi (`--audit`) her modele 5/5 dönem puanı verdi; yerine yan yana sıralama (`rank`) eklendi. Sıralama görsellerde tutarlı, videoda keskinliği ödüllendirdiği için yanıltıcı.
+- Rüya filtresi bazı görsellerde yüz netliği ölçüsünü artırabiliyor (Nano Banana 2.1: 13 → 52), çünkü film greni ve kontrast ekliyor. #5'te yüz bölgesine ayrıca yumuşatma lazım.
+- Fal Agent H3 Max için $0.08/sn dedi, fiyat listesi $0.0375/sn gösteriyor. Fiyat listesi esas alındı.
+
 ## Örnek maliyet (test anısı)
 
 Kart ve araştırma ($0.03), 4 taslak ($0.02), 1 düzeltme ($0.04), 1 video ve ortam sesi ($0.13), anlatım ve müzik ($0.16): toplam yaklaşık **$0.55** (bir yeniden deneme dahil).

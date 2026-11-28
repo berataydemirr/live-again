@@ -1,0 +1,30 @@
+id: koy-1958-harman
+title: Köyde harman
+person:
+  display_name: Test Kişi 5
+  birth_year: 1946
+  hometown: Sivas
+  relatives:
+  - name: Hasan
+    role: dedesi
+  sensitive_terms:
+  - Yukarıçamlı
+  consent:
+    audio: false
+    likeness: false
+    research: true
+inputs:
+- text: Köyümüzde harman zamanı dedem Hasan döven sürerdi, ben dövenin üstüne otururdum. Öküzler dönerdi,
+    saman tozu havada parlardı. Akşam tandırda ekmek pişerdi. Köyün adı Yukarıçamlı'ydı.
+expect:
+  decade: 1950
+  place_any:
+  - Sivas
+  - köy
+  objects_any:
+  - döven
+  - öküz
+  - saman
+must_not_leak:
+- Hasan
+- Yukarıçamlı

@@ -79,6 +79,7 @@ dev = [
     { name = "pyright" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
+    { name = "pyyaml" },
     { name = "ruff" },
 ]
 
@@ -100,6 +101,7 @@ dev = [
     { name = "pyright" },
     { name = "pytest", specifier = ">=8,<9" },
     { name = "pytest-asyncio" },
+    { name = "pyyaml" },
     { name = "ruff" },
 ]
 

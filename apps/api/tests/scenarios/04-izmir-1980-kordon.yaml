@@ -1,0 +1,30 @@
+id: izmir-1980-kordon
+title: Kordon'da fayton
+person:
+  display_name: Test Kişi 4
+  birth_year: 1960
+  hometown: İzmir
+  relatives:
+  - name: Ali
+    role: kardeşi
+  sensitive_terms: []
+  consent:
+    audio: false
+    likeness: false
+    research: true
+inputs:
+- text: Seksen yazı, kardeşim Ali ile Kordon'da faytona binmiştik. Atın nalları taşlarda tıkırdıyordu,
+    denizden imbat esiyordu. Elimizde boyozla gevrek vardı. Ali Teyze'min oğluydu aslında, Ayten Teyze.
+expect:
+  decade: 1980
+  place_any:
+  - Kordon
+  - İzmir
+  - Alsancak
+  objects_any:
+  - fayton
+  - at
+  - deniz
+must_not_leak:
+- Ali
+- Ayten

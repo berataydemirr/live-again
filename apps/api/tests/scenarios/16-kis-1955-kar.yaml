@@ -1,0 +1,27 @@
+id: kis-1955-kar
+title: Karlı bir kış sabahı
+person:
+  display_name: Test Kişi 16
+  birth_year: 1945
+  hometown: Kars
+  relatives:
+  - name: Yusuf
+    role: abisi
+  sensitive_terms: []
+  consent:
+    audio: false
+    likeness: false
+    research: true
+inputs:
+- text: Elli beş kışında Kars'ta kar pencereyi kapatmıştı. Abim Yusuf ile kızakla tepeden kayardık. Annem
+    içeride sobada süt kaynatırdı. Kızağımız tahtadandı, demir ayakları vardı.
+expect:
+  decade: 1950
+  place_any:
+  - Kars
+  objects_any:
+  - kızak
+  - kar
+  - soba
+must_not_leak:
+- Yusuf
