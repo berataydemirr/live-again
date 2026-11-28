@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
+from app.core import backup
 from app.core.config import get_settings
 from app.schemas.models import Memory, Person
 
@@ -55,7 +56,9 @@ def media_path(url: str) -> Path:
 
 
 def save_person(p: Person) -> Person:
-    (_dir("persons") / f"{p.id}.json").write_text(p.model_dump_json(indent=2), encoding="utf-8")
+    text = p.model_dump_json(indent=2)
+    (_dir("persons") / f"{p.id}.json").write_text(text, encoding="utf-8")
+    backup.push("persons", p.id, text)
     return p
 
 
@@ -79,7 +82,9 @@ def _mem_file(mid: str) -> Path:
 
 
 def save_memory(m: Memory) -> Memory:
-    _mem_file(m.id).write_text(m.model_dump_json(indent=2), encoding="utf-8")
+    text = m.model_dump_json(indent=2)
+    _mem_file(m.id).write_text(text, encoding="utf-8")
+    backup.push("memories", m.id, text)
     return m
 
 

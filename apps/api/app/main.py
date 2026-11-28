@@ -1,16 +1,43 @@
+import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import router
+from app.core import backup, store
 from app.core.config import get_settings
+from app.schemas.models import Job
 
 settings = get_settings()
 logging.basicConfig(level=settings.log_level)
 
+log = logging.getLogger("live-again")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Açılışta R2'deki şifreli kayıtları geri yükler, yarım kalan işleri kapatır."""
+    try:
+        n = await asyncio.to_thread(backup.restore, settings.data_dir)
+        if n:
+            log.info("%d kayıt R2 yedeğinden geri yüklendi", n)
+    except Exception:
+        log.exception("kayıt yedeği geri yüklenemedi")
+    for m in store.list_memories():
+        stuck = [k for k, j in m.jobs.items() if j.status == "running"]
+        if stuck:
+            for k in stuck:
+                m.jobs[k] = Job(status="error", error="Sunucu yeniden başladı, tekrar deneyin.")
+            store.save_memory(m)
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Live Again API",
     version="0.1.0",
     description="Aileler için anı hatırlama: anlatılan anılardan rüyamsı görseller ve film. Kişisel veriler yerelde kalır.",

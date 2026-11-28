@@ -16,6 +16,7 @@ dependencies = [
     "opencv-python-headless>=4.10,<5",
     "imageio-ffmpeg",
     "boto3",
+    "cryptography>=43",
 ]
 
 [dependency-groups]
