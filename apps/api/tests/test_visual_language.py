@@ -152,14 +152,26 @@ async def test_visuals_propagates_blur_level_to_drafts_and_refine(
     monkeypatch.setattr(visuals.client, "persist", fake_persist)
 
     await visuals.drafts(
-        "m-blur", 0, "analog", 1, None, check_anachronisms=False, blur_level="heavy"
+        "m-blur",
+        0,
+        "analog",
+        1,
+        None,
+        check_anachronisms=False,
+        blur_level="heavy",
+        with_ambient=False,
     )
     assert mem.blur_level == "heavy"
     assert applied[-1] == ("analog", "heavy")
 
     img_id = mem.images[0].id
     await visuals.refine(
-        "m-blur", img_id, "ışığı biraz daha sıcak yap", None, check_anachronisms=False
+        "m-blur",
+        img_id,
+        "ışığı biraz daha sıcak yap",
+        None,
+        check_anachronisms=False,
+        with_ambient=False,
     )
     assert applied[-1] == ("analog", "heavy")
 

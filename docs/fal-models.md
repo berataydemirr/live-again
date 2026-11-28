@@ -11,6 +11,7 @@ Tek kaynak: `apps/api/app/integrations/fal/registry.py`. Fiyatlar fal fiyat list
 | Düzeltme, referanslı taslak | `google/nano-banana-2.1/edit` | Kompozisyonu koruyarak sözlü düzeltme | ~$0.04 / görsel |
 | Canlandırma (isteğe bağlı) | `minimax/h3-max/image-to-video` | Yavaş, tutarlı hareketli kısa video | $0.0375 / sn |
 | Ortam sesi | `fal-ai/mmaudio-v2` | Videoya senkron dalga, martı, kalabalık sesi | $0.001 / sn |
+| Görselsiz ortam sesi | `elevenlabs/sound-effects/v3` | Yalnızca anlatımdan döngüsel alan kaydı ortam sesi | $0.002 / sn |
 | Dönem müziği | `fal-ai/minimax-music/v2.6` | Enstrümantal | $0.15 / parça |
 | Müzik yedeği | `fal-ai/stable-audio-25/text-to-audio` | MiniMax kesintisinde | $0.20 / parça |
 | Anlatıcı | `fal-ai/minimax/speech-2.8-turbo` | Sakin Türkçe ses | $0.06 / 1000 karakter |

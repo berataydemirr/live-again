@@ -145,6 +145,12 @@ export default function Page() {
     ? images.filter((i) => i.kind === "refine" && i.round_id === latestRoundId)
     : []
   const selectedId = mem?.selected?.[moment]
+  const activeImg =
+    images.find((i) => i.id === (picked ?? selectedId)) ??
+    images[images.length - 1]
+  const activeSound =
+    mem?.ambient_sounds?.find((s) => s.id === activeImg?.ambient_id) ??
+    mem?.ambient_sounds?.[mem.ambient_sounds.length - 1]
   const pendingChoices =
     latestSiblings.length >= 2 &&
     !latestSiblings.some((s) => s.id === selectedId)
@@ -528,6 +534,60 @@ export default function Page() {
                 )}
               </Card>
 
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <CardTitle className="text-base">
+                    Ortam sesi (görselsiz)
+                  </CardTitle>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={
+                      (!mem.inputs.length && !card) ||
+                      job("ortam_sesi") === "running"
+                    }
+                    onClick={() =>
+                      act("ambient", { duration: 15, muffled: true })
+                    }
+                  >
+                    {job("ortam_sesi") === "running"
+                      ? "Üretiliyor…"
+                      : "Ortam sesi üret"}
+                  </Button>
+                </CardHeader>
+                {(mem.ambient_sounds?.length ?? 0) > 0 && (
+                  <CardContent className="flex flex-col gap-3 text-sm">
+                    {mem.ambient_sounds?.map((s) => (
+                      <div
+                        key={s.id}
+                        className="flex flex-col gap-1.5 rounded-md bg-muted/40 p-3"
+                      >
+                        {s.description_tr && (
+                          <div className="text-xs font-medium">
+                            {s.description_tr}
+                          </div>
+                        )}
+                        <audio
+                          src={media(s.url)}
+                          controls
+                          loop
+                          className="w-full"
+                        />
+                        {(s.layers?.length ?? 0) > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {s.layers?.map((layer) => (
+                              <Badge key={layer} variant="outline">
+                                {layer}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </CardContent>
+                )}
+              </Card>
+
               {card && (
                 <Card>
                   <CardHeader>
@@ -599,6 +659,21 @@ export default function Page() {
                         )
                       )}
                     </div>
+                    {activeSound && (
+                      <div className="flex flex-col gap-1.5 rounded-md bg-muted/40 p-2.5">
+                        <div className="text-xs text-muted-foreground">
+                          Sahne ortam sesi:{" "}
+                          {activeSound.description_tr || "Aktif anı sesi"}
+                        </div>
+                        <audio
+                          key={activeSound.id}
+                          src={media(activeSound.url)}
+                          controls
+                          loop
+                          className="w-full"
+                        />
+                      </div>
+                    )}
                     {pendingChoices.length >= 2 && (
                       <div className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
                         <div className="text-xs font-medium">

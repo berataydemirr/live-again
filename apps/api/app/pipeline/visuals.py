@@ -9,7 +9,7 @@ import asyncio
 from app.core import objectstore, store
 from app.integrations.fal import client
 from app.integrations.fal.registry import AMBIENT, DRAFT, REFINE, VIDEO, VIDEO_SECONDS, estimate
-from app.pipeline import anachronism, branching, dream, prompts
+from app.pipeline import ambient, anachronism, branching, dream, prompts
 from app.privacy.text import redact
 from app.schemas.models import BlurLevel, GenImage, GenVideo, Memory, MemoryCard, Person, RefineMode
 
@@ -107,6 +107,7 @@ async def _fix_anachronisms_if_needed(
         raw_url=raw,
         remote_url=img["url"],
         model=REFINE.endpoint,
+        ambient_id=src.ambient_id,
     )
 
 
@@ -118,6 +119,7 @@ async def drafts(
     person: Person | None,
     check_anachronisms: bool = True,
     blur_level: BlurLevel | None = None,
+    with_ambient: bool = True,
 ) -> None:
     m = _need_card(memory_id)
     assert m.card is not None
@@ -168,6 +170,14 @@ async def drafts(
         )
 
     results = await asyncio.gather(*jobs)
+    ambient_id = ""
+    if with_ambient:
+        try:
+            sound = await ambient.ensure_ambient_for_scene(memory_id, m.card, person)
+            ambient_id = sound.id if sound else ""
+        except Exception:
+            ambient_id = ""
+
     draft_round_id = store.new_id()
     new: list[GenImage] = []
     for res, model in zip(results, [DRAFT, REFINE], strict=False):
@@ -186,6 +196,7 @@ async def drafts(
                     raw_url=raw,
                     remote_url=img["url"],
                     model=model.endpoint,
+                    ambient_id=ambient_id,
                 )
             )
     if check_anachronisms and new:
@@ -212,6 +223,7 @@ async def refine(
     blur_level: BlurLevel | None = None,
     mode: RefineMode = "auto",
     count: int | None = None,
+    with_ambient: bool = True,
 ) -> None:
     m = _need_card(memory_id)
     assert m.card is not None
@@ -276,6 +288,29 @@ async def refine(
             if res.get("images")
         ]
 
+    # Resolve per-branch ambient_id using the acoustic-delta gate + signature cache.
+    plan_ambient_ids: dict[str, str] = {}
+    sig_cache: dict[str, str] = {}
+    for plan in plans:
+        if not with_ambient:
+            plan_ambient_ids[plan.edit_tr] = src.ambient_id
+        elif src.ambient_id and not ambient.audio_changed(plan.edit_tr):
+            plan_ambient_ids[plan.edit_tr] = src.ambient_id
+        else:
+            sig = ambient.compute_sound_signature(m.card, plan.edit_tr)
+            if sig in sig_cache:
+                plan_ambient_ids[plan.edit_tr] = sig_cache[sig]
+            else:
+                try:
+                    sound = await ambient.ensure_ambient_for_scene(
+                        memory_id, m.card, person, extra_text=plan.edit_tr
+                    )
+                    resolved = sound.id if sound else src.ambient_id
+                except Exception:
+                    resolved = src.ambient_id
+                sig_cache[sig] = resolved
+                plan_ambient_ids[plan.edit_tr] = resolved
+
     siblings: list[GenImage] = []
     for img, plan, used_prompt in raw_outputs:
         iid = store.new_id()
@@ -295,6 +330,7 @@ async def refine(
                 raw_url=raw,
                 remote_url=img["url"],
                 model=REFINE.endpoint,
+                ambient_id=plan_ambient_ids.get(plan.edit_tr, src.ambient_id),
             )
         )
 

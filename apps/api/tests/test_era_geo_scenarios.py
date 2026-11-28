@@ -362,7 +362,7 @@ async def _verify_1990s_city(
         return json.dumps({"has_anachronism": False, "issues": [], "fix_prompt_tr": ""})
 
     monkeypatch.setattr(anachronism.llm, "look", fake_look_clean)
-    await visuals.drafts(mem.id, 0, "ruya", 1, person, check_anachronisms=True)
+    await visuals.drafts(mem.id, 0, "ruya", 1, person, check_anachronisms=True, with_ambient=False)
     assert [ep for ep, _ in calls] == [DRAFT.endpoint]
     assert len(mem.images) == 1
     assert mem.images[0].kind == "draft"
@@ -383,7 +383,7 @@ async def _verify_1990s_city(
         )
 
     monkeypatch.setattr(anachronism.llm, "look", fake_look_anachronism)
-    await visuals.drafts(mem.id, 0, "ruya", 1, person, check_anachronisms=True)
+    await visuals.drafts(mem.id, 0, "ruya", 1, person, check_anachronisms=True, with_ambient=False)
     assert [ep for ep, _ in calls] == [DRAFT.endpoint, REFINE.endpoint]
     assert "no smartphones" in calls[1][1]["prompt"]
     assert len(mem.images) == 2

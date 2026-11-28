@@ -792,6 +792,55 @@
         }
       }
     },
+    "/api/memories/{mid}/ambient": {
+      "post": {
+        "summary": "Make Ambient",
+        "operationId": "make_ambient_api_memories__mid__ambient_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AmbientRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -817,6 +866,96 @@
   },
   "components": {
     "schemas": {
+      "AmbientRequest": {
+        "properties": {
+          "narration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Narration"
+          },
+          "duration": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 5.0,
+            "title": "Duration",
+            "default": 15
+          },
+          "muffled": {
+            "type": "boolean",
+            "title": "Muffled",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "AmbientRequest"
+      },
+      "AmbientSound": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "raw_url": {
+            "type": "string",
+            "title": "Raw Url",
+            "default": ""
+          },
+          "remote_url": {
+            "type": "string",
+            "title": "Remote Url",
+            "default": ""
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "default": ""
+          },
+          "description_tr": {
+            "type": "string",
+            "title": "Description Tr",
+            "default": ""
+          },
+          "layers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Layers",
+            "default": []
+          },
+          "duration_sec": {
+            "type": "integer",
+            "title": "Duration Sec",
+            "default": 15
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": ""
+          },
+          "sound_signature": {
+            "type": "string",
+            "title": "Sound Signature",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "url"
+        ],
+        "title": "AmbientSound"
+      },
       "Body_add_file_api_memories__mid__inputs_file_post": {
         "properties": {
           "kind": {
@@ -1109,6 +1248,11 @@
             "type": "string",
             "title": "Model",
             "default": ""
+          },
+          "ambient_id": {
+            "type": "string",
+            "title": "Ambient Id",
+            "default": ""
           }
         },
         "type": "object",
@@ -1277,6 +1421,14 @@
             },
             "type": "array",
             "title": "Videos",
+            "default": []
+          },
+          "ambient_sounds": {
+            "items": {
+              "$ref": "#/components/schemas/AmbientSound"
+            },
+            "type": "array",
+            "title": "Ambient Sounds",
             "default": []
           },
           "film": {

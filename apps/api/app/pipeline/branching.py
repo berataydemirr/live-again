@@ -9,7 +9,7 @@ from app.pipeline import llm
 from app.schemas.models import MemoryCard, Person, RefineMode
 
 BRANCH_SYSTEM = (
-    "Demans anı terapisinde görsel dallanma planlayıcısısın. Kişinin belirsiz veya çok ihtimalli "
+    "Anı canlandırma oturumları için görsel dallanma planlayıcısısın. Kişinin belirsiz veya çok ihtimalli "
     "geri bildirimini birbirinden görsel olarak belirgin 2-3 alternatife ayırırsın. "
     "Sadece geçerli JSON döndür."
 )

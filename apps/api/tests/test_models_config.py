@@ -84,7 +84,9 @@ def test_visuals_payloads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> No
     monkeypatch.setattr(visuals.client, "persist", fake_persist)
     monkeypatch.setattr(visuals.client, "upload", fake_upload)
 
-    asyncio.run(visuals.drafts("m1", 0, "ruya", 2, None, check_anachronisms=False))
+    asyncio.run(
+        visuals.drafts("m1", 0, "ruya", 2, None, check_anachronisms=False, with_ambient=False)
+    )
     draft_ep, draft_args = calls[-1]
     assert draft_ep == "google/nano-banana-2.1"
     assert draft_args["aspect_ratio"] == "16:9"
@@ -93,7 +95,11 @@ def test_visuals_payloads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> No
     assert draft_args["output_format"] == "jpeg"
     assert "image_size" not in draft_args
 
-    asyncio.run(visuals.refine("m1", "img1", "kapı yeşildi", None, check_anachronisms=False))
+    asyncio.run(
+        visuals.refine(
+            "m1", "img1", "kapı yeşildi", None, check_anachronisms=False, with_ambient=False
+        )
+    )
     ref_ep, ref_args = calls[-1]
     assert ref_ep == "google/nano-banana-2.1/edit"
     assert ref_args["image_urls"] == ["https://fal.media/taslak_img1.jpg"]

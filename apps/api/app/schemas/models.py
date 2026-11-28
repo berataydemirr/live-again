@@ -149,6 +149,7 @@ class GenImage(BaseModel):
     raw_url: str = Field(default="", description="Rüya filtresi öncesi ham çıktı")
     remote_url: str = ""
     model: str = ""
+    ambient_id: str = ""
 
 
 class GenVideo(BaseModel):
@@ -169,6 +170,19 @@ class Film(BaseModel):
 class VoiceClip(BaseModel):
     url: str = Field(description="Sesin yerel medya adresi")
     duration_ms: int
+
+
+class AmbientSound(BaseModel):
+    id: str
+    url: str
+    raw_url: str = ""
+    remote_url: str = ""
+    prompt: str = ""
+    description_tr: str = ""
+    layers: list[str] = []
+    duration_sec: int = 15
+    model: str = ""
+    sound_signature: str = ""
 
 
 class Egress(BaseModel):
@@ -198,6 +212,7 @@ class Memory(BaseModel):
     images: list[GenImage] = []
     selected: dict[int, str] = Field(default={}, description="moment index -> seçili görsel id")
     videos: list[GenVideo] = []
+    ambient_sounds: list[AmbientSound] = []
     film: Film = Film()
     speech_clips: dict[str, VoiceClip] = Field(default_factory=dict)
     egress: list[Egress] = []
@@ -234,6 +249,12 @@ class RefineRequest(BaseModel):
 
 class SelectRequest(BaseModel):
     image_id: str
+
+
+class AmbientRequest(BaseModel):
+    narration: str | None = None
+    duration: int = Field(default=15, ge=5, le=30)
+    muffled: bool = True
 
 
 class RedactPreview(BaseModel):
