@@ -74,9 +74,6 @@ function Studio() {
   const [moment, setMoment] = useState(0)
   const [picked, setPicked] = useState<string>()
   const [feedback, setFeedback] = useState("")
-  const [refineMode, setRefineMode] = useState<"auto" | "single" | "divergent">(
-    "single"
-  )
   const [selectedRefIds, setSelectedRefIds] = useState<string[]>([])
   const [useRefsInRefine, setUseRefsInRefine] = useState(false)
   const [nodeOffsets, setNodeOffsets] = useState<
@@ -884,8 +881,6 @@ function Studio() {
           onPick={setPicked}
           feedback={feedback}
           onFeedbackChange={setFeedback}
-          refineMode={refineMode}
-          onRefineModeChange={setRefineMode}
           selectedRefIds={selectedRefIds}
           onToggleRefId={(id) =>
             setSelectedRefIds((prev) =>
@@ -956,8 +951,7 @@ function Studio() {
               moment: imgMoment,
               feedback,
               blur_level: "medium",
-              mode: refineMode,
-              ...(refineMode === "divergent" ? { count: 2 } : {}),
+              mode: "auto",
               ref_input_ids: useRefsInRefine ? selectedRefIds : [],
             })
             setPicked(undefined)

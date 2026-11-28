@@ -306,7 +306,7 @@ class RefineRequest(BaseModel):
     feedback: str
     blur_level: BlurLevel | None = None
     mode: RefineMode = "auto"
-    count: int | None = Field(default=None, ge=1, le=4)
+    count: int | None = Field(default=None, ge=1, le=3)
     ref_input_ids: list[str] | None = Field(
         default=None,
         description="Görsel referans olarak verilecek fotoğraf girdileri. Boş = varsayılan davranış.",

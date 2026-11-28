@@ -20,18 +20,6 @@ def test_branch_system_prompt_is_kvkk_clean() -> None:
     assert_clean(branching.BRANCH_SYSTEM, None)
 
 
-def test_looks_divergent_classifier() -> None:
-    assert branching.looks_divergent("kapı yeşildi") is False
-    assert branching.looks_divergent("kışın soğuktu") is False
-    assert branching.looks_divergent("sanki hava biraz daha sıcaktı") is False
-    assert branching.looks_divergent("belki ceket kahverengiydi") is False
-    assert branching.looks_divergent("galiba masada çay vardı") is False
-    assert branching.looks_divergent("herhalde akşamüstüydü") is False
-    assert branching.looks_divergent("akşam mıydı sabah mıydı emin değilim") is True
-    assert branching.looks_divergent("maviydi ya da yeşil") is True
-    assert branching.looks_divergent("tam hatırlamıyorum, bir öyle bir böyle") is True
-
-
 def _setup_visuals_env(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -73,7 +61,7 @@ def _setup_visuals_env(
     return calls
 
 
-async def test_auto_mode_simple_feedback_single_edit_no_llm(
+async def test_auto_mode_simple_feedback_single_edit_via_llm(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     mem = Memory(
@@ -99,10 +87,15 @@ async def test_auto_mode_simple_feedback_single_edit_no_llm(
     )
     calls = _setup_visuals_env(monkeypatch, tmp_path, mem)
 
-    async def fail_if_called(*_args, **_kwargs) -> str:
-        raise AssertionError("LLM planner should not run for simple concrete feedback")
+    async def fake_llm_one(*_args, **_kwargs) -> str:
+        return json.dumps(
+            {
+                "reason": "Net tek düzenleme",
+                "branches": [{"label": "Yeşil kapı", "edit_tr": "kapıyı yeşil yap"}],
+            }
+        )
 
-    monkeypatch.setattr(branching.llm, "ask", fail_if_called)
+    monkeypatch.setattr(branching.llm, "ask", fake_llm_one)
 
     await visuals.refine(
         "m-tree-1", "root1", "kapı yeşildi", None, check_anachronisms=False, with_ambient=False
@@ -275,6 +268,17 @@ async def test_nested_tree_branching_from_earlier_node(
     first_choice = mem.images[1]
     assert first_choice.depth == 1
 
+    async def fake_llm_one(*_args, **_kwargs) -> str:
+        return json.dumps(
+            {
+                "reason": "Tek net düzeltme",
+                "branches": [
+                    {"label": "Vapur bacası", "edit_tr": "vapur bacası daha görünür olsun"}
+                ],
+            }
+        )
+
+    monkeypatch.setattr(branching.llm, "ask", fake_llm_one)
     await visuals.refine(
         "m-tree-4",
         first_choice.id,
@@ -289,7 +293,7 @@ async def test_nested_tree_branching_from_earlier_node(
     assert mem.selected[0] == leaf.id
 
 
-async def test_refine_defaults_no_anachronism_audit_and_caps_divergent_to_two(
+async def test_refine_defaults_no_anachronism_audit_caps_to_three_dedups_and_falls_back(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     mem = Memory(
@@ -324,6 +328,15 @@ async def test_refine_defaults_no_anachronism_audit_and_caps_divergent_to_two(
 
     monkeypatch.setattr(anachronism.llm, "look", fail_if_look)
 
+    async def one_soft(*_args, **_kwargs) -> str:
+        return json.dumps(
+            {
+                "reason": "Yumuşak ifade ama tek yönlü",
+                "branches": [{"label": "Sıcak hava", "edit_tr": "havayı biraz daha sıcak yap"}],
+            }
+        )
+
+    monkeypatch.setattr(branching.llm, "ask", one_soft)
     await visuals.refine(
         "m-tree-cap",
         "root1",
@@ -335,27 +348,32 @@ async def test_refine_defaults_no_anachronism_audit_and_caps_divergent_to_two(
     assert len(mem.images) == 2
     assert not any("Dönem düzeltmesi" in (i.feedback or "") for i in mem.images)
 
-    async def three_branches(*_args, **_kwargs) -> str:
+    # 5 branches + duplicate edit_tr -> deduplicated and hard-capped to 3
+    async def five_branches_with_dup(*_args, **_kwargs) -> str:
         return json.dumps(
             {
                 "branches": [
                     {"label": "Dal 1", "edit_tr": "birinci dal"},
+                    {"label": "Dal 1 kopya", "edit_tr": "BİRİNCİ DAL"},
                     {"label": "Dal 2", "edit_tr": "ikinci dal"},
                     {"label": "Dal 3", "edit_tr": "üçüncü dal"},
+                    {"label": "Dal 4", "edit_tr": "dördüncü dal"},
+                    {"label": "Dal 5", "edit_tr": "beşinci dal"},
                 ]
             }
         )
 
-    monkeypatch.setattr(branching.llm, "ask", three_branches)
+    monkeypatch.setattr(branching.llm, "ask", five_branches_with_dup)
     capped = await branching.plan_branches(
         "m-tree-cap",
-        "yağmurlu muydu güneşli miydi",
+        "sabah mı öğle mi akşam mı hatırlamıyorum",
         mem.card,  # type: ignore[arg-type]
         None,
-        mode="divergent",
+        mode="auto",
         count=None,
     )
-    assert len(capped) == 2
+    assert len(capped) == 3
+    assert [p.edit_tr for p in capped] == ["birinci dal", "ikinci dal", "üçüncü dal"]
 
     async def raise_llm(*_args, **_kwargs) -> str:
         raise RuntimeError("llm down")

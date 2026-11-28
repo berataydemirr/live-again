@@ -43,9 +43,7 @@ PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
     ("IBAN", re.compile(r"\bTR\d{2}(?:\s?\d{4}){5}\s?\d{2}\b", re.I), "[IBAN]"),
     (
         "telefon",
-        re.compile(
-            r"(?<![\d+])(?:(?:0090|\+?90|0)[ .()-]*)?\(?[2-5](?:[ .()-]{0,3}\d){9}(?!\d)"
-        ),
+        re.compile(r"(?<![\d+])(?:(?:0090|\+?90|0)[ .()-]*)?\(?[2-5](?:[ .()-]{0,3}\d){9}(?!\d)"),
         "[TELEFON]",
     ),
     ("pasaport/belge no", re.compile(r"(?<![A-Za-z0-9])[A-Z]{1,2}\d{7,8}(?!\d)"), "[BELGE]"),
