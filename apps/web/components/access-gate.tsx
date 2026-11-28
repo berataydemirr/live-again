@@ -18,7 +18,24 @@ export function AccessGate({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    setReady(hasAccessKey())
+    // Giriş linki: https://site/#k=<anahtar>. Adresteki # kısmı sunucuya gitmez;
+    // anahtar okunup saklanır ve adres çubuğundan hemen silinir.
+    const fromLink = new URLSearchParams(window.location.hash.slice(1)).get("k")
+    if (fromLink) {
+      history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search
+      )
+      login(fromLink)
+        .then(() => setReady(true))
+        .catch((err) => {
+          setReady(false)
+          setError(err instanceof Error ? err.message : String(err))
+        })
+    } else {
+      setReady(hasAccessKey())
+    }
     const reset = () => {
       setReady(false)
       setError("Oturum geçersiz; anahtarı yeniden girin.")
