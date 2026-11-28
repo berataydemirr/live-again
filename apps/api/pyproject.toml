@@ -11,6 +11,8 @@ dependencies = [
     "httpx",
     "pillow",
     "numpy",
+    "onnxruntime>=1.20,<2",
+    "tokenizers>=0.21,<1",
     "opencv-python-headless>=4.10,<5",
     "imageio-ffmpeg",
     "boto3",

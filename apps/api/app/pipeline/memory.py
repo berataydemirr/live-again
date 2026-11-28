@@ -46,6 +46,23 @@ def _context(person: Person | None) -> str:
     return ("Bağlam: " + ", ".join(bits) + ".") if bits else ""
 
 
+def _check_card(value: object, person: Person | None, path: str = "kart") -> None:
+    """Model çıkışındaki tüm metinleri kalıcı kayıttan ve sonraki dış çağrıdan önce tara."""
+    if isinstance(value, str):
+        try:
+            assert_clean(value, person)
+        except ValueError as exc:
+            raise ValueError(
+                f"Anı kartında maskelenmemiş bilgi bulundu ({path}). Kartı yeniden oluşturun."
+            ) from exc
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            _check_card(child, person, f"{path}.{key}")
+    elif isinstance(value, list):
+        for i, child in enumerate(value):
+            _check_card(child, person, f"{path}[{i}]")
+
+
 async def build_card(memory_id: str, person: Person | None) -> MemoryCard:
     m = store.get_memory(memory_id)
     assert m is not None
@@ -60,6 +77,7 @@ async def build_card(memory_id: str, person: Person | None) -> MemoryCard:
     out = await ask(memory_id, prompt, CARD_SYSTEM, "Anı kartı çıkarma", person)
     card = MemoryCard.model_validate(parse_json(out))
     card.moments = card.moments[:3]
+    _check_card(card.model_dump(), person)
     async with store.mutate(memory_id) as mm:
         mm.card = card
         mm.title = card.title or mm.title

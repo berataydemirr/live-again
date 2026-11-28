@@ -65,3 +65,4 @@ supabase/.branches
 
 # aile verisi ve üretilen medya (yerelde kalır)
 apps/api/data/
+apps/api/.privacy-models/

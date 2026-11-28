@@ -49,6 +49,7 @@ Gerekenler: Node 22, [`uv`](https://docs.astral.sh/uv/), bir fal.ai anahtarı.
 ```powershell
 npm ci
 uv sync --project apps/api
+uv run --project apps/api python apps/api/scripts/setup_privacy_models.py
 Copy-Item apps/api/.env.example apps/api/.env      # FAL_KEY yaz
 Copy-Item apps/web/.env.example apps/web/.env.local
 npm run dev
@@ -100,4 +101,4 @@ Bir anının tamamı (kart, araştırma, 4 taslak, 1 düzeltme, 1 video, film) y
 
 - Bir aile uygulamasıdır; sağlık ürünü değildir, tanı ya da tedavi iddiası taşımaz. Konumlandırma kararı ve gerekçesi: [`docs/mevzuat.md`](docs/mevzuat.md).
 - Üretilen görseller **sentetik anı**dır, gerçek fotoğraf değildir. Arayüzde her görselde ve filmde "Sentetik anı" etiketi görünür.
-- İsim maskeleme kişi kartındaki isimlere ve kalıplara dayanır. Karta girilmemiş bir isim yalnızca "Ayşe Teyze" gibi hitapla geçiyorsa yakalanır.
+- Yerel Türkçe model kurulduğunda kasaya girilmemiş adlar da taranır. Küçük harfle yazılmış veya başka bir anlamı olan adlar kaçabilir. [Maskeleme testleri](docs/maskeleme-testleri.md)
