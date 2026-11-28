@@ -504,15 +504,28 @@ def _apply_locked(
     return report
 
 
+def _flux_vf(style: str, blur_level: str) -> str:
+    """Return a lightweight C/SIMD ffmpeg filter for dreamy optical flux without slowing encoding."""
+    if style != "ruya":
+        return ""
+    if blur_level == "heavy":
+        return "gblur=sigma=0.6,vignette=angle=PI/5"
+    if blur_level == "medium":
+        return "vignette=angle=PI/6"
+    return ""
+
+
 def soften_video(
     src: Path,
     dst: Path,
     style: str = "ruya",
     blur_level: str = "medium",
+    *,
+    audio_track: Path | None = None,
 ) -> int:
-    """Apply frame-by-frame optical & face softening to a generated video, preserving audio."""
+    """Apply fast optical & face softening to a generated video, optionally muxing external audio."""
     with _HEAVY:
-        return _soften_video_locked(src, dst, style, blur_level)
+        return _soften_video_locked(src, dst, style, blur_level, audio_track=audio_track)
 
 
 def _global_soften_sigma(gray: np.ndarray, max_var: float) -> float:
@@ -531,7 +544,14 @@ def _global_soften_sigma(gray: np.ndarray, max_var: float) -> float:
     return 4.0 * scale
 
 
-def _soften_video_locked(src: Path, dst: Path, style: str, blur_level: str) -> int:
+def _soften_video_locked(
+    src: Path,
+    dst: Path,
+    style: str,
+    blur_level: str,
+    *,
+    audio_track: Path | None = None,
+) -> int:
     cap = cv2.VideoCapture(str(src))
     if not cap.isOpened():
         shutil.copy2(src, dst)
@@ -608,43 +628,59 @@ def _soften_video_locked(src: Path, dst: Path, style: str, blur_level: str) -> i
         cap.release()
         writer.release()
 
-    if frames_written == 0 or frames_changed == 0:
-        # Ne yüz ne fazla keskinlik varsa yeniden kodlamaya gerek yok: özgün video kullanılır.
+    flux_vf = _flux_vf(style, blur_level)
+    use_external_audio = bool(audio_track and audio_track.is_file())
+
+    if frames_written == 0 or (frames_changed == 0 and not flux_vf and not use_external_audio):
+        # Nothing to blur/filter/mux: reuse the original video directly without re-encoding.
         tmp_silent.unlink(missing_ok=True)
         shutil.copy2(src, dst)
         return 0
 
     exe = imageio_ffmpeg.get_ffmpeg_exe()
-    subprocess.run(
-        [
-            exe,
-            "-y",
-            "-loglevel",
-            "error",
-            "-i",
-            str(tmp_silent),
-            "-i",
-            str(src),
+    video_input = tmp_silent if frames_changed > 0 else src
+    dur_sec = frames_written / max(fps, 1.0)
+    cmd: list[str] = [exe, "-y", "-loglevel", "error", "-i", str(video_input)]
+    if use_external_audio and audio_track is not None:
+        cmd += ["-stream_loop", "-1", "-i", str(audio_track)]
+    else:
+        cmd += ["-i", str(src)]
+
+    cmd += ["-map", "0:v:0"]
+    if flux_vf:
+        cmd += ["-vf", flux_vf]
+
+    if use_external_audio:
+        fade_out_start = max(0.0, dur_sec - 0.8)
+        cmd += [
             "-map",
-            "0:v:0",
-            "-map",
-            "1:a?",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "20",
-            "-pix_fmt",
-            "yuv420p",
+            "1:a:0",
+            "-af",
+            f"afade=t=in:st=0:d=0.6,afade=t=out:st={fade_out_start:.2f}:d=0.8,volume=0.85",
             "-c:a",
-            "copy",
-            "-movflags",
-            "+faststart",
-            "-shortest",
-            str(dst),
-        ],
-        check=True,
-    )
-    tmp_silent.unlink(missing_ok=True)
+            "aac",
+            "-b:a",
+            "128k",
+        ]
+    else:
+        cmd += ["-map", "1:a?", "-c:a", "copy"]
+
+    cmd += [
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "20",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        "-shortest",
+        str(dst),
+    ]
+    try:
+        subprocess.run(cmd, check=True)
+    finally:
+        tmp_silent.unlink(missing_ok=True)
     return total_faces
