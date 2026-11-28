@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, model_validator
 Speaker = Literal["narrator", "facilitator"]
 AudioMode = Literal["auto", "local"]
 InputKind = Literal["text", "image", "audio", "video"]
+ImageRole = Literal["atmosphere", "place", "person", "object"]
 Style = Literal["ruya", "analog", "suluboya"]
 BlurLevel = Literal["light", "medium", "heavy"]
 RefineMode = Literal["auto", "single", "divergent"]
@@ -71,6 +72,15 @@ class InterviewCandidate(BaseModel):
     contradictions: list[str] = []
 
 
+class ImageMeta(BaseModel):
+    width: int = 0
+    height: int = 0
+    faces_blurred: int = 0
+    blur_applied: bool = True
+    exif_stripped: bool = True
+    role: ImageRole = "atmosphere"
+
+
 class MemoryInput(BaseModel):
     segments: list[InterviewSegment] = []
     candidates: list[InterviewCandidate] = []
@@ -85,6 +95,10 @@ class MemoryInput(BaseModel):
     )
     file: str | None = Field(default=None, description="Yerel dosya yolu (/media altında).")
     safe_file: str | None = Field(default=None, description="Yüzleri bulanık, EXIF'siz kopya.")
+    caption_redacted: str = Field(default="", description="Masked user caption for the input.")
+    caption_local: str = Field(default="", description="Local unmasked user caption.")
+    image_role: ImageRole | None = None
+    image_meta: ImageMeta | None = None
     findings: list[Finding] = []
     note: str = ""
 
@@ -255,6 +269,10 @@ class DraftRequest(BaseModel):
     blur_level: BlurLevel = "medium"
     moment: int = 0
     count: int = Field(default=4, ge=1, le=4)
+    ref_input_ids: list[str] | None = Field(
+        default=None,
+        description="Selected image input IDs to pass as visual references. None = default behavior.",
+    )
 
 
 class RefineRequest(BaseModel):
@@ -263,6 +281,10 @@ class RefineRequest(BaseModel):
     blur_level: BlurLevel | None = None
     mode: RefineMode = "auto"
     count: int | None = Field(default=None, ge=1, le=4)
+    ref_input_ids: list[str] | None = Field(
+        default=None,
+        description="Selected image input IDs to pass as visual references. None = default behavior.",
+    )
 
 
 class SelectRequest(BaseModel):

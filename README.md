@@ -81,7 +81,7 @@ Netlify (web) ──► FastAPI Cloud (API, Hobby) ──► fal.ai
 | API | FastAPI Cloud Hobby | `apps/api` içinde `uv run fastapi deploy`; Root Directory `apps/api`, max replicas `1`; env: `FAL_KEY`, `CORS_ORIGINS=<netlify adresi>`, `R2_*`, `LOG_LEVEL=INFO` |
 | Medya arşivi | Cloudflare R2 | Private bucket + public (`r2.dev`) erişim; API token değerleri FastAPI Cloud env'ine girilir (`R2_*`) |
 
-CI/CD: Deploy'u platformlar kendisi yapar: FastAPI Cloud ve Netlify repoya doğrudan bağlıdır, main'e push'ta yayınlar. GitHub Actions yalnızca kontrolleri çalıştırır (`ci.yml` PR'larda, `deploy.yml` main'de). Netlify ücretsiz planı sadece site sahibinin commit'lerini derler: ekip PR açar, PR'ı repo sahibi birleştirir.
+CI/CD: Deploy'u platformlar kendisi yapar: FastAPI Cloud ve Netlify repoya doğrudan bağlıdır, main'e push'ta yayınlar. GitHub Actions yalnızca kontrolleri çalıştırır (`ci.yml` PR'larda, `deploy.yml` main'de). Netlify kredi tasarrufu için yalnızca commit mesajında `[deploy]` geçen push'ları derler (ör. `git commit -m "feat: ... [deploy]"`); ücretsiz plan sadece site sahibinin commit'lerini derler.
 
 Ekip linkleri:
 

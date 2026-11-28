@@ -6,9 +6,9 @@
 [build]
   command = "npm ci && npx turbo build --filter=web"
   publish = "apps/web/.next"
-  # Kredi tasarrufu: web tarafında değişiklik yoksa derleme atlanır (yalnızca API değişen push'lar).
-  # Komut 0 dönerse Netlify derlemeyi iptal eder.
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- apps/web packages package.json package-lock.json netlify.toml"
+  # Kredi tasarrufu: Netlify yalnızca son commit mesajında [deploy] geçerse derler.
+  # Diğer push'lar (API, test, doküman) kredi harcamaz. Komut 0 dönerse derleme atlanır.
+  ignore = "sh -c 'git log -1 --pretty=%B | grep -q \"\[deploy\]\" && exit 1 || exit 0'"
 
 [build.environment]
   NODE_VERSION = "22"

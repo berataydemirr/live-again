@@ -15,7 +15,7 @@ from uuid import NAMESPACE_URL, uuid5
 from app.core import objectstore, store
 from app.integrations.fal import client
 from app.integrations.fal.registry import STT, estimate
-from app.pipeline import interview, local_whisper
+from app.pipeline import image_input, interview, local_whisper
 from app.pipeline.llm import look
 from app.privacy import media
 from app.privacy.text import redact
@@ -105,9 +105,13 @@ async def add_file(
     person: Person | None,
     audio_mode: AudioMode = "auto",
     speaker: Speaker = "narrator",
+    caption: str = "",
     *,
     input_id: str | None = None,
 ) -> MemoryInput:
+    if kind == "image":
+        return await image_input.ingest_image(memory_id, filename, data, person, caption=caption)
+
     if kind == "audio" and (not person or (audio_mode != "local" and not person.consent.audio)):
         raise ConsentError("Yerel dökümü seçin veya ses gönderimine onay verin.")
 
@@ -122,17 +126,7 @@ async def add_file(
     notes: list[str] = []
     local: list[str] = []
 
-    if kind == "image":
-        safe = d / f"temiz_{iid}.jpg"
-        faces = media.sanitize_image(src, safe, blur_faces=blur)
-        item.safe_file = await objectstore.upload(
-            safe, memory_id, "Temizlenmiş fotoğraf arşivi"
-        ) or store.media_url(safe)
-        notes.append(f"EXIF silindi, {faces} yüz bulanıklaştırıldı" if blur else "EXIF silindi")
-        desc = await _describe_images(memory_id, [safe], person)
-        local.append(desc)
-
-    elif kind == "audio":
+    if kind == "audio":
         with TemporaryDirectory() as tmp:
             original = Path(tmp) / "girdi"
             original.write_bytes(data)

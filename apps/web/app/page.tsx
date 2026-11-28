@@ -1,7 +1,12 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
+import {
+  IMAGE_ROLE_LABELS,
+  ImageInputs,
+  type ImageRole,
+} from "@/components/image-inputs"
 import { InterviewAudio } from "@/components/interview-audio"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
@@ -57,6 +62,39 @@ export default function Page() {
   const [refineMode, setRefineMode] = useState<"auto" | "single" | "divergent">(
     "auto"
   )
+  const [selectedRefIds, setSelectedRefIds] = useState<string[]>([])
+  const [useRefsInRefine, setUseRefsInRefine] = useState(false)
+  const lastMemIdRef = useRef<string | undefined>(undefined)
+  const seenImageIdsRef = useRef<Set<string>>(new Set())
+
+  useEffect(() => {
+    if (!mem) {
+      lastMemIdRef.current = undefined
+      seenImageIdsRef.current = new Set()
+      setSelectedRefIds([])
+      setUseRefsInRefine(false)
+      return
+    }
+    const imgIds = mem.inputs
+      .filter((i) => i.kind === "image" && i.safe_file)
+      .map((i) => i.id)
+
+    if (lastMemIdRef.current !== mem.id) {
+      lastMemIdRef.current = mem.id
+      seenImageIdsRef.current = new Set(imgIds)
+      setSelectedRefIds(imgIds)
+      setUseRefsInRefine(false)
+      return
+    }
+
+    const added = imgIds.filter((id) => !seenImageIdsRef.current.has(id))
+    seenImageIdsRef.current = new Set(imgIds)
+    const validSet = new Set(imgIds)
+    setSelectedRefIds((prev) => [
+      ...prev.filter((id) => validSet.has(id)),
+      ...added,
+    ])
+  }, [mem])
 
   const run = async (fn: () => Promise<unknown>) => {
     setError("")
@@ -387,26 +425,44 @@ export default function Page() {
                     >
                       Metni ekle
                     </Button>
-                    {(["image", "video"] as const).map((k) => (
-                      <label
-                        key={k}
-                        className="cursor-pointer rounded-md border border-input px-3 py-1.5 hover:bg-muted"
-                      >
-                        {k === "image" ? "Fotoğraf" : "Video"}
-                        <input
-                          type="file"
-                          className="hidden"
-                          accept={k === "image" ? "image/*" : "video/*"}
-                          onChange={(e) =>
-                            e.target.files?.[0] && upload(k, e.target.files[0])
+                    <label className="cursor-pointer rounded-md border border-input px-3 py-1.5 hover:bg-muted">
+                      Video
+                      <input
+                        type="file"
+                        className="hidden"
+                        accept="video/*"
+                        onChange={(e) => {
+                          if (e.target.files?.[0]) {
+                            upload("video", e.target.files[0])
                           }
-                        />
-                      </label>
-                    ))}
+                          e.target.value = ""
+                        }}
+                      />
+                    </label>
                     {job("girdi") === "running" && (
                       <Badge variant="secondary">işleniyor…</Badge>
                     )}
                   </div>
+                  <ImageInputs
+                    key={`img-${mem.id}`}
+                    likenessAllowed={!!person?.consent.likeness}
+                    busy={job("girdi") === "running"}
+                    onSubmit={async (items, role) => {
+                      const fd = new FormData()
+                      items.forEach((item) => {
+                        fd.append("files", item.file)
+                        fd.append("captions", item.caption)
+                      })
+                      fd.append("image_role", role)
+                      const updated = await post<Memory>(
+                        `/api/memories/${mem.id}/inputs/images`,
+                        fd
+                      )
+                      setMem((current) =>
+                        current?.id === updated.id ? updated : current
+                      )
+                    }}
+                  />
                   <details className="rounded-xl border bg-muted/30 px-3 py-2">
                     <summary className="cursor-pointer text-sm font-medium">
                       Sesle anlat (isteğe bağlı)
@@ -514,13 +570,40 @@ export default function Page() {
                         )}
                       </div>
                       <div>
-                        <div className="mb-1 text-xs text-muted-foreground">
-                          {i.speaker === "facilitator"
-                            ? "Anı kartından hariç"
-                            : "Maskelenmiş metin"}
+                        <div className="mb-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                          <span>
+                            {i.speaker === "facilitator"
+                              ? "Anı kartından hariç"
+                              : "Maskelenmiş metin"}
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-2 text-xs text-muted-foreground hover:text-destructive"
+                            onClick={() =>
+                              run(async () => {
+                                const updated = await api<Memory>(
+                                  `/api/memories/${mem.id}/inputs/${i.id}`,
+                                  { method: "DELETE" }
+                                )
+                                setMem((current) =>
+                                  current?.id === updated.id ? updated : current
+                                )
+                              })
+                            }
+                          >
+                            Kaldır
+                          </Button>
                         </div>
                         <p className="whitespace-pre-wrap">{i.redacted_text}</p>
                         <div className="mt-1 flex flex-wrap gap-1">
+                          {i.image_role && (
+                            <Badge variant="outline">
+                              {IMAGE_ROLE_LABELS[i.image_role as ImageRole] ??
+                                i.image_role}
+                            </Badge>
+                          )}
                           {i.findings.map((f) => (
                             <Badge key={f.type} variant="outline">
                               {f.type} ×{f.count}
@@ -714,6 +797,7 @@ export default function Page() {
                             blur_level: blurLevel,
                             moment,
                             count: 4,
+                            ref_input_ids: selectedRefIds,
                           })
                         }
                       >
@@ -722,6 +806,64 @@ export default function Page() {
                           : "4 taslak üret"}
                       </Button>
                     </div>
+                    {(() => {
+                      const imageRefs = mem.inputs.filter(
+                        (i) => i.kind === "image" && i.safe_file
+                      )
+                      if (!imageRefs.length) return null
+                      return (
+                        <div className="flex flex-col gap-1.5 rounded-md bg-muted/30 p-2">
+                          <div className="flex items-center justify-between text-xs text-muted-foreground">
+                            <span>
+                              Referans fotoğraflar ({selectedRefIds.length}/
+                              {imageRefs.length})
+                            </span>
+                            <span>Seçili olanlar taslaklara yön verir</span>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {imageRefs.map((ref) => {
+                              const active = selectedRefIds.includes(ref.id)
+                              return (
+                                <button
+                                  key={ref.id}
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedRefIds((prev) =>
+                                      prev.includes(ref.id)
+                                        ? prev.filter((id) => id !== ref.id)
+                                        : [...prev, ref.id]
+                                    )
+                                  }
+                                  className={`overflow-hidden rounded border-2 p-0.5 ${
+                                    active
+                                      ? "border-primary"
+                                      : "border-transparent opacity-50"
+                                  }`}
+                                  title={
+                                    ref.caption_local ||
+                                    IMAGE_ROLE_LABELS[
+                                      (ref.image_role as ImageRole) ??
+                                        "atmosphere"
+                                    ]
+                                  }
+                                >
+                                  <img
+                                    src={media(ref.safe_file!)}
+                                    alt=""
+                                    className="h-12 w-16 rounded object-cover"
+                                  />
+                                  {ref.caption_local && (
+                                    <div className="max-w-16 truncate px-0.5 pt-0.5 text-[10px] text-muted-foreground">
+                                      {ref.caption_local}
+                                    </div>
+                                  )}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )
+                    })()}
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs text-muted-foreground">
                         Bulanıklık:
@@ -850,6 +992,21 @@ export default function Page() {
                               {mLabel}
                             </Button>
                           ))}
+                          {mem.inputs.some(
+                            (i) => i.kind === "image" && i.safe_file
+                          ) && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={useRefsInRefine ? "secondary" : "ghost"}
+                              disabled={selectedRefIds.length === 0}
+                              onClick={() => setUseRefsInRefine((v) => !v)}
+                            >
+                              {useRefsInRefine
+                                ? `Referans fotoğraflar ekli (${selectedRefIds.length})`
+                                : "Referans fotoğrafları düzeltmeye ekle"}
+                            </Button>
+                          )}
                         </div>
                         <div className="flex flex-wrap gap-2">
                           <Button
@@ -863,6 +1020,9 @@ export default function Page() {
                                 feedback,
                                 blur_level: blurLevel,
                                 mode: refineMode,
+                                ref_input_ids: useRefsInRefine
+                                  ? selectedRefIds
+                                  : [],
                               })
                               setFeedback("")
                             }}
