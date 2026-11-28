@@ -13,6 +13,7 @@ import {
 import { Input } from "@workspace/ui/components/input"
 import { Textarea } from "@workspace/ui/components/textarea"
 
+import { CardSpeech } from "@/components/card-speech"
 import {
   api,
   type Config,
@@ -98,7 +99,8 @@ export default function Page() {
     })
 
   const refresh = useCallback(async (id: string) => {
-    setMem(await api<Memory>(`/api/memories/${id}`))
+    const updated = await api<Memory>(`/api/memories/${id}`)
+    setMem((current) => (current?.id === id ? updated : current))
   }, [])
 
   // Bir iş çalışırken anıyı 2 sn'de bir yenile
@@ -260,6 +262,7 @@ export default function Page() {
                       setMem(m)
                       setMoment(0)
                       setPicked(undefined)
+                      void run(() => refresh(m.id))
                     }}
                   >
                     {m.title}
@@ -431,14 +434,17 @@ export default function Page() {
                         </a>
                       ))}
                     </div>
-                    <div>
-                      <div className="font-medium">Sonraki görüşmede sorun</div>
-                      <ul className="list-disc pl-5">
-                        {card.follow_up_questions?.map((q) => (
-                          <li key={q}>{restore(q, tok)}</li>
-                        ))}
-                      </ul>
-                    </div>
+                    <CardSpeech
+                      key={JSON.stringify([
+                        mem.id,
+                        card.narration,
+                        card.follow_up_questions,
+                      ])}
+                      memoryId={mem.id}
+                      card={card}
+                      tokens={tok}
+                      onSettled={() => void run(() => refresh(mem.id))}
+                    />
                   </CardContent>
                 )}
               </Card>
@@ -577,9 +583,6 @@ export default function Page() {
                         className="w-full rounded-md"
                       />
                     )}
-                    <p className="text-muted-foreground">
-                      Anlatım: {card.narration}
-                    </p>
                     <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
                       {mem.videos.map((v) => (
                         <video

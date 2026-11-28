@@ -247,6 +247,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/memories/{mid}/speech": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Card Speech
+     * @description Anlatımı veya sıfırdan numaralanan bir takip sorusunu seslendirir.
+     */
+    post: operations["card_speech_api_memories__mid__speech_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/health": {
     parameters: {
       query?: never
@@ -517,6 +537,10 @@ export interface components {
        *     }
        */
       film: components["schemas"]["Film"]
+      /** Speech Clips */
+      speech_clips?: {
+        [key: string]: components["schemas"]["VoiceClip"]
+      }
       /**
        * Egress
        * @default []
@@ -910,6 +934,16 @@ export interface components {
       input?: unknown
       /** Context */
       ctx?: Record<string, never>
+    }
+    /** VoiceClip */
+    VoiceClip: {
+      /**
+       * Url
+       * @description Sesin yerel medya adresi
+       */
+      url: string
+      /** Duration Ms */
+      duration_ms: number
     }
   }
   responses: never
@@ -1420,6 +1454,39 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["Memory"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  card_speech_api_memories__mid__speech_post: {
+    parameters: {
+      query?: {
+        question_index?: number | null
+      }
+      header?: never
+      path: {
+        mid: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["VoiceClip"]
         }
       }
       /** @description Validation Error */

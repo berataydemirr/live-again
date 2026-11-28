@@ -3,6 +3,7 @@ import type { components } from "./schema"
 export type Person = components["schemas"]["Person"]
 export type PersonIn = components["schemas"]["PersonIn"]
 export type Memory = components["schemas"]["Memory"]
+export type VoiceClip = components["schemas"]["VoiceClip"]
 export type GenImage = components["schemas"]["GenImage"]
 export type Config = components["schemas"]["Config"]
 

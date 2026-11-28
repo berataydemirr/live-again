@@ -1,10 +1,10 @@
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 
 from app.core import store
 from app.integrations.fal.registry import ALL
-from app.pipeline import film, ingest, jobs, memory, visuals
+from app.pipeline import film, ingest, jobs, memory, speech, visuals
 from app.pipeline.prompts import STYLE_LABELS
 from app.privacy.text import redact, restore
 from app.schemas.models import (
@@ -20,6 +20,7 @@ from app.schemas.models import (
     RefineRequest,
     SelectRequest,
     TextInput,
+    VoiceClip,
 )
 
 router = APIRouter(prefix="/api")
@@ -171,3 +172,27 @@ async def make_film(mid: str, music: bool = True) -> Memory:
     m = _memory(mid)
     person = store.get_person(m.person_id)
     return await _start(mid, "film", lambda: film.make_film(mid, person, music))
+
+
+@router.post("/memories/{mid}/speech")
+async def card_speech(
+    mid: str, question_index: Annotated[int | None, Query(ge=0)] = None
+) -> VoiceClip:
+    """Anlatımı veya sıfırdan numaralanan bir takip sorusunu seslendirir."""
+    m = _memory(mid)
+    if m.card is None:
+        raise HTTPException(409, "Önce anı kartını oluşturun")
+    person = store.get_person(m.person_id)
+    if person is None:
+        raise HTTPException(409, "Seslendirme için kişi kartı gerekli")
+    text, purpose = m.card.narration, "Anlatıcı sesi"
+    if question_index is not None:
+        if question_index >= len(m.card.follow_up_questions):
+            raise HTTPException(404, "Takip sorusu bulunamadı")
+        text, purpose = m.card.follow_up_questions[question_index], "Takip sorusu"
+    if not text.strip():
+        raise HTTPException(422, "Seslendirilecek metin boş")
+    try:
+        return await speech.synthesize(mid, text, person, purpose)
+    except Exception as exc:
+        raise HTTPException(502, "Ses hazırlanamadı. Yeniden deneyin.") from exc

@@ -13,8 +13,8 @@ import imageio_ffmpeg
 
 from app.core import store
 from app.integrations.fal import client
-from app.integrations.fal.registry import MUSIC, MUSIC_FALLBACK, TTS, estimate
-from app.privacy.text import redact
+from app.integrations.fal.registry import MUSIC, MUSIC_FALLBACK, estimate
+from app.pipeline import speech
 from app.schemas.models import Person
 
 log = logging.getLogger("live-again")
@@ -163,37 +163,25 @@ async def make_film(memory_id: str, person: Person | None, with_music: bool = Tr
     if not ordered:
         raise ValueError("Önce en az bir anı canlandırın")
 
-    narration_text = redact(m.card.narration, person).text
-    tts = client.call(
-        memory_id,
-        TTS,
-        {
-            "prompt": narration_text,
-            "output_format": "url",
-            "language_boost": "Turkish",
-            "voice_setting": {"voice_id": "Calm_Woman", "speed": 0.9, "emotion": "neutral"},
-        },
-        "Anlatıcı sesi",
-        estimate("tts", chars=len(narration_text)),
-        person,
-    )
+    if person is None:
+        raise ValueError("Anlatıcı için kişi kartı gerekli")
+    tts = speech.synthesize(memory_id, m.card.narration, person, "Anlatıcı sesi")
     music = _music(memory_id, m.card.music_en, person) if with_music and m.card.music_en else None
     nar, mus_url = await asyncio.gather(tts, music or asyncio.sleep(0, result=None))
 
     fid = store.new_id()
-    nar_local = await client.persist(nar["audio"]["url"], memory_id, f"anlatim_{fid}")
     mus_local = await client.persist(mus_url, memory_id, f"muzik_{fid}") if mus_url else ""
 
     out = store.media_dir(memory_id) / f"film_{fid}.mp4"
     await asyncio.to_thread(
         _mix,
         [str(store.media_path(v.url)) for v in ordered],
-        str(store.media_path(nar_local)),
+        str(store.media_path(nar.url)),
         str(store.media_path(mus_local)) if mus_local else None,
         str(out),
-        (nar.get("duration_ms") or 0) / 1000,
+        nar.duration_ms / 1000,
     )
     async with store.mutate(memory_id) as mm:
         mm.film.url = store.media_url(out)
-        mm.film.narration_url = nar_local
+        mm.film.narration_url = nar.url
         mm.film.music_url = mus_local
