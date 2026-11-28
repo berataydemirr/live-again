@@ -74,8 +74,10 @@ async def candidates(mid: str, segments: list[InterviewSegment], person: Person 
     result = []
     for entry in parse_json(answer)["cards"]:
         group = Group.model_validate(entry)
-        if any(i < 0 or i >= len(segments) for i in group.segments):
-            raise ValueError("Anı adayının kaynak parçası bulunamadı.")
+        # Model bazen olmayan parça numarası uyduruyor; geçersizleri at, hiç kalmazsa adayı atla
+        group.segments = sorted({i for i in group.segments if 0 <= i < len(segments)})
+        if not group.segments:
+            continue
         for value in [group.title, group.summary, *group.contradictions]:
             assert_clean(value, person)
         result.append(InterviewCandidate(**group.model_dump()))

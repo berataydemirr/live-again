@@ -132,3 +132,37 @@ def test_upload_resumes_without_appending_duplicate_bytes(interview):
         assert client.post(path + "/finish", params=params).status_code == 403
         params["audio_mode"] = "local"
         assert client.post(path + "/finish", params=params).status_code == 409
+
+
+async def test_invented_segment_numbers_do_not_break_upload(interview, tmp_path, monkeypatch):
+    import json
+
+    from app.pipeline import interview as segmentation
+
+    person, _ = interview
+    source = tmp_path / "orta.wav"
+    with wave.open(str(source), "wb") as audio:
+        audio.setparams((1, 2, 16000, 0, "NONE", ""))
+        for _ in range(90):
+            audio.writeframes(bytes(32000))
+
+    async def model(mid, prompt, system, purpose, person):
+        if purpose == "Görüşme bölümü özeti":
+            return prompt
+        cards = [
+            dict(title="Gerçek", summary="Vapur", segments=[0, 99]),
+            dict(title="Uydurma", summary="Yok", segments=[42]),
+        ]
+        return json.dumps({"cards": cards})
+
+    monkeypatch.setattr(local_whisper, "transcribe", lambda part: "Vapur iskelesinde bekledik.")
+    monkeypatch.setattr(segmentation, "ask", model)
+    item = await ingest.add_file("m", "audio", "orta.wav", source.read_bytes(), person, "local")
+    assert [(c.title, c.segments) for c in item.candidates] == [("Gerçek", [0])]
+
+    async def broken(*args):
+        raise RuntimeError("model düştü")
+
+    monkeypatch.setattr(segmentation, "ask", broken)
+    item = await ingest.add_file("m", "audio", "orta.wav", source.read_bytes(), person, "local")
+    assert item.candidates == [] and "çıkarılamadı" in item.note

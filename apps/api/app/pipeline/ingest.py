@@ -150,7 +150,11 @@ async def add_file(
                 raise ValueError("Kayıtta konuşma algılanmadı.")
             raw = "\n".join(transcripts)
             if len(item.segments) > 1 and speaker == "narrator":
-                item.candidates = await interview.candidates(memory_id, item.segments, person)
+                try:
+                    item.candidates = await interview.candidates(memory_id, item.segments, person)
+                except Exception:
+                    # Aday çıkarma isteğe bağlı; döküm yine kaydedilir
+                    notes.append("Anı adayları çıkarılamadı")
             item.processing_seconds = time.monotonic() - started
         src.write_bytes(data)
         item.speaker = speaker
