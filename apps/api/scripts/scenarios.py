@@ -16,6 +16,7 @@ import asyncio
 import html
 import json
 import os
+import re
 import sys
 import time
 from datetime import datetime
@@ -37,8 +38,14 @@ def load_scenarios(only: str | None = None) -> list[dict[str, Any]]:
 
 
 def leak_check(texts: list[str], must_not_leak: list[str]) -> list[str]:
-    blob = "\n".join(texts).casefold()
-    return [w for w in must_not_leak if w.casefold() in blob]
+    """Kelime sınırıyla arar: "Emine" ismi "dönemine" içinde sızıntı sayılmaz."""
+    blob = "\n".join(texts)
+    letters = "a-zA-ZçğıöşüÇĞİÖŞÜ0-9"
+    return [
+        w
+        for w in must_not_leak
+        if re.search(rf"(?<![{letters}]){re.escape(w)}(?![{letters}])", blob, re.I)
+    ]
 
 
 def _contains_any(text: str, words: list[str]) -> list[str]:

@@ -64,3 +64,85 @@ async def audit_image(
         return parse_json(out)
     except (ValueError, TypeError):
         return {"error": out[:200]}
+
+
+RANK_SYSTEM = (
+    "Görsel jürisin. Aynı görevle üretilmiş görselleri birbirleriyle kıyaslayıp sıralarsın. "
+    "Tekil puan vermezsin, karşılaştırırsın. Sadece geçerli JSON döndür."
+)
+
+
+async def rank_images(
+    memory_id: str, paths: list[Path], task: str, criteria: str, person: Person | None
+) -> dict[str, Any]:
+    """Görselleri tek çağrıda yan yana sıralatır (~$0.01). Tekil puanlar ayırt edici çıkmadığı için.
+
+    Dönen: {"ranking": [en iyiden kötüye görsel numaraları (1'den başlar)], "notes": {"1": "..."}}
+    """
+    urls = [await client.upload(p) for p in paths]
+    prompt = (
+        f"Görev: {task}\nÖlçütler: {criteria}\n"
+        f"{len(paths)} görsel verildi, sırayla 1..{len(paths)} numaralı. Birbirleriyle kıyasla.\n"
+        'Şema: {"ranking": [en iyiden en kötüye numaralar], '
+        '"notes": {"1": "kısa Türkçe gerekçe", ...}}'
+    )
+    out = await look(
+        memory_id, urls, prompt, RANK_SYSTEM, "Yan yana sıralama", person, [p.name for p in paths]
+    )
+    try:
+        return parse_json(out)
+    except (ValueError, TypeError):
+        return {"error": out[:200]}
+
+
+def frame_stats(video: Path, ref: Path | None = None, samples: int = 12) -> dict[str, Any]:
+    """Video için yerel ölçüler: titreşim (ardışık kare farkı), girdiye benzerlik, yüz netliği."""
+    cap = cv2.VideoCapture(str(video))
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
+    fps = cap.get(cv2.CAP_PROP_FPS) or 24
+    frames = []
+    for i in range(samples):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(n * i / samples))
+        ok, f = cap.read()
+        if ok:
+            frames.append(f)
+    cap.release()
+    if not frames:
+        return {"error": "kare okunamadı"}
+
+    def small(img: Any) -> Any:
+        return cv2.cvtColor(cv2.resize(img, (160, 90)), cv2.COLOR_BGR2GRAY).astype("float32")
+
+    diffs = [
+        float(abs(small(a) - small(b)).mean()) for a, b in zip(frames, frames[1:], strict=False)
+    ]
+    out: dict[str, Any] = {
+        "video_seconds": round(n / fps, 2),
+        "flicker": round(max(diffs) if diffs else 0, 1),
+        "motion": round(sum(diffs) / len(diffs) if diffs else 0, 1),
+    }
+    if ref is not None:
+        r = cv2.imread(str(ref))
+        if r is not None:
+            out["drift_end"] = round(float(abs(small(r) - small(frames[-1])).mean()), 1)
+    tmp = video.with_suffix(".mid.jpg")
+    cv2.imwrite(str(tmp), frames[len(frames) // 2])
+    out["mid_frame"] = str(tmp.resolve())
+    worst = 0.0
+    for f in frames[:: max(1, len(frames) // 4)]:
+        p = video.with_suffix(".tmp.jpg")
+        cv2.imwrite(str(p), f)
+        worst = max(worst, max(face_sharpness(p), default=0))
+        p.unlink(missing_ok=True)
+    out["face_max"] = round(worst, 1)
+    return out
+
+
+def similarity(a: Path, b: Path) -> float:
+    """İki görselin kaba benzerliği (0-100). Düzeltmede kompozisyonun korunup korunmadığı için."""
+    ia, ib = cv2.imread(str(a)), cv2.imread(str(b))
+    if ia is None or ib is None:
+        return 0.0
+    ga = cv2.cvtColor(cv2.resize(ia, (128, 72)), cv2.COLOR_BGR2GRAY).astype("float32")
+    gb = cv2.cvtColor(cv2.resize(ib, (128, 72)), cv2.COLOR_BGR2GRAY).astype("float32")
+    return round(100 - float(abs(ga - gb).mean()) / 2.55, 1)

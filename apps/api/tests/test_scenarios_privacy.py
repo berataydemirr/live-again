@@ -18,3 +18,8 @@ def test_nothing_leaks(s: dict) -> None:
     person = Person(id="t", **PersonIn(**s["person"]).model_dump())
     redacted = [redact(i["text"], person).text for i in s["inputs"]]
     assert leak_check(redacted, s["must_not_leak"]) == []
+
+
+def test_leak_check_uses_word_boundaries() -> None:
+    assert leak_check(["1960'ların dönemine ait"], ["Emine"]) == []
+    assert leak_check(["Emine'nin kınası"], ["Emine"]) == ["Emine"]

@@ -60,6 +60,22 @@ npm run compare-models -- --scenario ankara --models flux-2,krea --n 2
 
 Aynı anı kartından aynı prompt'la `registry.IMAGE_CANDIDATES` modelleri çalışır. Rapor her model için ham ve filtreli görseli, süreyi, maliyeti, yüz netliğini ve denetim puanlarını yan yana gösterir.
 
+Görsel dışı roller ve yeniden sıralama:
+
+```powershell
+npm run compare-media -- edit  --scenario taksim     # sözlü düzeltme modelleri
+npm run compare-media -- video --scenario vapur      # canlandırma modelleri
+npm run compare-media -- audio --scenario vapur      # ortam sesi, müzik, TTS, STT
+npm run compare-media -- rank  --from <önceki kıyas>/results.json
+```
+
+| Tür | Ölçüler |
+|---|---|
+| edit | Yan yana sıralama (isteğe uyma ve gerisini koruma), girdiye benzerlik, yüz netliği |
+| video | Titreşim (ardışık kare farkı), hareket miktarı, son karenin girdiden sapması, yüz netliği, orta karelerin sıralaması |
+| audio | Ortam sesi ve müzik rapora gömülür (dinlenerek değerlendirilir); anlatıcı sesi iki STT modeliyle geri yazılıp kelime hata oranı ölçülür |
+| rank | Önceki görseller tek çağrıda yan yana sıralanır (~$0.01); tekil puanlardan daha ayırt edici |
+
 ## Bilinen notlar
 
 - Haar yüz dedektörü martı ve doku gibi şeyleri de yüz sanabilir. Küçük tespitler elenir, ölçümden önce film greni bastırılır.
@@ -71,7 +87,9 @@ Aynı anı kartından aynı prompt'la `registry.IMAGE_CANDIDATES` modelleri çal
 |---|---|---|
 | Maskeleme (20 senaryo) | 20/20 | $0 |
 | Kart (20 senaryo) | 20/20, düzeltmelerden sonra | ~$0.40 |
-| Taslak + denetim (1 senaryo) | 1/1 | $0.05 |
+| Taslak + denetim (20 senaryo) | 14/20 | ~$1.07 |
+
+Taslak modunda kalan 6 başarısızlığın hepsi yüz netliği: 2 senaryoda yerel ölçü eşiği aştı, 6 senaryoda jüri en az bir yüzü "tanınabilir" buldu (Taksim, köy, Almanya, okul, mutfak, pazar). Bu #5'in konusu; ölçüm doğru çalışıyor.
 
 Test hattının yakaladığı ve düzeltilen hatalar:
 - Pasaport numarası maskelenmiyordu.
@@ -80,3 +98,5 @@ Test hattının yakaladığı ve düzeltilen hatalar:
 - Wikipedia metninde yakınlarla aynı adı taşıyan kişiler ("Hüsnü", "Elif") gönderimi durduruyordu. Artık kaynak metin de maskeleniyor.
 - Kamuya açık sokak adları ("İstiklal Caddesi") adres sanılıyordu.
 - Model bazı kart alanlarını `null` döndürünce şema hatası oluşuyordu.
+- LLM'in yazdığı dönem notunda yakınla aynı adlı bir şey geçebiliyordu ("Murat 124" araba, arkadaşın adı Murat). Koruma gönderimi durduruyordu; artık dönem notu da maskeleniyor.
+- Sızıntı kontrolü alt metin arıyordu: "Emine" ismi "dönemine" içinde bulunuyordu. Artık kelime sınırına bakıyor.
