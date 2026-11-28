@@ -87,6 +87,7 @@ class DreamReport:
 # (FastAPI Cloud Hobby) paralel işler uygulamayı çökertiyordu. Ağır işler sıraya alınır ve
 # işlenen görselin uzun kenarı sınırlanır.
 MAX_SIDE = 1024
+DETECT_EVERY = 3
 _HEAVY = threading.Lock()
 
 _FRONTAL_CASCADES = [
@@ -514,6 +515,22 @@ def soften_video(
         return _soften_video_locked(src, dst, style, blur_level)
 
 
+def _global_soften_sigma(gray: np.ndarray, max_var: float) -> float:
+    """Kare eşikten netse, eşiğin altına indiren en küçük Gauss sigmasını bulur (0 = gerek yok).
+
+    Ölçüm küçültülmüş karede yapılır; birkaç milisaniye sürer.
+    """
+    small = cv2.resize(gray, (320, max(1, int(320 * gray.shape[0] / gray.shape[1]))))
+    if laplacian_variance(small) <= max_var:
+        return 0.0
+    scale = gray.shape[1] / 320
+    for s_small in (0.6, 1.0, 1.6, 2.5, 4.0):
+        blurred = cv2.GaussianBlur(small, (0, 0), sigmaX=s_small, sigmaY=s_small)
+        if laplacian_variance(blurred) <= max_var:
+            return s_small * scale
+    return 4.0 * scale
+
+
 def _soften_video_locked(src: Path, dst: Path, style: str, blur_level: str) -> int:
     cap = cv2.VideoCapture(str(src))
     if not cap.isOpened():
@@ -540,42 +557,59 @@ def _soften_video_locked(src: Path, dst: Path, style: str, blur_level: str) -> i
         (w, h),
     )
 
+    # Hız: video, rüya filtresinden geçmiş kareden üretilir; genel doku zaten videoda var.
+    # Her kareye tam filtre yerine yalnızca yüz bölgeleri yumuşatılır. Yüz araması her
+    # DETECT_EVERY karede bir yapılır; kutular aradaki karelere taşınır.
+    preset = BLUR_PRESETS[blur_level if blur_level in BLUR_PRESETS else "medium"]
     total_faces = 0
     frames_written = 0
+    frames_changed = 0
     carry_boxes: list[tuple[int, int, int, int]] = []
     carry_ttl = 0
+    sigma = 0.0  # 0: genel yumuşatma gerekmiyor
 
     try:
+        index = 0
         while True:
             ok, bgr = cap.read()
             if not ok:
                 break
             if scale < 1.0:
                 bgr = cv2.resize(bgr, (w, h), interpolation=cv2.INTER_AREA)
-            rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-            detected = _detect_faces(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY))
-            if detected:
-                carry_boxes = detected
-                carry_ttl = 2
-            elif carry_ttl > 0:
+            if index % DETECT_EVERY == 0:
+                gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+                sigma = _global_soften_sigma(gray, preset.global_sharpness_max)
+                # Yüz araması yarı çözünürlükte (hız), kutular tam boyuta ölçeklenir
+                half = cv2.resize(gray, (w // 2, h // 2), interpolation=cv2.INTER_AREA)
+                detected = [(x * 2, y * 2, bw * 2, bh * 2) for x, y, bw, bh in _detect_faces(half)]
+                if detected:
+                    carry_boxes = detected
+                    carry_ttl = DETECT_EVERY * 2
+                    total_faces = max(total_faces, len(detected))
+            if carry_ttl > 0:
                 carry_ttl -= 1
             else:
                 carry_boxes = []
-
-            soft_rgb, report = apply_array(
-                rgb,
-                style=style,
-                blur_level=blur_level,
-                extra_boxes=carry_boxes,
-            )
-            total_faces += report.faces_blurred
-            writer.write(cv2.cvtColor(soft_rgb, cv2.COLOR_RGB2BGR))
+            changed = False
+            if sigma > 0:
+                # Video modeli görüntüyü keskinleştirdiyse ucuz genel yumuşatma
+                bgr = cv2.GaussianBlur(bgr, (0, 0), sigmaX=sigma, sigmaY=sigma)
+                changed = True
+            if carry_boxes:
+                rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+                rgb, _ = _soften_face_regions(rgb, carry_boxes, preset)
+                bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+                changed = True
+            frames_changed += changed
+            writer.write(bgr)
             frames_written += 1
+            index += 1
     finally:
         cap.release()
         writer.release()
 
-    if frames_written == 0:
+    if frames_written == 0 or frames_changed == 0:
+        # Ne yüz ne fazla keskinlik varsa yeniden kodlamaya gerek yok: özgün video kullanılır.
         tmp_silent.unlink(missing_ok=True)
         shutil.copy2(src, dst)
         return 0
