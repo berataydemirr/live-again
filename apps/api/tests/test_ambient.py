@@ -312,3 +312,46 @@ def test_apply_dream_eq_produces_valid_mp3(tmp_path: Path) -> None:
 
     ambient.apply_dream_eq(src, dst, muffled=True, duration_sec=3.0)
     assert dst.exists() and dst.stat().st_size > 1000
+
+
+def test_r2_proxy_sets_audio_mime_and_range_headers(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+
+    from fastapi.testclient import TestClient
+
+    from app.core import objectstore
+    from app.main import app
+
+    assert objectstore._guess_content_type("media/m1/ortam_1.mp3", "application/octet-stream") == (
+        "audio/mpeg"
+    )
+    payload = b"0123456789" * 10
+
+    class FakeBody:
+        def __init__(self, data: bytes) -> None:
+            self._buf = io.BytesIO(data)
+
+        def iter_chunks(self, size: int = 65536):
+            while chunk := self._buf.read(size):
+                yield chunk
+
+    def fake_open(key: str, byte_range: str | None = None):
+        assert key == "media/m1/ortam_1.mp3"
+        if byte_range == "bytes=0-9":
+            return FakeBody(payload[:10]), "audio/mpeg", 10, "bytes 0-9/100"
+        return FakeBody(payload), "audio/mpeg", 100, None
+
+    monkeypatch.setattr(objectstore, "open_object", fake_open)
+    client_http = TestClient(app)
+
+    r_full = client_http.get("/api/r2/media/m1/ortam_1.mp3")
+    assert r_full.status_code == 200
+    assert r_full.headers["content-type"].startswith("audio/mpeg")
+    assert r_full.headers["accept-ranges"] == "bytes"
+    assert r_full.content == payload
+
+    r_part = client_http.get("/api/r2/media/m1/ortam_1.mp3", headers={"Range": "bytes=0-9"})
+    assert r_part.status_code == 206
+    assert r_part.headers["content-type"].startswith("audio/mpeg")
+    assert r_part.headers["content-range"] == "bytes 0-9/100"
+    assert r_part.content == payload[:10]

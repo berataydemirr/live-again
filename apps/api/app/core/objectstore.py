@@ -9,6 +9,7 @@ R2 yapılandırılmamışsa hiçbir şey yapılmaz: her şey yerelde `/media` ü
 
 import asyncio
 import logging
+import mimetypes
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -50,8 +51,36 @@ def _client() -> Any:
     )
 
 
+_MIME_BY_EXT: dict[str, str] = {
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".mp4": "video/mp4",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+}
+
+
+def _guess_content_type(name: str, existing: str | None = None) -> str:
+    if existing and existing not in ("application/octet-stream", "binary/octet-stream"):
+        return existing
+    ext = Path(name).suffix.lower()
+    if ext in _MIME_BY_EXT:
+        return _MIME_BY_EXT[ext]
+    guessed, _ = mimetypes.guess_type(name)
+    return guessed or "application/octet-stream"
+
+
 def public_url(key: str) -> str:
     return f"{get_settings().r2_public_base.rstrip('/')}/{key}"
+
+
+def _upload_file(s3: Any, file_path: str, bucket: str, key: str, content_type: str) -> None:
+    try:
+        s3.upload_file(file_path, bucket, key, ExtraArgs={"ContentType": content_type})
+    except TypeError:
+        s3.upload_file(file_path, bucket, key)
 
 
 async def upload(path: Path, memory_id: str, purpose: str) -> str | None:
@@ -64,7 +93,8 @@ async def upload(path: Path, memory_id: str, purpose: str) -> str | None:
         return None
     bucket = get_settings().r2_bucket
     key = f"media/{memory_id}/{path.name}"
-    await asyncio.to_thread(_client().upload_file, str(path), bucket, key)
+    content_type = _guess_content_type(path.name)
+    await asyncio.to_thread(_upload_file, _client(), str(path), bucket, key, content_type)
     url = public_url(key)
     try:
         async with store.mutate(memory_id) as m:
@@ -102,8 +132,8 @@ async def ensure_local(url: str) -> Path:
     return p
 
 
-def open_object(key: str) -> tuple[Any, str, int | None]:
-    """R2 nesnesini akış olarak açar: (gövde, içerik tipi, boyut).
+def open_object(key: str, byte_range: str | None = None) -> tuple[Any, str, int | None, str | None]:
+    """R2 nesnesini akış olarak açar: (gövde, içerik tipi, boyut, aralık).
 
     Bazı ağlar (ör. Türkiye'deki internet sağlayıcıları) `*.r2.dev` adreslerini engelliyor;
     tarayıcı medyayı API üzerinden alabilsin diye kullanılır. Sadece `media/` altı.
@@ -111,11 +141,15 @@ def open_object(key: str) -> tuple[Any, str, int | None]:
     if not configured() or not key.startswith("media/") or ".." in key:
         raise FileNotFoundError(key)
     try:
-        obj = _client().get_object(Bucket=get_settings().r2_bucket, Key=key)
+        kwargs: dict[str, Any] = {"Bucket": get_settings().r2_bucket, "Key": key}
+        if byte_range:
+            kwargs["Range"] = byte_range
+        obj = _client().get_object(**kwargs)
     except Exception as e:
         raise FileNotFoundError(key) from e
     return (
         obj["Body"],
-        obj.get("ContentType") or "application/octet-stream",
+        _guess_content_type(key, obj.get("ContentType")),
         obj.get("ContentLength"),
+        obj.get("ContentRange"),
     )
