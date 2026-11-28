@@ -15,6 +15,7 @@ export function CloudFrame({
   seed = 0,
   width,
   onClick,
+  onDoubleClick,
   ariaLabel,
   className,
 }: {
@@ -28,10 +29,11 @@ export function CloudFrame({
   seed?: number
   width?: number | string
   onClick?: () => void
+  onDoubleClick?: () => void
   ariaLabel?: string
   className?: string
 }) {
-  const tilt = ((seed % 7) - 3) * 0.75
+  const tilt = ((seed % 5) - 2) * 0.6
   const flipCloud = seed % 2 === 1
   const floatDelay = `-${((seed % 60) / 10).toFixed(1)}s`
 
@@ -39,6 +41,7 @@ export function CloudFrame({
     <button
       type="button"
       onClick={onClick}
+      onDoubleClick={onDoubleClick}
       aria-label={ariaLabel ?? label}
       style={
         {
@@ -99,8 +102,8 @@ export function CloudFrame({
         {/* 3. İç pencere */}
         <div
           className={cn(
-            "cloud-window-mask absolute top-[27%] left-[19%] flex h-[46%] w-[62%] items-center justify-center overflow-hidden rounded-[999px]",
-            variant === "ghost" && "bg-white/40"
+            "cloud-window-mask absolute top-[22%] left-[15%] flex h-[54%] w-[70%] items-center justify-center overflow-hidden rounded-[999px]",
+            variant === "ghost" && "bg-white/50"
           )}
         >
           {variant === "image" && src && (
@@ -167,7 +170,7 @@ export function CloudFrame({
             alt=""
             aria-hidden="true"
             className={cn(
-              "cloud-veil-mask pointer-events-none absolute inset-0 h-full w-full object-contain blur-[2px]",
+              "cloud-veil-mask pointer-events-none absolute inset-0 h-full w-full object-contain opacity-75 blur-[2px]",
               flipCloud && "-scale-x-100"
             )}
           />
@@ -175,7 +178,7 @@ export function CloudFrame({
 
         {/* Sentetik anı etiketi (Kural #7) */}
         {(variant === "image" || variant === "film" || variant === "video") && (
-          <span className="pointer-events-none absolute top-[26%] left-1/2 -translate-x-1/2 rounded-full bg-white/80 px-2 py-0.5 text-[9px] font-medium tracking-wide text-foreground/80 shadow-xs backdrop-blur-xs">
+          <span className="pointer-events-none absolute bottom-[22%] left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-medium tracking-wide text-white shadow-xs backdrop-blur-xs">
             Sentetik anı
           </span>
         )}
@@ -183,10 +186,10 @@ export function CloudFrame({
 
       {/* Alt etiket */}
       {variant !== "card" && (
-        <div className="pointer-events-none -mt-3 flex max-w-[90%] items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] text-foreground/85 shadow-xs backdrop-blur-xs">
+        <div className="pointer-events-none -mt-3 flex max-w-[90%] items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-medium text-foreground shadow-xs backdrop-blur-xs">
           <span className="truncate">{label}</span>
           {selected && (
-            <span className="shrink-0 rounded-full bg-primary/30 px-1.5 py-0 text-[10px] font-medium text-primary-foreground">
+            <span className="shrink-0 rounded-full bg-primary px-1.5 py-0 text-[10px] font-medium text-primary-foreground">
               Seçili
             </span>
           )}

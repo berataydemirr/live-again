@@ -75,6 +75,7 @@ export default function Page() {
   const [nodeOffsets, setNodeOffsets] = useState<
     Record<string, { dx: number; dy: number }>
   >({})
+  const [previewSrc, setPreviewSrc] = useState<string | null>(null)
 
   const [view, setView] = useState<ViewMode>("home")
   const [panel, setPanel] = useState<PanelKind>(null)
@@ -233,6 +234,7 @@ export default function Page() {
         memories,
         mem?.id,
         gathered,
+        moment,
         mem?.jobs?.taslak?.status === "running" ? moment : null
       ),
     [memories, mem?.id, mem?.jobs?.taslak?.status, gathered, moment]
@@ -347,7 +349,9 @@ export default function Page() {
       if (isTypingTarget(e.target)) return
 
       if (e.key === "Escape") {
-        if (panel) {
+        if (previewSrc) {
+          setPreviewSrc(null)
+        } else if (panel) {
           setPanel(null)
         } else {
           setFocusId(null)
@@ -394,7 +398,16 @@ export default function Page() {
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [view, panel, graph.nodes, focusId, mem?.id, focusNode, fitCluster])
+  }, [
+    view,
+    panel,
+    previewSrc,
+    graph.nodes,
+    focusId,
+    mem?.id,
+    focusNode,
+    fitCluster,
+  ])
 
   const gatheredMemories = useMemo(
     () => memories.filter((m) => gathered.has(m.id)),
@@ -436,6 +449,7 @@ export default function Page() {
       return next
     })
     setMem(m)
+    setNodeOffsets({})
     setBlurLevel(m.blur_level ?? "medium")
     setMoment(0)
     setPicked(undefined)
@@ -524,9 +538,10 @@ export default function Page() {
               className="rounded-full text-xs"
               onClick={() => gatherMemory(mem.id)}
               title="Anıyı ufka topla"
+              aria-label="Anıyı ufka topla"
             >
-              <IconCloudDownload className="mr-1 size-3.5" />
-              Topla
+              <IconCloudDownload className="size-3.5 sm:mr-1" />
+              <span className="hidden sm:inline">Topla</span>
             </Button>
             <Button
               size="sm"
@@ -535,9 +550,11 @@ export default function Page() {
               onClick={() =>
                 setPanel((p) => (p === "transparency" ? null : "transparency"))
               }
+              title="Dışarı giden veri"
+              aria-label="Dışarı giden veri"
             >
-              <IconShieldLock className="mr-1 size-3.5" />
-              Veri
+              <IconShieldLock className="size-3.5 sm:mr-1" />
+              <span className="hidden sm:inline">Veri</span>
             </Button>
             <Button
               size="sm"
@@ -577,6 +594,11 @@ export default function Page() {
           onCameraChange={setCamera}
           onStopFlying={() => setFlying(false)}
           onFocusNode={focusNode}
+          onDoubleClickNode={(node) => {
+            if (node.kind === "image" && node.src) {
+              setPreviewSrc(node.src)
+            }
+          }}
           onMoveNode={(nodeId, dx, dy) =>
             setNodeOffsets((prev) => {
               const cur = prev[nodeId] ?? { dx: 0, dy: 0 }
@@ -766,9 +788,42 @@ export default function Page() {
           }
           onMakeAmbient={() => act("ambient", { duration: 15, muffled: true })}
           onMakeFilm={() => act("film")}
+          onPreviewImage={setPreviewSrc}
           onRefresh={() => void run(() => refresh(mem.id))}
           onClose={() => setPanel(null)}
         />
+      )}
+
+      {/* Tam ekran görsel önizleme */}
+      {previewSrc && (
+        <div
+          role="dialog"
+          aria-label="Tam ekran önizleme"
+          onClick={() => setPreviewSrc(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[90vh] max-w-5xl overflow-hidden rounded-3xl bg-black shadow-2xl"
+          >
+            <img
+              src={previewSrc}
+              alt="Sentetik anı tam ekran"
+              className="max-h-[88vh] w-auto object-contain"
+            />
+            <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/60 px-3 py-1 text-xs font-medium text-white backdrop-blur-xs">
+              Sentetik anı
+            </span>
+            <button
+              type="button"
+              aria-label="Önizlemeyi kapat"
+              onClick={() => setPreviewSrc(null)}
+              className="absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80"
+            >
+              <IconX className="size-4" />
+            </button>
+          </div>
+        </div>
       )}
     </main>
   )

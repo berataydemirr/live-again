@@ -25,11 +25,16 @@ export function Threads({
         const to = byId.get(edge.to)
         if (!from || !to) return null
 
+        const verticalFlow =
+          edge.kind === "card" || edge.kind === "refine" || edge.kind === "film"
+        const midY = (from.y + to.y) / 2
         const mx = (from.x + to.x) / 2
-        const my = (from.y + to.y) / 2 + edge.sag
-        const d1 = `M ${from.x},${from.y} Q ${mx},${my} ${to.x},${to.y}`
-        const my2 = (from.y + to.y) / 2 + edge.sag * 0.75
-        const d2 = `M ${from.x},${from.y} Q ${mx},${my2} ${to.x},${to.y}`
+        const d1 = verticalFlow
+          ? `M ${from.x},${from.y} C ${from.x},${midY} ${to.x},${midY} ${to.x},${to.y}`
+          : `M ${from.x},${from.y} Q ${mx},${midY + edge.sag} ${to.x},${to.y}`
+        const d2 = verticalFlow
+          ? `M ${from.x},${from.y} C ${from.x + 14},${midY} ${to.x - 14},${midY} ${to.x},${to.y}`
+          : `M ${from.x},${from.y} Q ${mx},${midY + edge.sag * 0.75} ${to.x},${to.y}`
         const isTraveling = travelEdgeId === edge.id
         const delay = `-${((edge.seed % 70) / 10).toFixed(1)}s`
 

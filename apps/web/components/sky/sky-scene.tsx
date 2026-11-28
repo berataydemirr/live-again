@@ -25,6 +25,7 @@ export function SkyScene({
   onCameraChange,
   onStopFlying,
   onFocusNode,
+  onDoubleClickNode,
   onMoveNode,
   onResetNodes,
   onTravelEdge,
@@ -40,6 +41,7 @@ export function SkyScene({
   onCameraChange: (cam: Camera) => void
   onStopFlying: () => void
   onFocusNode: (node: SkyNode) => void
+  onDoubleClickNode?: (node: SkyNode) => void
   onMoveNode: (nodeId: string, dx: number, dy: number) => void
   onResetNodes: () => void
   onTravelEdge: (edge: SkyEdge) => void
@@ -224,10 +226,16 @@ export function SkyScene({
                   // Klavye Enter/Space erişilebilirliği için korunur; fare tıklamaları pointerUp ile yönetilir
                   if (!nodeDragRef.current) onFocusNode(node)
                 }}
+                onDoubleClick={() => onDoubleClickNode?.(node)}
               />
             </div>
           )
         })}
+      </div>
+
+      {/* Masaüstü kullanım ipucu */}
+      <div className="pointer-events-none fixed bottom-4 left-4 z-10 hidden rounded-full bg-white/70 px-3 py-1 text-[11px] text-muted-foreground shadow-2xs backdrop-blur-sm md:block">
+        Bulutları sürükle · Çift tıkla büyüt · Boş alanı kaydır
       </div>
 
       {/* Yakınlaştırma ve bulut sıfırlama kontrolleri */}

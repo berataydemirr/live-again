@@ -3,6 +3,7 @@
 import { useState } from "react"
 import {
   IconAlignLeft,
+  IconMaximize,
   IconMicrophone,
   IconMovie,
   IconPhoto,
@@ -73,6 +74,7 @@ export function WorkspacePanel({
   onAnimate,
   onMakeAmbient,
   onMakeFilm,
+  onPreviewImage,
   onRefresh,
   onClose,
 }: {
@@ -117,6 +119,7 @@ export function WorkspacePanel({
   onVideoModeChange: (mode: "short" | "story30") => void
   onMakeAmbient: () => Promise<void>
   onMakeFilm: () => Promise<void>
+  onPreviewImage?: (src: string) => void
   onRefresh: () => void
   onClose: () => void
 }) {
@@ -183,21 +186,21 @@ export function WorkspacePanel({
       >
         <TabsList className="mb-3 grid w-full grid-cols-3 rounded-full bg-secondary/70 p-1">
           <TabsTrigger value="ekle" className="rounded-full text-xs">
-            Ekle
+            1. Ekle
           </TabsTrigger>
           <TabsTrigger
             value="gorseller"
             disabled={!card}
             className="rounded-full text-xs"
           >
-            Görseller
+            2. Görsel
           </TabsTrigger>
           <TabsTrigger
             value="film"
             disabled={!card}
             className="rounded-full text-xs"
           >
-            Film
+            3. Film
           </TabsTrigger>
         </TabsList>
 
@@ -285,7 +288,15 @@ export function WorkspacePanel({
           )}
 
           {/* Eklenen girdiler (sade liste) */}
-          {mem.inputs.length > 0 && (
+          {mem.inputs.length === 0 ? (
+            <p className="rounded-2xl bg-white/50 px-3.5 py-2.5 text-center text-[11px] text-muted-foreground">
+              Metin, fotoğraf, ses veya video ekleyip ardından{" "}
+              <strong className="font-medium text-foreground">
+                Sahneyi hazırla
+              </strong>{" "}
+              düğmesine basın.
+            </p>
+          ) : (
             <div className="flex flex-col gap-2">
               <div className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
                 Eklenenler ({mem.inputs.length})
@@ -621,16 +632,24 @@ export function WorkspacePanel({
               {/* Odaklanan görsel eylemleri */}
               {activeImg && (
                 <div className="flex flex-col gap-2.5 rounded-2xl bg-white/60 p-3">
-                  <div className="relative overflow-hidden rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => onPreviewImage?.(media(activeImg.url))}
+                    className="group relative overflow-hidden rounded-xl text-left focus-visible:outline-none"
+                    title="Tam ekran görüntüle"
+                  >
                     <img
                       src={media(activeImg.url)}
                       alt="Sentetik anı görseli"
-                      className="aspect-video w-full object-cover"
+                      className="aspect-video w-full cursor-zoom-in object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                     />
                     <span className="absolute top-2 left-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] text-white">
                       Sentetik anı
                     </span>
-                  </div>
+                    <span className="absolute right-2 bottom-2 grid size-7 place-items-center rounded-full bg-black/50 text-white opacity-80 transition-opacity group-hover:opacity-100">
+                      <IconMaximize className="size-3.5" />
+                    </span>
+                  </button>
 
                   <div className="flex flex-wrap items-center gap-1.5">
                     {selectedId === activeImg.id ? (
