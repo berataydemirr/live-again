@@ -27,21 +27,21 @@ STT = Model(
 )
 DRAFT = Model(
     "draft",
-    "fal-ai/flux-2/flash",
-    "4 hızlı taslak: hangi yön tutuyor, ucuza görülür",
-    "$0.005 / MP",
+    "google/nano-banana-2.1",
+    "Ekonomik ana görsel üretimi (taslak turu)",
+    "~$0.04 / görsel",
 )
 REFINE = Model(
     "refine",
     "google/nano-banana-2.1/edit",
-    "Seçilen taslağı kompozisyonu bozmadan sözlü geri bildirimle düzeltir",
+    "Seçilen görseli kompozisyonu bozmadan sözlü geri bildirimle düzeltir",
     "~$0.04 / görsel",
 )
 VIDEO = Model(
     "video",
-    "minimax/h3-max-turbo/image-to-video",
-    "Seçilen kareyi yavaş, rüya gibi bir plana çevirir",
-    "$0.01875 / sn",
+    "minimax/h3-max/image-to-video",
+    "Seçilen kareyi yavaş, rüya gibi kısa bir videoya çevirir",
+    "$0.0375 / sn",
 )
 AMBIENT = Model(
     "ambient",
@@ -65,7 +65,6 @@ TTS = Model(
 ALL = [LLM, VISION, STT, DRAFT, REFINE, VIDEO, AMBIENT, MUSIC, MUSIC_FALLBACK, TTS]
 
 VIDEO_SECONDS = 6
-DRAFT_MP = 1.0
 
 
 def estimate(role: str, **kw: float) -> float:
@@ -75,11 +74,11 @@ def estimate(role: str, **kw: float) -> float:
         case "stt":
             return 0.00111 * kw.get("seconds", 30)
         case "draft":
-            return 0.005 * DRAFT_MP * kw.get("count", 1)
+            return 0.04 * kw.get("count", 1)
         case "refine":
-            return 0.04
+            return 0.04 * kw.get("count", 1)
         case "video":
-            return 0.01875 * (VIDEO_SECONDS + 0.6)
+            return 0.0375 * (VIDEO_SECONDS + 0.6)
         case "ambient":
             return 0.001 * (VIDEO_SECONDS + 1)
         case "music":

@@ -281,6 +281,13 @@ export interface components {
       styles: {
         [key: string]: string
       }
+      /**
+       * Blur Levels
+       * @default {}
+       */
+      blur_levels: {
+        [key: string]: string
+      }
       /** Models */
       models: components["schemas"]["ModelInfo"][]
     }
@@ -313,6 +320,12 @@ export interface components {
        * @enum {string}
        */
       style: "ruya" | "analog" | "suluboya"
+      /**
+       * Blur Level
+       * @default medium
+       * @enum {string}
+       */
+      blur_level: "light" | "medium" | "heavy"
       /**
        * Moment
        * @default 0
@@ -394,6 +407,21 @@ export interface components {
       moment: number
       /** Parent Id */
       parent_id?: string | null
+      /**
+       * Round Id
+       * @default
+       */
+      round_id: string
+      /**
+       * Branch Label
+       * @default
+       */
+      branch_label: string
+      /**
+       * Depth
+       * @default 0
+       */
+      depth: number
       /**
        * Feedback
        * @default
@@ -483,6 +511,12 @@ export interface components {
        * @enum {string}
        */
       style: "ruya" | "analog" | "suluboya"
+      /**
+       * Blur Level
+       * @default medium
+       * @enum {string}
+       */
+      blur_level: "light" | "medium" | "heavy"
       /**
        * Inputs
        * @default []
@@ -811,6 +845,16 @@ export interface components {
       image_id: string
       /** Feedback */
       feedback: string
+      /** Blur Level */
+      blur_level?: ("light" | "medium" | "heavy") | null
+      /**
+       * Mode
+       * @default auto
+       * @enum {string}
+       */
+      mode: "auto" | "single" | "divergent"
+      /** Count */
+      count?: number | null
     }
     /** Relative */
     Relative: {

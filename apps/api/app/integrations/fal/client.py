@@ -5,6 +5,7 @@
 - Her çıktı hemen indirilir; fal adresleri kalıcı değildir.
 """
 
+import asyncio
 import json
 import os
 from pathlib import Path
@@ -20,6 +21,9 @@ from app.privacy.text import assert_clean
 from app.schemas.models import Egress, Person
 
 TEXT_KEYS = ("prompt", "system_prompt", "lyrics", "text")
+DIRECT_ROLES = {"llm", "vision"}
+DIRECT_TIMEOUT_SECONDS = 60.0
+QUEUE_TIMEOUT_SECONDS = 300.0
 
 
 def _ensure_key() -> None:
@@ -54,6 +58,7 @@ async def call(
     cost: float,
     person: Person | None = None,
     files: list[str] | None = None,
+    timeout_seconds: float | None = None,
 ) -> dict[str, Any]:
     _ensure_key()
     for k in TEXT_KEYS:
@@ -73,7 +78,24 @@ async def call(
         )
         m.cost_usd = round(m.cost_usd + cost, 4)
 
-    result = await fal_client.subscribe_async(model.endpoint, arguments=args)
+    if model.role in DIRECT_ROLES:
+        result = await asyncio.wait_for(
+            fal_client.run_async(model.endpoint, arguments=args),
+            timeout=timeout_seconds or DIRECT_TIMEOUT_SECONDS,
+        )
+    else:
+        handle = await fal_client.submit_async(model.endpoint, arguments=args)
+        try:
+            result = await asyncio.wait_for(
+                handle.get(),
+                timeout=timeout_seconds or QUEUE_TIMEOUT_SECONDS,
+            )
+        except (asyncio.CancelledError, TimeoutError):
+            try:
+                await asyncio.shield(handle.cancel())
+            except Exception:
+                pass
+            raise
     return dict(result)
 
 

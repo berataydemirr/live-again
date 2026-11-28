@@ -1,7 +1,7 @@
-"""Görsel üretim döngüsü: ucuz taslak -> seçim -> sözlü düzeltme -> canlandırma.
+"""Görsel üretim döngüsü: ana görsel (Nano Banana 2.1) -> seçim -> sözlü düzeltme (Nano Banana 2.1 Edit) -> isteğe bağlı kısa video (H3 Max Image to Video).
 
-Maliyet mantığı: yön bulmak için 4 taslak birkaç sente çıkar (FLUX.2 Flash). Pahalı model
-(Nano Banana) sadece seçilen kareyi düzeltmek için çalışır; video sadece onaylanan kareye yapılır.
+Maliyet mantığı: ana görseller Nano Banana 2.1 ile üretilir; düzeltmeler Nano Banana 2.1 Edit ile yapılır;
+kısa video yalnızca seçilen ve onaylanan kare için H3 Max Image to Video ile çalıştırılır.
 """
 
 import asyncio
@@ -9,17 +9,23 @@ import asyncio
 from app.core import objectstore, store
 from app.integrations.fal import client
 from app.integrations.fal.registry import AMBIENT, DRAFT, REFINE, VIDEO, VIDEO_SECONDS, estimate
-from app.pipeline import dream, prompts
+from app.pipeline import anachronism, branching, dream, prompts
 from app.privacy.text import redact
-from app.schemas.models import GenImage, GenVideo, Memory, Person
+from app.schemas.models import BlurLevel, GenImage, GenVideo, Memory, MemoryCard, Person, RefineMode
 
 
-async def _keep(remote: str, memory_id: str, name: str, style: str) -> tuple[str, str]:
+async def _keep(
+    remote: str,
+    memory_id: str,
+    name: str,
+    style: str,
+    blur_level: BlurLevel = "medium",
+) -> tuple[str, str]:
     """Ham çıktıyı indirir, rüya filtresini uygular. (filtreli, ham) kalıcı adresleri döner."""
     raw = await client.persist(remote, memory_id, f"{name}_ham")
     raw_path = await objectstore.ensure_local(raw)
     out = raw_path.with_name(f"{name}.jpg")
-    await asyncio.to_thread(dream.apply, raw_path, out, style)
+    await asyncio.to_thread(dream.apply, raw_path, out, style, blur_level)
     url = await objectstore.upload(out, memory_id, "Rüya filtresi görseli arşivi")
     return url or store.media_url(out), raw
 
@@ -31,11 +37,91 @@ def _need_card(memory_id: str) -> Memory:
     return m
 
 
+async def _fix_anachronisms_if_needed(
+    memory_id: str,
+    src: GenImage,
+    card: MemoryCard,
+    style: str,
+    person: Person | None,
+    blur_level: BlurLevel = "medium",
+) -> GenImage | None:
+    """Run vision anachronism + semantic focus audit and re-filter/refine when needed."""
+    src_url = src.remote_url or await client.upload(await objectstore.ensure_local(src.url))
+    report = await anachronism.inspect_image(
+        memory_id,
+        src_url,
+        card,
+        person,
+        [src.url.rsplit("/", 1)[-1]],
+    )
+    if (report.blur_more_boxes or report.keep_clearer_boxes) and src.raw_url:
+        try:
+            raw_path = await objectstore.ensure_local(src.raw_url)
+        except FileNotFoundError:
+            raw_path = None
+        if raw_path is not None and raw_path.exists():
+            out_path = store.media_path(src.url)
+            await asyncio.to_thread(
+                dream.apply,
+                raw_path,
+                out_path,
+                style,
+                blur_level,
+                report.blur_more_boxes,
+                report.keep_clearer_boxes,
+            )
+            await objectstore.upload(out_path, memory_id, "Rüya filtresi görseli arşivi")
+
+    if not report.has_anachronism or not report.fix_prompt_tr:
+        return None
+
+    fix_prompt = prompts.refine_prompt(report.fix_prompt_tr, style, card.era_year, card.place)
+    res = await client.call(
+        memory_id,
+        REFINE,
+        {
+            "prompt": fix_prompt,
+            "image_urls": [src_url],
+            "aspect_ratio": "16:9",
+            "resolution": "1K",
+            "output_format": "jpeg",
+        },
+        "Dönem uyumu düzeltmesi",
+        estimate("refine"),
+        person,
+    )
+    img = res["images"][0]
+    iid = store.new_id()
+    local, raw = await _keep(img["url"], memory_id, f"duzeltme_{iid}", style, blur_level)
+    return GenImage(
+        id=iid,
+        kind="refine",
+        moment=src.moment,
+        parent_id=src.id,
+        round_id=src.round_id,
+        branch_label=f"{src.branch_label} (dönem)" if src.branch_label else "Dönem düzeltmesi",
+        depth=src.depth + 1,
+        feedback=f"Dönem düzeltmesi: {report.fix_prompt_tr}",
+        prompt=fix_prompt,
+        url=local,
+        raw_url=raw,
+        remote_url=img["url"],
+        model=REFINE.endpoint,
+    )
+
+
 async def drafts(
-    memory_id: str, moment: int, style: str, count: int, person: Person | None
+    memory_id: str,
+    moment: int,
+    style: str,
+    count: int,
+    person: Person | None,
+    check_anachronisms: bool = True,
+    blur_level: BlurLevel | None = None,
 ) -> None:
     m = _need_card(memory_id)
     assert m.card is not None
+    level: BlurLevel = blur_level or m.blur_level
     moment = min(moment, max(0, len(m.card.moments) - 1))
     prompt = prompts.image_prompt(m.card, moment, style, m.research)
     jobs = [
@@ -45,7 +131,8 @@ async def drafts(
             {
                 "prompt": prompt,
                 "num_images": count,
-                "image_size": "landscape_16_9",
+                "aspect_ratio": "16:9",
+                "resolution": "1K",
                 "output_format": "jpeg",
             },
             f"{count} taslak (an {moment + 1})",
@@ -70,6 +157,7 @@ async def drafts(
                     "prompt": ref_prompt[:3500],
                     "image_urls": [ref_url],
                     "aspect_ratio": "16:9",
+                    "resolution": "1K",
                     "output_format": "jpeg",
                 },
                 "Aile fotoğrafı referanslı taslak",
@@ -80,16 +168,19 @@ async def drafts(
         )
 
     results = await asyncio.gather(*jobs)
+    draft_round_id = store.new_id()
     new: list[GenImage] = []
     for res, model in zip(results, [DRAFT, REFINE], strict=False):
         for img in res.get("images", []):
             iid = store.new_id()
-            local, raw = await _keep(img["url"], memory_id, f"taslak_{iid}", style)
+            local, raw = await _keep(img["url"], memory_id, f"taslak_{iid}", style, level)
             new.append(
                 GenImage(
                     id=iid,
                     kind="draft",
                     moment=moment,
+                    round_id=draft_round_id,
+                    depth=0,
                     prompt=prompt,
                     url=local,
                     raw_url=raw,
@@ -97,46 +188,134 @@ async def drafts(
                     model=model.endpoint,
                 )
             )
+    if check_anachronisms and new:
+        fixes = await asyncio.gather(
+            *[
+                _fix_anachronisms_if_needed(memory_id, img, m.card, style, person, level)
+                for img in new
+            ]
+        )
+        new.extend(fix for fix in fixes if fix is not None)
+
     async with store.mutate(memory_id) as mm:
         mm.style = style  # type: ignore[assignment]
+        mm.blur_level = level
         mm.images.extend(new)
 
 
-async def refine(memory_id: str, image_id: str, feedback: str, person: Person | None) -> None:
+async def refine(
+    memory_id: str,
+    image_id: str,
+    feedback: str,
+    person: Person | None,
+    check_anachronisms: bool = True,
+    blur_level: BlurLevel | None = None,
+    mode: RefineMode = "auto",
+    count: int | None = None,
+) -> None:
     m = _need_card(memory_id)
+    assert m.card is not None
+    level: BlurLevel = blur_level or m.blur_level
     src = next((i for i in m.images if i.id == image_id), None)
     if src is None:
         raise ValueError("Görsel bulunamadı")
     r = redact(feedback, person)
-    prompt = prompts.refine_prompt(r.text, m.style, m.card.era_year if m.card else None)
+    plans = await branching.plan_branches(memory_id, r.text, m.card, person, mode=mode, count=count)
     url = src.remote_url or await client.upload(await objectstore.ensure_local(src.url))
-    res = await client.call(
-        memory_id,
-        REFINE,
-        {"prompt": prompt, "image_urls": [url], "aspect_ratio": "16:9", "output_format": "jpeg"},
-        "Sözlü geri bildirimle düzeltme",
-        estimate("refine"),
-        person,
-    )
-    img = res["images"][0]
-    iid = store.new_id()
-    local, raw = await _keep(img["url"], memory_id, f"duzeltme_{iid}", m.style)
-    async with store.mutate(memory_id) as mm:
-        mm.images.append(
+    round_id = store.new_id()
+    depth = src.depth + 1
+
+    unique_edits = {p.edit_tr for p in plans}
+    if len(unique_edits) == 1:
+        prompt = prompts.refine_prompt(plans[0].edit_tr, m.style, m.card.era_year, m.card.place)
+        res = await client.call(
+            memory_id,
+            REFINE,
+            {
+                "prompt": prompt,
+                "image_urls": [url],
+                "num_images": len(plans),
+                "aspect_ratio": "16:9",
+                "resolution": "1K",
+                "output_format": "jpeg",
+            },
+            "Sözlü geri bildirimle düzeltme",
+            estimate("refine", count=len(plans)),
+            person,
+        )
+        raw_outputs = [
+            (img, plan, prompt) for img, plan in zip(res.get("images", []), plans, strict=False)
+        ]
+    else:
+        call_prompts = [
+            prompts.refine_prompt(p.edit_tr, m.style, m.card.era_year, m.card.place) for p in plans
+        ]
+        results = await asyncio.gather(
+            *[
+                client.call(
+                    memory_id,
+                    REFINE,
+                    {
+                        "prompt": p_txt,
+                        "image_urls": [url],
+                        "num_images": 1,
+                        "aspect_ratio": "16:9",
+                        "resolution": "1K",
+                        "output_format": "jpeg",
+                    },
+                    f"Zihin akışı dalı: {plan.label}",
+                    estimate("refine"),
+                    person,
+                )
+                for plan, p_txt in zip(plans, call_prompts, strict=False)
+            ]
+        )
+        raw_outputs = [
+            (res["images"][0], plan, p_txt)
+            for res, plan, p_txt in zip(results, plans, call_prompts, strict=False)
+            if res.get("images")
+        ]
+
+    siblings: list[GenImage] = []
+    for img, plan, used_prompt in raw_outputs:
+        iid = store.new_id()
+        local, raw = await _keep(img["url"], memory_id, f"duzeltme_{iid}", m.style, level)
+        siblings.append(
             GenImage(
                 id=iid,
                 kind="refine",
                 moment=src.moment,
                 parent_id=src.id,
+                round_id=round_id,
+                branch_label=plan.label,
+                depth=depth,
                 feedback=feedback,
-                prompt=prompt,
+                prompt=used_prompt,
                 url=local,
                 raw_url=raw,
                 remote_url=img["url"],
                 model=REFINE.endpoint,
             )
         )
-        mm.selected[src.moment] = iid
+
+    extra_fixes: list[GenImage | None] = []
+    if check_anachronisms and siblings:
+        extra_fixes = list(
+            await asyncio.gather(
+                *[
+                    _fix_anachronisms_if_needed(memory_id, sib, m.card, m.style, person, level)
+                    for sib in siblings
+                ]
+            )
+        )
+
+    async with store.mutate(memory_id) as mm:
+        mm.blur_level = level
+        mm.images.extend(siblings)
+        valid_fixes = [f for f in extra_fixes if f is not None]
+        mm.images.extend(valid_fixes)
+        if len(siblings) == 1:
+            mm.selected[src.moment] = valid_fixes[0].id if valid_fixes else siblings[0].id
         mm.tokens.update({k: v for k, v in r.tokens.items() if k not in mm.tokens})
 
 
@@ -185,6 +364,11 @@ async def animate(memory_id: str, image_id: str, person: Person | None) -> None:
             pass
 
     vid = store.new_id()
-    local = await client.persist(video_url, memory_id, f"video_{vid}")
+    raw_local = await client.persist(video_url, memory_id, f"video_{vid}_ham")
+    raw_path = await objectstore.ensure_local(raw_local)
+    out_path = raw_path.with_name(f"video_{vid}.mp4")
+    await asyncio.to_thread(dream.soften_video, raw_path, out_path, m.style, m.blur_level)
+    uploaded = await objectstore.upload(out_path, memory_id, "Yumuşatılmış video arşivi")
+    local = uploaded or store.media_url(out_path)
     async with store.mutate(memory_id) as mm:
         mm.videos.append(GenVideo(id=vid, image_id=image_id, url=local, remote_url=video_url))

@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field
 
 InputKind = Literal["text", "image", "audio", "video"]
 Style = Literal["ruya", "analog", "suluboya"]
+BlurLevel = Literal["light", "medium", "heavy"]
+RefineMode = Literal["auto", "single", "divergent"]
 JobStatus = Literal["idle", "running", "done", "error"]
 
 
@@ -125,6 +127,9 @@ class GenImage(BaseModel):
     kind: Literal["draft", "refine"]
     moment: int = 0
     parent_id: str | None = None
+    round_id: str = ""
+    branch_label: str = ""
+    depth: int = 0
     feedback: str = ""
     prompt: str = ""
     url: str = Field(description="Yerel kopya (/media/...)")
@@ -168,6 +173,7 @@ class Memory(BaseModel):
     title: str = "Yeni anı"
     created_at: str
     style: Style = "ruya"
+    blur_level: BlurLevel = "medium"
     inputs: list[MemoryInput] = []
     card: MemoryCard | None = None
     research: Research | None = None
@@ -194,6 +200,7 @@ class TextInput(BaseModel):
 
 class DraftRequest(BaseModel):
     style: Style = "ruya"
+    blur_level: BlurLevel = "medium"
     moment: int = 0
     count: int = Field(default=4, ge=1, le=4)
 
@@ -201,6 +208,9 @@ class DraftRequest(BaseModel):
 class RefineRequest(BaseModel):
     image_id: str
     feedback: str
+    blur_level: BlurLevel | None = None
+    mode: RefineMode = "auto"
+    count: int | None = Field(default=None, ge=1, le=4)
 
 
 class SelectRequest(BaseModel):
@@ -222,4 +232,5 @@ class ModelInfo(BaseModel):
 
 class Config(BaseModel):
     styles: dict[str, str]
+    blur_levels: dict[str, str] = {}
     models: list[ModelInfo]

@@ -4,8 +4,12 @@ Görüşmeden gelen parçalar tek bir sahne kartına dönüşür. Kart eksik det
 kolaylaştırıcı bir sonraki görüşmede bu soruları sorar, cevaplar yeni girdi olur, kart yenilenir.
 """
 
+import asyncio
+
 from app.core import store
-from app.integrations.web import wikipedia
+from app.integrations.web import period_sources, wikipedia
+from app.pipeline import era
+from app.pipeline.era_glossary import lookup_era_profile, nearest_decade
 from app.pipeline.llm import ask, parse_json
 from app.privacy.text import assert_clean, redact
 from app.schemas.models import Egress, MemoryCard, Person, Research
@@ -22,11 +26,11 @@ CARD_SCHEMA = """{
  "place": "genel yer, ör. 'İstanbul, Kadıköy iskelesi' (açık adres yok)",
  "season": "", "time_of_day": "",
  "scene": "sahnenin 1-2 cümlelik Türkçe özeti",
- "people": [{"role": "[KİŞİ] ya da rol (baba, arkadaş...)", "age": "o anki yaklaşık yaş", "look": "giysi ve görünüm, İngilizce"}],
+ "people": [{"role": "sahnedeki diğer kişiler (baba, arkadaş...; [KİŞİ] kadrajda yer almaz)", "age": "o anki yaklaşık yaş", "look": "giysi ve görünüm, İngilizce"}],
  "action": "", "objects": ["önemli eşyalar"],
  "sensory": {"light": "İngilizce", "weather": "İngilizce", "sounds": "Türkçe", "smells": "Türkçe", "colors": "İngilizce"},
  "emotion": "anının duygusu",
- "moments": [{"caption": "Türkçe kısa", "visual_en": "görsel modeli için zengin İngilizce sahne tarifi; kişileri İngilizce rol kelimeleriyle yaz (the boy, his father), köşeli parantezli jeton kullanma", "motion_en": "6 saniyelik yavaş hareket, İngilizce"}],
+ "moments": [{"caption": "Türkçe kısa", "visual_en": "görsel modeli için birinci kişi bakış açısından (kişinin kendi gözünden, kişi kadrajda görünmeden) zengin İngilizce sahne tarifi; diğer kişileri arkadan, yan profilden veya uzaktan tarif et, eller, eşyalar ve çevreye odaklan, yüzleri keskinleştirme; tabela, marka veya bina üzerindeki yazıları birebir harf/kelime olarak yazma (sadece soluk siluet veya okunaksız eski tabela de); İngilizce rol kelimeleriyle yaz (his father, a friend), köşeli parantezli jeton kullanma", "motion_en": "6 saniyelik birinci kişi bakış açısıyla yavaş hareket, İngilizce"}],
  "follow_up_questions": ["kolaylaştırıcının sorabileceği 3 nazik, açık uçlu soru; duyusal detaya yönelik"],
  "search_queries": ["yer + dönem araştırma sorguları, isim içermez, en fazla 3"],
  "narration": "kişiye ikinci tekil şahısla seslenen, en fazla 35 kelimelik sıcak Türkçe anlatım. İsim ve jeton kullanma, rollerle konuş (baban, annen...)",
@@ -54,12 +58,26 @@ async def build_card(memory_id: str, person: Person | None) -> MemoryCard:
         raise ValueError("Önce en az bir girdi ekleyin")
     prompt = (
         f"{_context(person)}\nGörüşmeden gelen anı parçaları:\n{fragments}\n\n"
-        "Bunları tek bir anı sahnesinde birleştir. 1-3 an (moments) çıkar: aynı anının farklı kareleri. "
+        "Bunları tek bir anı sahnesinde birleştir. 1-3 an (moments) çıkar: aynı anının farklı kareleri.\n"
+        "- Göreli zaman ifadelerini ('askerden döndükten sonra', 'kızım doğmadan', 'ilkokulda', 'X yaşında') "
+        "doğum yılı bağlamıyla mutlak yıla (era_year) çevir.\n"
+        "- place alanı yalnızca semt ve şehir düzeyinde olsun; sokak, cadde, apartman veya kapı numarası yazma.\n"
+        "- Görsel tarifler (visual_en, motion_en) kesinlikle birinci kişi bakış açısıyla (kişinin kendi gözünden) yazılmalı; [KİŞİ] sahnede dışarıdan görünmemeli.\n"
+        "- visual_en içinde tabela, dükkan veya bina üzerindeki hiçbir yazıyı tırnak içinde veya harf harf yazma (ör. 'GAMA', 'KIZILAY' yazma); yalnızca sisli, okunaksız tabela silueti olarak tarif et.\n"
         f"Şema:\n{CARD_SCHEMA}"
     )
     out = await ask(memory_id, prompt, CARD_SYSTEM, "Anı kartı çıkarma", person)
     card = MemoryCard.model_validate(parse_json(out))
     card.moments = card.moments[:3]
+    if card.era_year is None:
+        inferred_year, inferred_label = era.infer_era_year(
+            fragments, person.birth_year if person else None
+        )
+        if inferred_year is not None:
+            card.era_year = inferred_year
+            if not card.era_label:
+                card.era_label = inferred_label
+    card.place = era.sanitize_place(card.place, person.hometown if person else None)
     async with store.mutate(memory_id) as mm:
         mm.card = card
         mm.title = card.title or mm.title
@@ -76,9 +94,13 @@ async def research(memory_id: str, person: Person | None) -> Research:
     m = store.get_memory(memory_id)
     assert m is not None and m.card is not None
     card = m.card
+    safe_place = era.sanitize_place(card.place, person.hometown if person else None)
+    decade = nearest_decade(card.era_year)
     queries = [redact(q, person).text for q in card.search_queries][:3]
-    if not queries and card.place:
-        queries = [f"{card.place} {card.era_label}"]
+    if not queries and safe_place:
+        era_hint = f"{decade}'lar" if decade else card.era_label
+        queries = [f"{safe_place} {era_hint}".strip()]
+
     sources = []
     if queries and (person is None or person.consent.research):
         for q in queries:
@@ -87,16 +109,40 @@ async def research(memory_id: str, person: Person | None) -> Research:
             mm.egress.append(
                 Egress(
                     at=store.now(),
-                    endpoint="wikipedia.org (tr, en)",
+                    endpoint="wikipedia.org + commons.wikimedia.org",
                     purpose="Dönem ve yer araması",
                     preview=" | ".join(queries),
                 )
             )
-        sources = await wikipedia.research(queries)
+        wiki_sources, commons_sources = await asyncio.gather(
+            wikipedia.research(queries),
+            period_sources.search_commons_photos(queries),
+        )
+        sources = [*wiki_sources, *commons_sources]
+
+    if safe_place:
+        sources.extend(period_sources.archival_references(safe_place, card.era_year))
+
+    profile, extra_en, extra_tr, extra_nyb = lookup_era_profile(safe_place, card.era_year)
+    glossary_bits = []
+    if profile:
+        glossary_bits.append(f"Glossary EN: {profile.notes_en}")
+        glossary_bits.append(f"Glossary TR: {profile.notes_tr}")
+        if profile.not_yet_built or extra_nyb:
+            glossary_bits.append(
+                "Not yet built: " + ", ".join((*profile.not_yet_built, *extra_nyb))
+            )
+    if extra_en:
+        glossary_bits.append(f"District EN: {extra_en}")
+    if extra_tr:
+        glossary_bits.append(f"District TR: {extra_tr}")
+    glossary_ctx = "\n".join(glossary_bits)
+
     corpus = "\n\n".join(f"[{s.title}] {s.extract}" for s in sources)[:7000]
     prompt = (
-        f"Anı: {card.scene} Yer: {card.place}. Dönem: {card.era_label or card.era_year}.\n"
-        f"Kaynaklar:\n{corpus or '(kaynak bulunamadı, genel dönem bilgisini kullan ve bunu belirt)'}\n\n"
+        f"Anı: {card.scene} Yer: {safe_place}. Dönem: {card.era_label or card.era_year}.\n"
+        + (f"Dönem sözlüğü:\n{glossary_ctx}\n\n" if glossary_ctx else "")
+        + f"Kaynaklar:\n{corpus or '(kaynak bulunamadı, dönem sözlüğü ve genel dönem bilgisini kullan)'}\n\n"
         'Şema: {"era_notes_en": "görsel modeli için 2-4 cümle İngilizce dönem detayı: giyim, araçlar, '
         'mimari, eşyalar, renkler", "era_notes_tr": "aynı bilginin 2-3 cümle Türkçe özeti"}'
     )
@@ -104,9 +150,9 @@ async def research(memory_id: str, person: Person | None) -> Research:
     data = parse_json(out)
     res = Research(
         queries=queries,
-        sources=sources,
-        era_notes_en=data.get("era_notes_en", ""),
-        era_notes_tr=data.get("era_notes_tr", ""),
+        sources=sources[:10],
+        era_notes_en=data.get("era_notes_en", "") or (profile.notes_en if profile else ""),
+        era_notes_tr=data.get("era_notes_tr", "") or (profile.notes_tr if profile else ""),
     )
     async with store.mutate(memory_id) as mm:
         mm.research = res
