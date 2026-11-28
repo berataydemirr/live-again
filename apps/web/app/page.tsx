@@ -14,6 +14,7 @@ import {
   IconShieldLock,
   IconX,
 } from "@tabler/icons-react"
+import { ArrowLeft, Images } from "lucide-react"
 
 import { MemoriesPanel } from "@/components/panels/memories-panel"
 import { NewMemoryPanel } from "@/components/panels/new-memory-panel"
@@ -27,21 +28,19 @@ import { Home } from "@/components/sky/home"
 import { Horizon } from "@/components/sky/horizon"
 import { type PieAction } from "@/components/sky/pie-menu"
 import { SkyBackground } from "@/components/sky/sky-background"
-import { SkyScene } from "@/components/sky/sky-scene"
 import { DockThreads, type DockThreadTarget } from "@/components/sky/threads"
+import EdgeDistortionGallery from "@/components/ui/cue-fisheye-chromatic-card-grid"
 import {
   api,
   type Config,
+  media,
   type Memory,
   type Person,
   type PersonIn,
   post,
   uploadInterview,
 } from "@/lib/api/client"
-import { frameBounds, framePoint, zoomAt } from "@/lib/sky/camera"
 import { isTypingTarget } from "@/lib/sky/dom"
-import { buildSky } from "@/lib/sky/layout"
-import type { Camera, SkyEdge, SkyNode } from "@/lib/sky/types"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 
@@ -68,22 +67,14 @@ export default function Page() {
   const [selectedRefIds, setSelectedRefIds] = useState<string[]>([])
   const [useRefsInRefine, setUseRefsInRefine] = useState(false)
   const [videoMode, setVideoMode] = useState<"short" | "story30">("short")
-  const [nodeOffsets, setNodeOffsets] = useState<
-    Record<string, { dx: number; dy: number }>
-  >({})
   const [previewSrc, setPreviewSrc] = useState<string | null>(null)
 
   const [view, setView] = useState<ViewMode>("home")
   const [panel, setPanel] = useState<PanelKind>(null)
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("ekle")
-  const [focusId, setFocusId] = useState<string | null>(null)
   const [gathered, setGathered] = useState<Set<string>>(() => new Set())
-  const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, scale: 1 })
-  const [flying, setFlying] = useState(false)
-  const [travelEdgeId, setTravelEdgeId] = useState<string | null>(null)
 
   const heroRef = useRef<HTMLDivElement | null>(null)
-  const activeCardRef = useRef<HTMLDivElement | null>(null)
   const horizonRefs = useRef<Record<string, HTMLButtonElement | null>>({})
   const [dockOrigin, setDockOrigin] = useState<{ x: number; y: number } | null>(
     null
@@ -224,122 +215,9 @@ export default function Page() {
       syncMemory(updated)
     })
 
-  const baseGraph = useMemo(
-    () =>
-      buildSky(
-        memories,
-        mem?.id,
-        gathered,
-        moment,
-        mem?.jobs?.taslak?.status === "running" ? moment : null
-      ),
-    [memories, mem?.id, mem?.jobs?.taslak?.status, gathered, moment]
-  )
-
-  const graph = useMemo(() => {
-    if (Object.keys(nodeOffsets).length === 0) return baseGraph
-    return {
-      ...baseGraph,
-      nodes: baseGraph.nodes.map((n) => {
-        const off = nodeOffsets[n.id]
-        return off ? { ...n, x: n.x + off.dx, y: n.y + off.dy } : n
-      }),
-    }
-  }, [baseGraph, nodeOffsets])
-
-  const rightOffset =
-    panel && typeof window !== "undefined" && window.innerWidth >= 768
-      ? Math.min(440, window.innerWidth * 0.46)
-      : 0
-
-  const fitCluster = useCallback(
-    (memoryId?: string) => {
-      if (typeof window === "undefined") return
-      const target =
-        graph.clusters.find((c) => c.memoryId === (memoryId ?? mem?.id)) ??
-        graph.clusters[0]
-      if (!target) return
-      setFlying(true)
-      setCamera(
-        frameBounds(
-          target.bounds,
-          window.innerWidth,
-          window.innerHeight,
-          rightOffset
-        )
-      )
-    },
-    [graph.clusters, mem?.id, rightOffset]
-  )
-
-  const focusNode = useCallback(
-    (node: SkyNode) => {
-      if (typeof window === "undefined") return
-      setFocusId(node.id)
-      const targetMem = memories.find((m) => m.id === node.memoryId)
-      if (targetMem && targetMem.id !== mem?.id) {
-        setMem(targetMem)
-      }
-      if (node.moment !== undefined) setMoment(node.moment)
-      if (node.imageId) setPicked(node.imageId)
-
-      setFlying(true)
-      setCamera(
-        framePoint(
-          node.x,
-          node.y,
-          window.innerWidth,
-          window.innerHeight,
-          1,
-          rightOffset
-        )
-      )
-
-      if (node.kind === "image" || node.kind === "ghost") {
-        setWorkspaceTab("gorseller")
-        setPanel("workspace")
-      } else if (node.kind === "card") {
-        setWorkspaceTab("ekle")
-        setPanel("workspace")
-      } else if (node.kind === "film" || node.kind === "video") {
-        setWorkspaceTab("film")
-        setPanel("workspace")
-      }
-    },
-    [memories, mem?.id, rightOffset]
-  )
-
-  const travelEdge = useCallback(
-    (edge: SkyEdge) => {
-      const targetId = focusId === edge.to ? edge.from : edge.to
-      const target = graph.nodes.find((n) => n.id === targetId)
-      if (!target) return
-      setTravelEdgeId(edge.id)
-      window.setTimeout(() => {
-        focusNode(target)
-      }, 220)
-      window.setTimeout(() => {
-        setTravelEdgeId(null)
-      }, 650)
-    },
-    [focusId, graph.nodes, focusNode]
-  )
-
-  useLayoutEffect(() => {
-    if (view === "sky" && graph.clusters.length > 0 && !focusId) {
-      fitCluster(mem?.id)
-    }
-  }, [view, mem?.id, graph.clusters.length, focusId, fitCluster])
-
-  useEffect(() => {
-    if (!flying) return
-    const t = window.setTimeout(() => setFlying(false), 950)
-    return () => window.clearTimeout(t)
-  }, [flying, camera])
-
   // Klavye seyrüseferi
   useEffect(() => {
-    if (view !== "sky") return
+    if (view === "home") return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
       if (isTypingTarget(e.target)) return
@@ -350,74 +228,45 @@ export default function Page() {
         } else if (panel) {
           setPanel(null)
         } else {
-          setFocusId(null)
+          setView("home")
         }
-        return
-      }
-      if (e.key === "Home") {
-        e.preventDefault()
-        const cardNode = graph.nodes.find(
-          (n) => n.kind === "card" && n.memoryId === mem?.id
-        )
-        if (cardNode) focusNode(cardNode)
-        else fitCluster()
-        return
-      }
-      if (e.key === "+" || e.key === "=") {
-        e.preventDefault()
-        setFlying(false)
-        setCamera((c) =>
-          zoomAt(c, window.innerWidth / 2, window.innerHeight * 0.45, 1.18)
-        )
-        return
-      }
-      if (e.key === "-") {
-        e.preventDefault()
-        setFlying(false)
-        setCamera((c) =>
-          zoomAt(c, window.innerWidth / 2, window.innerHeight * 0.45, 0.85)
-        )
-        return
-      }
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-        if (graph.nodes.length === 0) return
-        e.preventDefault()
-        const sorted = [...graph.nodes].sort((a, b) => a.x - b.x || a.y - b.y)
-        const idx = sorted.findIndex((n) => n.id === focusId)
-        const nextIdx =
-          e.key === "ArrowRight"
-            ? (idx + 1) % sorted.length
-            : (idx - 1 + sorted.length) % sorted.length
-        const next = sorted[nextIdx]
-        if (next) focusNode(next)
       }
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [
-    view,
-    panel,
-    previewSrc,
-    graph.nodes,
-    focusId,
-    mem?.id,
-    focusNode,
-    fitCluster,
-  ])
+  }, [view, panel, previewSrc])
 
   const gatheredMemories = useMemo(
     () => memories.filter((m) => gathered.has(m.id)),
     [memories, gathered]
   )
 
+  const activeMemoryImages = useMemo(() => {
+    if (!mem) return []
+    const items: { src: string; id?: string; moment: number }[] = []
+    for (const img of mem.images) {
+      const src = media(img.url)
+      if (src) items.push({ src, id: img.id, moment: img.moment })
+    }
+    if (items.length === 0) {
+      for (const inp of mem.inputs) {
+        if (inp.kind === "image" && inp.safe_file) {
+          const src = media(inp.safe_file)
+          if (src) items.push({ src, moment: 0 })
+        }
+      }
+    }
+    return items
+  }, [mem])
+
   useLayoutEffect(() => {
-    if (gatheredMemories.length === 0) {
+    if (gatheredMemories.length === 0 || view !== "home") {
       setDockOrigin(null)
       setDockTargets([])
       return
     }
     const update = () => {
-      const originEl = view === "home" ? heroRef.current : activeCardRef.current
+      const originEl = heroRef.current
       if (!originEl) {
         setDockOrigin(null)
         return
@@ -436,7 +285,7 @@ export default function Page() {
     update()
     window.addEventListener("resize", update)
     return () => window.removeEventListener("resize", update)
-  }, [view, gatheredMemories, camera, memories])
+  }, [view, gatheredMemories, memories])
 
   const openMemoryInSky = (m: Memory) => {
     setGathered((prev) => {
@@ -445,10 +294,8 @@ export default function Page() {
       return next
     })
     setMem(m)
-    setNodeOffsets({})
     setMoment(0)
     setPicked(undefined)
-    setFocusId(null)
     setView("sky")
     setPanel("workspace")
     setWorkspaceTab(m.images.length > 0 ? "gorseller" : "ekle")
@@ -463,11 +310,9 @@ export default function Page() {
     if (remaining.length === 0) {
       setView("home")
       setPanel(null)
-      setFocusId(null)
     } else {
       const next = remaining[0]!
       setMem(next)
-      setFocusId(null)
     }
   }
 
@@ -481,7 +326,7 @@ export default function Page() {
 
   return (
     <main className="relative min-h-screen overflow-hidden">
-      <SkyBackground camera={view === "sky" ? camera : undefined} />
+      {view === "home" && <SkyBackground />}
 
       {/* Hata bildirimi */}
       {error && (
@@ -501,24 +346,30 @@ export default function Page() {
         </div>
       )}
 
-      {/* Gökyüzü üst çubuğu */}
+      {/* Aktif anı üst çubuğu */}
       {view === "sky" && mem && (
         <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-4 py-3 md:px-6">
-          <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-full bg-white/75 px-3.5 py-1.5 shadow-xs backdrop-blur-md">
+          <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-full bg-white/80 px-3.5 py-1.5 shadow-xs backdrop-blur-md">
             <button
               type="button"
               onClick={() => {
                 setView("home")
                 setPanel(null)
               }}
-              className="font-heading text-lg whitespace-nowrap text-foreground hover:opacity-75"
+              className="inline-flex items-center gap-1.5 font-heading text-lg whitespace-nowrap text-foreground hover:opacity-75"
             >
+              <ArrowLeft className="size-4" />
               Live Again
             </button>
             <span className="text-muted-foreground/50">·</span>
             <span className="truncate text-xs text-foreground/80">
               {person?.display_name} · {mem.card?.title || mem.title}
             </span>
+            {mem.images.length > 0 && (
+              <Badge variant="secondary" className="text-[10px]">
+                Sentetik anı
+              </Badge>
+            )}
             {runningJobs.map(([k]) => (
               <Badge key={k} variant="secondary" className="text-[10px]">
                 {k}…
@@ -526,7 +377,20 @@ export default function Page() {
             ))}
           </div>
 
-          <div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-white/75 p-1 shadow-xs backdrop-blur-md">
+          <div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-white/80 p-1 shadow-xs backdrop-blur-md">
+            <Button
+              size="sm"
+              variant={panel === "memories" ? "secondary" : "ghost"}
+              className="rounded-full text-xs"
+              onClick={() =>
+                setPanel((p) => (p === "memories" ? null : "memories"))
+              }
+              title="Anılarım"
+              aria-label="Anılarım"
+            >
+              <Images className="size-3.5 sm:mr-1" />
+              <span className="hidden sm:inline">Anılarım</span>
+            </Button>
             <Button
               size="sm"
               variant="ghost"
@@ -566,7 +430,7 @@ export default function Page() {
         </header>
       )}
 
-      {/* Ana görünüm: Açılış bulutu veya Gökyüzü sahnesi */}
+      {/* Ana görünüm: Açılış bulutu veya aktif anının 3D Fisheye kart ızgarası (bulutsuz) */}
       {view === "home" ? (
         <Home
           heroRef={heroRef}
@@ -578,34 +442,20 @@ export default function Page() {
           }}
         />
       ) : (
-        <SkyScene
-          graph={graph}
-          camera={camera}
-          flying={flying}
-          focusId={focusId}
-          travelEdgeId={travelEdgeId}
-          hasMovedNodes={Object.keys(nodeOffsets).length > 0}
-          activeCardRef={activeCardRef}
-          onCameraChange={setCamera}
-          onStopFlying={() => setFlying(false)}
-          onFocusNode={focusNode}
-          onDoubleClickNode={(node) => {
-            if (node.kind === "image" && node.src) {
-              setPreviewSrc(node.src)
+        <EdgeDistortionGallery
+          images={activeMemoryImages.map((item) => item.src)}
+          bg="#f7f4fb"
+          showSyntheticBadge={(mem?.images.length ?? 0) > 0}
+          emptyMessage="Bu anıda henüz görsel yok · Çalışma alanından taslak üretin"
+          onCardClick={(idx, src) => {
+            const target = activeMemoryImages[idx]
+            if (target) {
+              setMoment(target.moment)
+              if (target.id) setPicked(target.id)
+              setWorkspaceTab("gorseller")
             }
+            setPreviewSrc(src)
           }}
-          onMoveNode={(nodeId, dx, dy) =>
-            setNodeOffsets((prev) => {
-              const cur = prev[nodeId] ?? { dx: 0, dy: 0 }
-              return {
-                ...prev,
-                [nodeId]: { dx: cur.dx + dx, dy: cur.dy + dy },
-              }
-            })
-          }
-          onResetNodes={() => setNodeOffsets({})}
-          onTravelEdge={travelEdge}
-          onFitCluster={() => fitCluster()}
         />
       )}
 
@@ -613,7 +463,7 @@ export default function Page() {
       <DockThreads
         origin={dockOrigin}
         targets={dockTargets}
-        hidden={view === "sky" && flying}
+        hidden={view !== "home"}
       />
       <Horizon
         memories={gatheredMemories}

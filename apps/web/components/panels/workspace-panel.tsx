@@ -22,6 +22,7 @@ import {
 } from "@/components/image-inputs"
 import { InterviewAudio } from "@/components/interview-audio"
 import { MistPanel } from "@/components/sky/mist-panel"
+import { PixelAsciiMedia } from "@/components/sky/pixel-ascii-media"
 import { media, type Memory, type Person } from "@/lib/api/client"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
@@ -35,6 +36,15 @@ import { Textarea } from "@workspace/ui/components/textarea"
 
 export type WorkspaceTab = "ekle" | "gorseller" | "film"
 type InputMode = "text" | "image" | "audio" | "video"
+
+function hashSeed(value: string): number {
+  let hash = 2166136261
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return hash >>> 0
+}
 
 export function WorkspacePanel({
   mem,
@@ -540,20 +550,31 @@ export function WorkspacePanel({
                   </span>
                   <div className="grid grid-cols-2 gap-2">
                     {pendingChoices.map((img) => (
-                      <div
-                        key={img.id}
-                        className="flex flex-col gap-1.5 rounded-xl bg-white/80 p-1.5"
-                      >
-                        <div className="relative overflow-hidden rounded-lg">
-                          <img
+                      <div key={img.id} className="flex flex-col gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onPick(img.id)
+                            void onSelectImage(img.id, img.moment)
+                          }}
+                          className="group relative w-full cursor-pointer overflow-visible p-2 text-left focus-visible:outline-none"
+                        >
+                          <PixelAsciiMedia
                             src={media(img.url)}
-                            alt="Sentetik anı görseli"
-                            className="aspect-video w-full object-cover"
+                            kind="image"
+                            variant="panel"
+                            seed={hashSeed(
+                              `${mem.id}:${img.moment}:${img.id || img.url}`
+                            )}
+                            alt="Sentetik anı"
+                            className="aspect-video w-full transition-transform duration-300 group-hover:scale-[1.02]"
+                            innerOverlay={
+                              <span className="pointer-events-none absolute top-1.5 left-1.5 z-10 rounded bg-black/55 px-1.5 py-0.5 text-[9px] text-white">
+                                Sentetik anı
+                              </span>
+                            }
                           />
-                          <span className="absolute top-1 left-1 rounded bg-black/55 px-1.5 py-0.5 text-[9px] text-white">
-                            Sentetik anı
-                          </span>
-                        </div>
+                        </button>
                         <Button
                           size="sm"
                           variant="secondary"
@@ -573,133 +594,148 @@ export function WorkspacePanel({
 
               {/* Odaklanan görsel eylemleri */}
               {activeImg && (
-                <div className="flex flex-col gap-2.5 rounded-2xl bg-white/60 p-3">
+                <div className="flex flex-col gap-2.5">
                   <button
                     type="button"
                     onClick={() => onPreviewImage?.(media(activeImg.url))}
-                    className="group relative overflow-hidden rounded-xl text-left focus-visible:outline-none"
+                    className="group relative w-full cursor-zoom-in overflow-visible px-3 py-3 text-left focus-visible:outline-none"
                     title="Tam ekran görüntüle"
                   >
-                    <img
+                    <PixelAsciiMedia
                       src={media(activeImg.url)}
-                      alt="Sentetik anı görseli"
-                      className="aspect-video w-full cursor-zoom-in object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                      kind="image"
+                      variant="panel"
+                      seed={hashSeed(
+                        `${mem.id}:${activeImg.moment}:${activeImg.id || activeImg.url}`
+                      )}
+                      alt="Sentetik anı"
+                      className="aspect-video w-full transition-transform duration-300 group-hover:scale-[1.02]"
+                      innerOverlay={
+                        <>
+                          <span className="pointer-events-none absolute top-2 left-2 z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] text-white">
+                            Sentetik anı
+                          </span>
+                          <span className="pointer-events-none absolute right-2 bottom-2 z-10 grid size-7 place-items-center rounded-full bg-black/50 text-white opacity-80 transition-opacity group-hover:opacity-100">
+                            <IconMaximize className="size-3.5" />
+                          </span>
+                        </>
+                      }
                     />
-                    <span className="absolute top-2 left-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] text-white">
-                      Sentetik anı
-                    </span>
-                    <span className="absolute right-2 bottom-2 grid size-7 place-items-center rounded-full bg-black/50 text-white opacity-80 transition-opacity group-hover:opacity-100">
-                      <IconMaximize className="size-3.5" />
-                    </span>
                   </button>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {selectedId === activeImg.id ? (
-                      <span className="inline-flex h-8 flex-1 items-center justify-center rounded-full bg-accent px-3 text-xs font-medium text-accent-foreground">
-                        Seçili ✓
-                      </span>
-                    ) : (
+                  <div className="flex flex-col gap-2.5 rounded-2xl bg-white/60 p-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {selectedId === activeImg.id ? (
+                        <span className="inline-flex h-8 flex-1 items-center justify-center rounded-full bg-accent px-3 text-xs font-medium text-accent-foreground">
+                          Seçili ✓
+                        </span>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1 rounded-full text-xs"
+                          onClick={() =>
+                            void onSelectImage(activeImg.id, activeImg.moment)
+                          }
+                        >
+                          Bu an için seç
+                        </Button>
+                      )}
+                      <div className="flex rounded-full bg-foreground/[0.06] p-0.5">
+                        {(
+                          [
+                            ["short", "6 sn"],
+                            ["story30", "28 sn"],
+                          ] as const
+                        ).map(([vm, vLabel]) => (
+                          <button
+                            key={vm}
+                            type="button"
+                            onClick={() => onVideoModeChange(vm)}
+                            className={`rounded-full px-2 py-1 text-[11px] font-medium transition-colors ${
+                              videoMode === vm
+                                ? "bg-primary text-primary-foreground shadow-2xs"
+                                : "text-foreground/70 hover:text-foreground"
+                            }`}
+                          >
+                            {vLabel}
+                          </button>
+                        ))}
+                      </div>
                       <Button
                         size="sm"
-                        variant="outline"
+                        disabled={job("video") === "running"}
                         className="flex-1 rounded-full text-xs"
                         onClick={() =>
-                          void onSelectImage(activeImg.id, activeImg.moment)
+                          void onAnimate(activeImg.id, activeImg.moment)
                         }
                       >
-                        Bu an için seç
+                        <IconMovie className="mr-1 size-3.5" />
+                        {job("video") === "running"
+                          ? "Canlanıyor…"
+                          : "Canlandır"}
                       </Button>
-                    )}
-                    <div className="flex rounded-full bg-foreground/[0.06] p-0.5">
-                      {(
-                        [
-                          ["short", "6 sn"],
-                          ["story30", "28 sn"],
-                        ] as const
-                      ).map(([vm, vLabel]) => (
-                        <button
-                          key={vm}
-                          type="button"
-                          onClick={() => onVideoModeChange(vm)}
-                          className={`rounded-full px-2 py-1 text-[11px] font-medium transition-colors ${
-                            videoMode === vm
-                              ? "bg-primary text-primary-foreground shadow-2xs"
-                              : "text-foreground/70 hover:text-foreground"
-                          }`}
-                        >
-                          {vLabel}
-                        </button>
-                      ))}
                     </div>
+
+                    <Textarea
+                      rows={2}
+                      value={feedback}
+                      onChange={(e) => onFeedbackChange(e.target.value)}
+                      placeholder="Neyi değiştirelim? Örn. “Ceketi deriydi, ışık daha sıcaktı…”"
+                      className="bg-white/85 text-xs"
+                    />
+
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onRefineModeChange(
+                            refineMode === "divergent" ? "single" : "divergent"
+                          )
+                        }
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                          refineMode === "divergent"
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-foreground/[0.06] text-foreground/75 hover:bg-foreground/[0.1]"
+                        }`}
+                      >
+                        {refineMode === "divergent"
+                          ? "2 alternatif üret ✓"
+                          : "2 alternatif üret"}
+                      </button>
+
+                      {imageRefs.length > 0 && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={useRefsInRefine ? "secondary" : "ghost"}
+                          disabled={selectedRefIds.length === 0}
+                          className="h-7 rounded-full text-[11px]"
+                          onClick={onToggleUseRefsInRefine}
+                        >
+                          {useRefsInRefine
+                            ? `Ref (${selectedRefIds.length})`
+                            : "+ Ref"}
+                        </Button>
+                      )}
+                    </div>
+
                     <Button
                       size="sm"
-                      disabled={job("video") === "running"}
-                      className="flex-1 rounded-full text-xs"
-                      onClick={() =>
-                        void onAnimate(activeImg.id, activeImg.moment)
+                      variant="secondary"
+                      disabled={
+                        !feedback.trim() || job("duzeltme") === "running"
                       }
+                      onClick={() =>
+                        void onRefine(activeImg.id, activeImg.moment)
+                      }
+                      className="w-full rounded-full"
                     >
-                      <IconMovie className="mr-1 size-3.5" />
-                      {job("video") === "running" ? "Canlanıyor…" : "Canlandır"}
+                      {job("duzeltme") === "running"
+                        ? "Düzeltiliyor…"
+                        : "Görseli düzelt"}
                     </Button>
                   </div>
-
-                  <Textarea
-                    rows={2}
-                    value={feedback}
-                    onChange={(e) => onFeedbackChange(e.target.value)}
-                    placeholder="Neyi değiştirelim? Örn. “Ceketi deriydi, ışık daha sıcaktı…”"
-                    className="bg-white/85 text-xs"
-                  />
-
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onRefineModeChange(
-                          refineMode === "divergent" ? "single" : "divergent"
-                        )
-                      }
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                        refineMode === "divergent"
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-foreground/[0.06] text-foreground/75 hover:bg-foreground/[0.1]"
-                      }`}
-                    >
-                      {refineMode === "divergent"
-                        ? "2 alternatif üret ✓"
-                        : "2 alternatif üret"}
-                    </button>
-
-                    {imageRefs.length > 0 && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={useRefsInRefine ? "secondary" : "ghost"}
-                        disabled={selectedRefIds.length === 0}
-                        className="h-7 rounded-full text-[11px]"
-                        onClick={onToggleUseRefsInRefine}
-                      >
-                        {useRefsInRefine
-                          ? `Ref (${selectedRefIds.length})`
-                          : "+ Ref"}
-                      </Button>
-                    )}
-                  </div>
-
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={!feedback.trim() || job("duzeltme") === "running"}
-                    onClick={() =>
-                      void onRefine(activeImg.id, activeImg.moment)
-                    }
-                    className="w-full rounded-full"
-                  >
-                    {job("duzeltme") === "running"
-                      ? "Düzeltiliyor…"
-                      : "Görseli düzelt"}
-                  </Button>
                 </div>
               )}
             </>

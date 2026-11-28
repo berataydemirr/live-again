@@ -73,7 +73,7 @@ export function Home({
                 onClick={onEnterSky}
                 className="rounded-full bg-white/80 shadow-xs backdrop-blur-xs hover:bg-white"
               >
-                Gökyüzüne dön
+                Anıya dön
               </Button>
             </div>
           )}
