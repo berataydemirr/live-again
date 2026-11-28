@@ -12,6 +12,7 @@ from app.integrations.fal import client
 from app.integrations.fal.registry import TTS
 from app.pipeline import film
 from app.schemas.models import GenVideo, Memory, MemoryCard, Person, VoiceClip
+from tests.conftest import patch_fal
 
 
 @pytest.fixture
@@ -55,7 +56,7 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         path.write_bytes(b"test audio")
         return store.media_url(path)
 
-    monkeypatch.setattr(client.fal_client, "subscribe_async", subscribe)
+    patch_fal(monkeypatch, subscribe)
     monkeypatch.setattr(client, "persist", persist)
     return prompts
 
@@ -121,7 +122,7 @@ async def test_provider_failure_can_be_retried(
 
     path = f"/api/memories/{memory.id}/speech"
     with monkeypatch.context() as patch:
-        patch.setattr(client.fal_client, "subscribe_async", unavailable)
+        patch_fal(patch, unavailable)
         response = await api.post(path)
     assert response.status_code == 502
     assert response.json()["detail"] == "Ses hazırlanamadı. Yeniden deneyin."

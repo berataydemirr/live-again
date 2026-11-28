@@ -825,6 +825,14 @@
             "type": "object",
             "title": "Styles"
           },
+          "blur_levels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Blur Levels",
+            "default": {}
+          },
           "models": {
             "items": {
               "$ref": "#/components/schemas/ModelInfo"
@@ -875,6 +883,16 @@
             ],
             "title": "Style",
             "default": "ruya"
+          },
+          "blur_level": {
+            "type": "string",
+            "enum": [
+              "light",
+              "medium",
+              "heavy"
+            ],
+            "title": "Blur Level",
+            "default": "medium"
           },
           "moment": {
             "type": "integer",
@@ -1007,6 +1025,21 @@
               }
             ],
             "title": "Parent Id"
+          },
+          "round_id": {
+            "type": "string",
+            "title": "Round Id",
+            "default": ""
+          },
+          "branch_label": {
+            "type": "string",
+            "title": "Branch Label",
+            "default": ""
+          },
+          "depth": {
+            "type": "integer",
+            "title": "Depth",
+            "default": 0
           },
           "feedback": {
             "type": "string",
@@ -1144,6 +1177,16 @@
             ],
             "title": "Style",
             "default": "ruya"
+          },
+          "blur_level": {
+            "type": "string",
+            "enum": [
+              "light",
+              "medium",
+              "heavy"
+            ],
+            "title": "Blur Level",
+            "default": "medium"
           },
           "inputs": {
             "items": {
@@ -1722,6 +1765,45 @@
           "feedback": {
             "type": "string",
             "title": "Feedback"
+          },
+          "blur_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "light",
+                  "medium",
+                  "heavy"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blur Level"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "single",
+              "divergent"
+            ],
+            "title": "Mode",
+            "default": "auto"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
           }
         },
         "type": "object",

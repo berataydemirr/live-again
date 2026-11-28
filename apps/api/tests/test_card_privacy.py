@@ -5,10 +5,10 @@ import pytest
 
 from app.core import store
 from app.core.config import get_settings
-from app.integrations.fal import client
 from app.pipeline import memory
 from app.privacy.text import assert_clean, redact
 from app.schemas.models import Memory, MemoryCard, MemoryInput, Person, Relative
+from tests.conftest import patch_fal
 
 
 def test_freeform_role_cannot_put_private_data_in_a_token() -> None:
@@ -89,7 +89,7 @@ async def test_generated_card_checked_before_storage(
         assert "Meral" not in arguments["prompt"]
         return {"output": json.dumps(card, ensure_ascii=False)}
 
-    monkeypatch.setattr(client.fal_client, "subscribe_async", answer)
+    patch_fal(monkeypatch, answer)
     if invented:
         with pytest.raises(ValueError, match=r"kart\.follow_up_questions\[0\]") as error:
             await memory.build_card(m.id, person)
@@ -135,7 +135,7 @@ async def test_public_research_extract_is_masked_before_llm(
         return {"output": '{"era_notes_tr": "Vapur vardı."}'}
 
     monkeypatch.setattr(memory.wikipedia, "research", wiki)
-    monkeypatch.setattr(client.fal_client, "subscribe_async", answer)
+    patch_fal(monkeypatch, answer)
     assert (await memory.research(m.id, person)).era_notes_tr == "Vapur vardı."
     # Sokak adı son kontrolde engellenmez (kamuya açık kaynak adları üretimi durdurmasın);
     # koruma, yukarıda doğrulandığı gibi kaynak metnin gönderilmeden maskelenmesidir.

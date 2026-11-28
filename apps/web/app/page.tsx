@@ -47,9 +47,15 @@ export default function Page() {
 
   const [text, setText] = useState("")
   const [style, setStyle] = useState("ruya")
+  const [blurLevel, setBlurLevel] = useState<"light" | "medium" | "heavy">(
+    "medium"
+  )
   const [moment, setMoment] = useState(0)
   const [picked, setPicked] = useState<string>()
   const [feedback, setFeedback] = useState("")
+  const [refineMode, setRefineMode] = useState<"auto" | "single" | "divergent">(
+    "auto"
+  )
 
   const run = async (fn: () => Promise<unknown>) => {
     setError("")
@@ -131,6 +137,37 @@ export default function Page() {
   const card = mem?.card
   const images = (mem?.images ?? []).filter((i) => i.moment === moment)
   const job = (name: string) => mem?.jobs?.[name]?.status
+
+  const latestRoundId =
+    [...images].reverse().find((i) => i.kind === "refine" && i.round_id)
+      ?.round_id ?? ""
+  const latestSiblings = latestRoundId
+    ? images.filter((i) => i.kind === "refine" && i.round_id === latestRoundId)
+    : []
+  const selectedId = mem?.selected?.[moment]
+  const pendingChoices =
+    latestSiblings.length >= 2 &&
+    !latestSiblings.some((s) => s.id === selectedId)
+      ? latestSiblings
+      : []
+
+  const imageIds = new Set(images.map((i) => i.id))
+  const byParent = new Map<string, typeof images>()
+  for (const img of images) {
+    const pKey =
+      img.parent_id && imageIds.has(img.parent_id) ? img.parent_id : "__root__"
+    const list = byParent.get(pKey) ?? []
+    list.push(img)
+    byParent.set(pKey, list)
+  }
+  const treeRows: { img: (typeof images)[number]; level: number }[] = []
+  const walkTree = (parentKey: string, level: number) => {
+    for (const node of byParent.get(parentKey) ?? []) {
+      treeRows.push({ img: node, level })
+      walkTree(node.id, level + 1)
+    }
+  }
+  walkTree("__root__", 0)
 
   return (
     <main className="mx-auto flex max-w-7xl flex-col gap-6 p-4 md:p-8">
@@ -239,7 +276,7 @@ export default function Page() {
                   {k === "audio"
                     ? "Ses yazıya dökülmek üzere fal’a gönderilebilir"
                     : k === "likeness"
-                      ? "Yüzler bulanıklaştırılmasın"
+                      ? "Referans fotoğrafta yüzler korunsun (üretilen görseller her zaman yumuşatılır)"
                       : "Web araştırması yapılabilir"}
                 </label>
               ))}
@@ -262,6 +299,7 @@ export default function Page() {
                     className="justify-start"
                     onClick={() => {
                       setMem(m)
+                      setBlurLevel(m.blur_level ?? "medium")
                       setMoment(0)
                       setPicked(undefined)
                       void run(() => refresh(m.id))
@@ -510,7 +548,12 @@ export default function Page() {
                       <Button
                         disabled={job("taslak") === "running"}
                         onClick={() =>
-                          act("drafts", { style, moment, count: 4 })
+                          act("drafts", {
+                            style,
+                            blur_level: blurLevel,
+                            moment,
+                            count: 4,
+                          })
                         }
                       >
                         {job("taslak") === "running"
@@ -518,6 +561,63 @@ export default function Page() {
                           : "4 taslak üret"}
                       </Button>
                     </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        Bulanıklık:
+                      </span>
+                      {Object.entries(config?.blur_levels ?? {}).map(
+                        ([k, label]) => (
+                          <Button
+                            key={k}
+                            size="sm"
+                            variant={k === blurLevel ? "secondary" : "ghost"}
+                            title={label}
+                            onClick={() =>
+                              setBlurLevel(k as "light" | "medium" | "heavy")
+                            }
+                          >
+                            {label.split(":")[0]}
+                          </Button>
+                        )
+                      )}
+                    </div>
+                    {pendingChoices.length >= 2 && (
+                      <div className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                        <div className="text-xs font-medium">
+                          Hangisi hatıranıza daha yakın? (Seçiminizden devam
+                          edilecek)
+                        </div>
+                        <div className="grid gap-3 md:grid-cols-3">
+                          {pendingChoices.map((img) => (
+                            <div
+                              key={img.id}
+                              className="flex flex-col gap-1.5 overflow-hidden rounded-md border bg-background p-2"
+                            >
+                              <div className="relative overflow-hidden rounded">
+                                <img
+                                  src={media(img.url)}
+                                  alt=""
+                                  className="aspect-video w-full object-cover"
+                                />
+                                <SyntheticBadge />
+                              </div>
+                              <div className="text-xs font-medium">
+                                {img.branch_label || "Alternatif"}
+                              </div>
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  setPicked(img.id)
+                                  act(`select/${moment}`, { image_id: img.id })
+                                }}
+                              >
+                                Bunu seç
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
                       {images.map((img) => (
                         <button
@@ -531,6 +631,11 @@ export default function Page() {
                             className="aspect-video w-full object-cover"
                           />
                           <SyntheticBadge />
+                          {img.branch_label && (
+                            <div className="px-1.5 pt-1 text-[11px] font-medium">
+                              {img.branch_label}
+                            </div>
+                          )}
                           {img.feedback && (
                             <div className="p-1 text-xs text-muted-foreground">
                               “{img.feedback}”
@@ -547,6 +652,29 @@ export default function Page() {
                           onChange={(e) => setFeedback(e.target.value)}
                           placeholder="Düzeltmesi: “Ceketi deriydi, yanımızda sırt çantası vardı…”"
                         />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs text-muted-foreground">
+                            Dallanma:
+                          </span>
+                          {(
+                            [
+                              ["auto", "Otomatik"],
+                              ["single", "Tek"],
+                              ["divergent", "Alternatifler"],
+                            ] as const
+                          ).map(([mKey, mLabel]) => (
+                            <Button
+                              key={mKey}
+                              size="sm"
+                              variant={
+                                refineMode === mKey ? "secondary" : "ghost"
+                              }
+                              onClick={() => setRefineMode(mKey)}
+                            >
+                              {mLabel}
+                            </Button>
+                          ))}
+                        </div>
                         <div className="flex flex-wrap gap-2">
                           <Button
                             variant="outline"
@@ -554,7 +682,12 @@ export default function Page() {
                               !feedback.trim() || job("duzeltme") === "running"
                             }
                             onClick={() => {
-                              act("refine", { image_id: picked, feedback })
+                              act("refine", {
+                                image_id: picked,
+                                feedback,
+                                blur_level: blurLevel,
+                                mode: refineMode,
+                              })
                               setFeedback("")
                             }}
                           >
@@ -580,6 +713,40 @@ export default function Page() {
                           </Button>
                         </div>
                       </div>
+                    )}
+                    {treeRows.length > 0 && (
+                      <details className="rounded-md bg-muted/30 p-2 text-xs">
+                        <summary className="cursor-pointer font-medium">
+                          Zihin akışı ağacı ({treeRows.length} düğüm)
+                        </summary>
+                        <div className="mt-2 flex flex-col gap-1">
+                          {treeRows.map(({ img, level }) => (
+                            <button
+                              key={img.id}
+                              type="button"
+                              onClick={() => setPicked(img.id)}
+                              style={{ paddingLeft: `${level * 14 + 6}px` }}
+                              className={`flex items-center gap-2 rounded py-1 pr-2 text-left hover:bg-muted ${
+                                picked === img.id ? "bg-muted font-medium" : ""
+                              }`}
+                            >
+                              <span>
+                                {img.kind === "draft"
+                                  ? "Taslak"
+                                  : img.branch_label || "Düzeltme"}
+                              </span>
+                              {img.feedback && (
+                                <span className="truncate text-muted-foreground">
+                                  · “{img.feedback}”
+                                </span>
+                              )}
+                              {selectedId === img.id && (
+                                <Badge variant="secondary">Seçili</Badge>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      </details>
                     )}
                   </CardContent>
                 </Card>
@@ -612,13 +779,15 @@ export default function Page() {
                     )}
                     <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
                       {mem.videos.map((v) => (
-                        <video
-                          key={v.id}
-                          src={media(v.url)}
-                          controls
-                          muted
-                          className="rounded-md"
-                        />
+                        <div key={v.id} className="relative">
+                          <video
+                            src={media(v.url)}
+                            controls
+                            muted
+                            className="w-full rounded-md"
+                          />
+                          <SyntheticBadge />
+                        </div>
                       ))}
                     </div>
                   </CardContent>

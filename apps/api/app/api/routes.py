@@ -5,6 +5,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from app.core import store
 from app.integrations.fal.registry import ALL
 from app.pipeline import film, ingest, jobs, memory, speech, visuals
+from app.pipeline.dream import BLUR_LABELS
 from app.pipeline.prompts import STYLE_LABELS
 from app.privacy.text import redact, restore
 from app.schemas.models import (
@@ -47,6 +48,7 @@ async def _start(mid: str, name: str, fn) -> Memory:  # noqa: ANN001
 def config() -> Config:
     return Config(
         styles=STYLE_LABELS,
+        blur_levels=BLUR_LABELS,
         models=[ModelInfo(role=m.role, endpoint=m.endpoint, why=m.why, price=m.price) for m in ALL],
     )
 
@@ -148,7 +150,11 @@ async def drafts(mid: str, body: DraftRequest) -> Memory:
     m = _memory(mid)
     person = store.get_person(m.person_id)
     return await _start(
-        mid, "taslak", lambda: visuals.drafts(mid, body.moment, body.style, body.count, person)
+        mid,
+        "taslak",
+        lambda: visuals.drafts(
+            mid, body.moment, body.style, body.count, person, blur_level=body.blur_level
+        ),
     )
 
 
@@ -157,7 +163,17 @@ async def refine(mid: str, body: RefineRequest) -> Memory:
     m = _memory(mid)
     person = store.get_person(m.person_id)
     return await _start(
-        mid, "duzeltme", lambda: visuals.refine(mid, body.image_id, body.feedback, person)
+        mid,
+        "duzeltme",
+        lambda: visuals.refine(
+            mid,
+            body.image_id,
+            body.feedback,
+            person,
+            blur_level=body.blur_level,
+            mode=body.mode,
+            count=body.count,
+        ),
     )
 
 

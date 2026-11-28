@@ -7,6 +7,8 @@ kişi kendisi doldurur. Bu yüzden yüzler bilinçli olarak net çizilmez.
 
 import re
 
+from app.pipeline import era
+from app.pipeline.era_glossary import lookup_era_profile
 from app.schemas.models import MemoryCard, Research
 
 STYLES: dict[str, str] = {
@@ -17,12 +19,14 @@ STYLES: dict[str, str] = {
         "like a half-remembered moment"
     ),
     "analog": (
-        "authentic amateur photograph from the period, {stock}, slight motion blur, visible grain, "
-        "faded print, subtle light leak, imperfect framing, faces small and not sharply defined"
+        "authentic amateur photograph from the period, {stock}, soft optical focus, slight motion "
+        "blur, visible grain, faded print, subtle light leak, imperfect framing, people seen from "
+        "behind or in distant soft side profile, faces never sharp or recognizable"
     ),
     "suluboya": (
         "loose watercolor and gouache illustration of a memory, soft bleeding edges, visible paper "
-        "texture, muted warm palette, faces suggested with a few soft strokes, gentle and tender"
+        "texture, muted warm palette, figures seen from behind or at a distance with faces "
+        "suggested only by a few soft washes, gentle and tender"
     ),
 }
 
@@ -69,22 +73,59 @@ def style_text(style: str, year: int | None) -> str:
     return STYLES.get(style, STYLES["ruya"]).replace("{stock}", film_stock(year))
 
 
+POV_DIRECTIVE = (
+    "First-person POV seen through the viewer's own eyes, eye-level subjective perspective; "
+    "the viewer is never visible in the frame (never show the protagonist's face, body, or back). "
+    "Frame any other people from behind, in soft side profile, or as distant figures; emphasize "
+    "hands, everyday objects, architecture, and atmospheric light rather than sharp faces; "
+    "unreadable weathered or smudged blank signage with no legible letters"
+)
+
+_SELF_ROLES = {
+    "[kişi]",
+    "kişi",
+    "ben",
+    "kendisi",
+    "kendim",
+    "the main person",
+    "protagonist",
+    "viewer",
+    "self",
+}
+
+
+def _is_self_role(role: str) -> bool:
+    norm = role.replace("İ", "i").replace("I", "ı").strip().lower()
+    return norm in _SELF_ROLES
+
+
 def image_prompt(card: MemoryCard, moment: int, style: str, research: Research | None) -> str:
     m = card.moments[moment] if card.moments else None
     people = "; ".join(
         f"{p.role}{', ' + p.age if p.age else ''}{', ' + p.look if p.look else ''}"
         for p in card.people
+        if not _is_self_role(p.role)
     )
-    # Stil başta: modeller prompt'un başına daha çok ağırlık veriyor
+    safe_place = era.sanitize_place(card.place)
+    period_notes = research.era_notes_en if research and research.era_notes_en else ""
+    if not period_notes:
+        profile, extra_en, _, _ = lookup_era_profile(safe_place, card.era_year)
+        if profile:
+            period_notes = f"{profile.notes_en} {extra_en}".strip()
+
+    # Stil ve birinci kişi bakış açısı başta: modeller prompt'un başına daha çok ağırlık veriyor
     parts = [
         f"{style_text(style, card.era_year)}.",
+        f"{POV_DIRECTIVE}.",
         "Scene: " + (m.visual_en if m else card.scene),
-        f"Place: {card.place}." if card.place else "",
+        f"Place: {safe_place}." if safe_place else "",
         f"Time: {card.era_label or card.era_year}, {card.season} {card.time_of_day}.".strip(),
-        f"People (fictional look, not real portraits): {people}." if people else "",
+        f"Other people in the scene (fictional look, not real portraits): {people}."
+        if people
+        else "",
         f"Light: {card.sensory.light}. Weather: {card.sensory.weather}. Colors: {card.sensory.colors}.",
-        f"Period details: {research.era_notes_en}" if research and research.era_notes_en else "",
-        NEGATIVE,
+        f"Period details: {period_notes}" if period_notes else "",
+        era.era_negatives(card.era_year, safe_place),
     ]
     return detoken(" ".join(p for p in parts if p and p.strip(". :")))[:3500]
 
@@ -95,12 +136,13 @@ def detoken_tr(s: str) -> str:
     return re.sub(r"\s*\[[^\]]+\]", "", s).strip()
 
 
-def refine_prompt(feedback: str, style: str, year: int | None) -> str:
+def refine_prompt(feedback: str, style: str, year: int | None, place: str = "") -> str:
     feedback = detoken_tr(feedback)
     return (
         f"Edit this memory image according to the family's note (in Turkish): «{feedback}». "
         "Change only what the note asks. Keep the same composition, camera angle, people and place. "
-        f"Keep the style: {style_text(style, year)}. {NEGATIVE}"
+        "Keep first-person POV through the viewer's own eyes (viewer never appears in frame). "
+        f"Keep the style: {style_text(style, year)}. {era.era_negatives(year, place)}"
     )
 
 
@@ -108,7 +150,8 @@ def motion_prompt(card: MemoryCard, moment: int) -> str:
     m = card.moments[moment] if card.moments else None
     base = m.motion_en if m and m.motion_en else "gentle natural movement in the scene"
     return detoken(
-        f"{base}. Very slow dreamlike motion, the camera drifts softly forward, light shimmers and "
-        "breathes, soft haze, the image stays soft-focused and nostalgic like a fading memory. "
+        f"First-person POV through the viewer's own eyes: {base}. Very slow dreamlike motion, "
+        "the camera drifts softly forward, camera never turns to reveal the viewer, light shimmers "
+        "and breathes, soft haze, the image stays soft-focused and nostalgic like a fading memory. "
         "No sudden movement, no new people, no text."
     )
