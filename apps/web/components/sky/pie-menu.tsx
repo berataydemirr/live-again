@@ -1,10 +1,10 @@
 "use client"
 
-import { IconCloud, IconShieldLock, IconSparkles } from "@tabler/icons-react"
+import { IconCloud, IconSparkles } from "@tabler/icons-react"
 
 import { cn } from "@workspace/ui/lib/utils"
 
-export type PieAction = "new" | "memories" | "transparency"
+export type PieAction = "new" | "memories"
 
 const ITEMS: {
   id: PieAction
@@ -17,7 +17,7 @@ const ITEMS: {
   {
     id: "new",
     label: "Yeni anı yarat",
-    angle: 90,
+    angle: 330,
     primary: true,
     delay: "0s",
     Icon: IconSparkles,
@@ -28,13 +28,6 @@ const ITEMS: {
     angle: 210,
     delay: "-2.3s",
     Icon: IconCloud,
-  },
-  {
-    id: "transparency",
-    label: "Dışarı giden veri",
-    angle: 330,
-    delay: "-4.6s",
-    Icon: IconShieldLock,
   },
 ]
 

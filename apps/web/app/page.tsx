@@ -9,9 +9,7 @@ import {
   useState,
 } from "react"
 import {
-  IconCloudDownload,
-  IconLayoutSidebarRight,
-  IconShieldLock,
+  IconCloud,
   IconVolume,
   IconVolumeOff,
   IconX,
@@ -21,17 +19,14 @@ import { AccessGate } from "@/components/access-gate"
 import { MemoriesPanel } from "@/components/panels/memories-panel"
 import { NewMemoryPanel } from "@/components/panels/new-memory-panel"
 import { EMPTY_PERSON } from "@/components/panels/person-form"
-import { TransparencyPanel } from "@/components/panels/transparency-panel"
 import {
   WorkspacePanel,
   type WorkspaceTab,
 } from "@/components/panels/workspace-panel"
 import { Home } from "@/components/sky/home"
-import { Horizon } from "@/components/sky/horizon"
 import { type PieAction } from "@/components/sky/pie-menu"
 import { SkyBackground } from "@/components/sky/sky-background"
 import { SkyScene } from "@/components/sky/sky-scene"
-import { DockThreads, type DockThreadTarget } from "@/components/sky/threads"
 import {
   api,
   type Config,
@@ -50,7 +45,7 @@ import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 
 type ViewMode = "home" | "sky"
-type PanelKind = "new" | "memories" | "transparency" | "workspace" | null
+type PanelKind = "new" | "memories" | "workspace" | null
 
 export default function Page() {
   return (
@@ -61,7 +56,6 @@ export default function Page() {
 }
 
 function Studio() {
-  const [config, setConfig] = useState<Config>()
   const [persons, setPersons] = useState<Person[]>([])
   const [person, setPerson] = useState<Person>()
   const [form, setForm] = useState<PersonIn>(EMPTY_PERSON)
@@ -97,11 +91,6 @@ function Studio() {
 
   const heroRef = useRef<HTMLDivElement | null>(null)
   const activeCardRef = useRef<HTMLDivElement | null>(null)
-  const horizonRefs = useRef<Record<string, HTMLButtonElement | null>>({})
-  const [dockOrigin, setDockOrigin] = useState<{ x: number; y: number } | null>(
-    null
-  )
-  const [dockTargets, setDockTargets] = useState<DockThreadTarget[]>([])
 
   const lastMemIdRef = useRef<string | undefined>(undefined)
   const seenImageIdsRef = useRef<Set<string>>(new Set())
@@ -157,7 +146,7 @@ function Studio() {
 
   useEffect(() => {
     api<Config>("/api/config")
-      .then(setConfig)
+      .then(() => undefined)
       .catch(() => setError("API'ye ulaşılamıyor"))
     api<Person[]>("/api/persons")
       .then(setPersons)
@@ -439,39 +428,6 @@ function Studio() {
     fitCluster,
   ])
 
-  const gatheredMemories = useMemo(
-    () => memories.filter((m) => gathered.has(m.id)),
-    [memories, gathered]
-  )
-
-  useLayoutEffect(() => {
-    if (gatheredMemories.length === 0) {
-      setDockOrigin(null)
-      setDockTargets([])
-      return
-    }
-    const update = () => {
-      const originEl = view === "home" ? heroRef.current : activeCardRef.current
-      if (!originEl) {
-        setDockOrigin(null)
-        return
-      }
-      const or = originEl.getBoundingClientRect()
-      setDockOrigin({ x: or.left + or.width / 2, y: or.bottom - 20 })
-      const targets: DockThreadTarget[] = []
-      for (const gm of gatheredMemories) {
-        const el = horizonRefs.current[gm.id]
-        if (!el) continue
-        const r = el.getBoundingClientRect()
-        targets.push({ id: gm.id, x: r.left + r.width / 2, y: r.top + 18 })
-      }
-      setDockTargets(targets)
-    }
-    update()
-    window.addEventListener("resize", update)
-    return () => window.removeEventListener("resize", update)
-  }, [view, gatheredMemories, camera, memories])
-
   const openMemoryInSky = (m: Memory) => {
     setGathered((prev) => {
       const next = new Set(prev)
@@ -487,25 +443,6 @@ function Studio() {
     setPanel("workspace")
     setWorkspaceTab(m.images.length > 0 ? "gorseller" : "ekle")
     void run(() => refresh(m.id))
-  }
-
-  const gatherMemory = (memoryId: string) => {
-    setGathered((prev) => new Set(prev).add(memoryId))
-    const remaining = memories.filter(
-      (m) => m.id !== memoryId && !gathered.has(m.id)
-    )
-    setNodeOffsets({})
-    setMoment(0)
-    setPicked(undefined)
-    setFocusId(null)
-    if (remaining.length === 0) {
-      setView("home")
-      setPanel(null)
-    } else {
-      const next = remaining[0]!
-      setMem(next)
-      setWorkspaceTab(next.images.length > 0 ? "gorseller" : "ekle")
-    }
   }
 
   const handlePieAction = (action: PieAction) => {
@@ -725,36 +662,10 @@ function Studio() {
               size="sm"
               variant="ghost"
               className="rounded-full text-xs"
-              onClick={() => gatherMemory(mem.id)}
-              title="Anıyı ufka topla"
-              aria-label="Anıyı ufka topla"
+              onClick={() => setPanel("memories")}
             >
-              <IconCloudDownload className="size-3.5 sm:mr-1" />
-              <span className="hidden sm:inline">Topla</span>
-            </Button>
-            <Button
-              size="sm"
-              variant={panel === "transparency" ? "secondary" : "ghost"}
-              className="rounded-full text-xs"
-              onClick={() =>
-                setPanel((p) => (p === "transparency" ? null : "transparency"))
-              }
-              title="Dışarı giden veri"
-              aria-label="Dışarı giden veri"
-            >
-              <IconShieldLock className="size-3.5 sm:mr-1" />
-              <span className="hidden sm:inline">Veri</span>
-            </Button>
-            <Button
-              size="sm"
-              variant={panel === "workspace" ? "default" : "ghost"}
-              className="rounded-full text-xs"
-              onClick={() =>
-                setPanel((p) => (p === "workspace" ? null : "workspace"))
-              }
-            >
-              <IconLayoutSidebarRight className="mr-1 size-3.5" />
-              Çalışma alanı
+              <IconCloud className="mr-1 size-3.5" />
+              Anılarım
             </Button>
           </div>
         </header>
@@ -803,21 +714,6 @@ function Studio() {
         />
       )}
 
-      {/* Ufuk ve ekran uzayı ağları */}
-      <DockThreads
-        origin={dockOrigin}
-        targets={dockTargets}
-        hidden={view === "sky" && flying}
-      />
-      <Horizon
-        memories={gatheredMemories}
-        itemRefs={horizonRefs}
-        onRelease={(mid) => {
-          const target = memories.find((m) => m.id === mid)
-          if (target) openMemoryInSky(target)
-        }}
-      />
-
       {/* Sis panelleri */}
       {panel === "new" && (
         <NewMemoryPanel
@@ -859,15 +755,7 @@ function Studio() {
         />
       )}
 
-      {panel === "transparency" && (
-        <TransparencyPanel
-          memory={mem}
-          config={config}
-          onClose={() => setPanel(null)}
-        />
-      )}
-
-      {panel === "workspace" && mem && (
+      {view === "sky" && mem && panel !== "new" && panel !== "memories" && (
         <WorkspacePanel
           mem={mem}
           person={person}
@@ -975,7 +863,10 @@ function Studio() {
           onMakeFilm={() => act("film")}
           onPreviewImage={setPreviewSrc}
           onRefresh={() => void run(() => refresh(mem.id))}
-          onClose={() => setPanel(null)}
+          onClose={() => {
+            setView("home")
+            setPanel(null)
+          }}
         />
       )}
 

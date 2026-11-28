@@ -37,6 +37,16 @@ import { Textarea } from "@workspace/ui/components/textarea"
 export type WorkspaceTab = "ekle" | "gorseller" | "film"
 type InputMode = "text" | "image" | "audio" | "video"
 
+const JOB_LABELS: Record<string, string> = {
+  girdi: "Ekleme",
+  kart: "Sahne",
+  taslak: "Görsel",
+  duzelt: "Düzeltme",
+  video: "Canlandırma",
+  film: "Film",
+  ambient: "Ortam sesi",
+}
+
 export function WorkspacePanel({
   mem,
   person,
@@ -114,6 +124,7 @@ export function WorkspacePanel({
 }) {
   const [inputMode, setInputMode] = useState<InputMode>("text")
   const job = (name: string) => mem.jobs?.[name]?.status
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set())
 
   const card = mem.card
   const tok = mem.tokens ?? {}
@@ -146,7 +157,7 @@ export function WorkspacePanel({
 
   const imageRefs = mem.inputs.filter((i) => i.kind === "image" && i.safe_file)
   const errorJobs = Object.entries(mem.jobs ?? {}).filter(
-    ([, j]) => j.status === "error"
+    ([k, j]) => j.status === "error" && !dismissed.has(`${k}:${j.error}`)
   )
 
   return (
@@ -162,9 +173,21 @@ export function WorkspacePanel({
         errorJobs.length > 0 ? (
           <div className="flex flex-col gap-1 text-xs text-destructive">
             {errorJobs.map(([k, j]) => (
-              <span key={k}>
-                {k}: {j.error}
-              </span>
+              <div key={k} className="flex items-start gap-2">
+                <span className="flex-1">
+                  {JOB_LABELS[k] ?? k}: {j.error}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Uyarıyı kapat"
+                  className="rounded-full px-1 text-foreground/50 hover:text-foreground"
+                  onClick={() =>
+                    setDismissed((prev) => new Set(prev).add(`${k}:${j.error}`))
+                  }
+                >
+                  ×
+                </button>
+              </div>
             ))}
           </div>
         ) : undefined
