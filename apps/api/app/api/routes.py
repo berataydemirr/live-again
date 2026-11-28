@@ -18,6 +18,7 @@ from app.pipeline import (
     image_input,
     ingest,
     jobs,
+    local_whisper,
     memory,
     prompt_strength,
     speech,
@@ -161,6 +162,11 @@ async def add_file(
     person = store.get_person(m.person_id)
     if kind == "audio" and (not person or (audio_mode != "local" and not person.consent.audio)):
         raise HTTPException(403, "Yerel dökümü seçin veya kişi kartında ses gönderimine onay verin")
+    if kind == "audio" and audio_mode == "local" and not local_whisper.available():
+        raise HTTPException(
+            400,
+            "Bu sunucuda yerel döküm kurulu değil. Kişi kartında ses gönderimine onay verip bulut dökümünü kullanın.",
+        )
     limit = AUDIO_LIMIT if kind == "audio" else get_settings().max_video_mb * 1024 * 1024
     if kind == "image":
         limit = image_input.MAX_IMAGE_BYTES
@@ -234,6 +240,11 @@ async def finish_upload(
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != digest:
         raise HTTPException(409, "Dosya özeti uyuşmuyor.")
+    if audio_mode == "local" and not local_whisper.available():
+        raise HTTPException(
+            400,
+            "Bu sunucuda yerel döküm kurulu değil. Kişi kartında ses gönderimine onay verip bulut dökümünü kullanın.",
+        )
 
     async def process() -> None:
         await ingest.add_file(

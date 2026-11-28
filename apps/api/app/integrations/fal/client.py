@@ -118,6 +118,28 @@ async def call(
         )
     await _record(memory_id, model, args, purpose, files, cost)
 
+    for attempt in range(RATE_RETRIES + 1):
+        try:
+            return await _execute(model, args, timeout_seconds)
+        except Exception as e:
+            # fal hesabı aynı anda sınırlı iş kabul ediyor; dolunca kısa bekleyip yeniden dene
+            if attempt == RATE_RETRIES or not _is_rate_limited(e):
+                raise
+            await asyncio.sleep(2.0 * (attempt + 1))
+    raise RuntimeError("ulaşılamaz")
+
+
+RATE_RETRIES = 4
+
+
+def _is_rate_limited(e: Exception) -> bool:
+    text = str(e).lower()
+    return "concurrent requests limit" in text or "429" in text or "rate limit" in text
+
+
+async def _execute(
+    model: Model, args: dict[str, Any], timeout_seconds: float | None
+) -> dict[str, Any]:
     async with _semaphore():
         if model.role in DIRECT_ROLES:
             result = await asyncio.wait_for(

@@ -11,7 +11,7 @@ import subprocess
 import cv2
 import imageio_ffmpeg
 
-from app.core import objectstore, store
+from app.core import ffmpeg_limits, objectstore, store
 from app.integrations.fal import client
 from app.integrations.fal.registry import MUSIC, MUSIC_FALLBACK, estimate
 from app.pipeline import speech
@@ -41,7 +41,7 @@ def _mix(
     videos: list[str], narration: str | None, music: str | None, out: str, nar_sec: float = 0
 ) -> None:
     exe = imageio_ffmpeg.get_ffmpeg_exe()
-    args = [exe, "-y", "-loglevel", "error"]
+    args = [exe, "-y", "-loglevel", "error", *ffmpeg_limits.FILTER]
     for v in videos:
         args += ["-i", v]
     n = len(videos)
@@ -124,6 +124,7 @@ def _mix(
         "160k",
         "-movflags",
         "+faststart",
+        *ffmpeg_limits.THREADS,
         out,
     ]
     subprocess.run(args, check=True)

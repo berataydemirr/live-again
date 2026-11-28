@@ -14,6 +14,8 @@ import imageio_ffmpeg
 import numpy as np
 from PIL import Image, ImageEnhance
 
+from app.core import ffmpeg_limits
+
 BlurLevel = Literal["light", "medium", "heavy"]
 
 BLUR_LABELS: dict[str, str] = {
@@ -685,6 +687,7 @@ def _soften_video_locked(
         "-movflags",
         "+faststart",
         "-shortest",
+        *ffmpeg_limits.THREADS,
         str(dst),
     ]
     try:

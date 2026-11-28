@@ -182,7 +182,10 @@ async def add_file(
             desc = await _describe_images(memory_id, safe_frames, person)
             local.append("Video kareleri: " + desc)
         notes.append(f"Video dışarı gönderilmedi; {len(safe_frames)} kare, {faces} yüz bulanık")
-        if person and (person.consent.audio or audio_mode == "local"):
+        local_ok = audio_mode == "local" and local_whisper.available()
+        if person and (person.consent.audio or local_ok):
+            # Yerel döküm kuruluysa ve seçildiyse yerel, değilse (onaylı) bulut
+            audio_mode = "local" if local_ok else "auto"
             clean = d / f"temiz_{iid}.wav"
             if await asyncio.to_thread(media.clean_audio, src, clean):
                 try:

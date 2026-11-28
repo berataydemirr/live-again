@@ -11,7 +11,7 @@ from pathlib import Path
 
 import imageio_ffmpeg
 
-from app.core import objectstore, store
+from app.core import ffmpeg_limits, objectstore, store
 from app.integrations.fal import client
 from app.integrations.fal.registry import AMBIENT_AUDIO, estimate
 from app.pipeline import era
@@ -337,6 +337,7 @@ def apply_dream_eq(
             "libmp3lame",
             "-b:a",
             "128k",
+            *ffmpeg_limits.THREADS,
             str(dst),
         ],
         check=True,

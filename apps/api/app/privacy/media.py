@@ -13,6 +13,7 @@ import imageio_ffmpeg
 import numpy as np
 from PIL import Image, ImageOps
 
+from app.core import ffmpeg_limits
 from app.core.config import get_settings
 
 MAX_SIDE = 1280
@@ -187,7 +188,10 @@ def extract_frames(video: Path, out_dir: Path, count: int = 3) -> list[Path]:
 
 def _ffmpeg(*args: str) -> None:
     exe = imageio_ffmpeg.get_ffmpeg_exe()
-    subprocess.run([exe, "-y", "-loglevel", "error", *args], check=True)
+    *inputs, output = args
+    subprocess.run(
+        [exe, "-y", "-loglevel", "error", *inputs, *ffmpeg_limits.THREADS, output], check=True
+    )
 
 
 def clean_audio(src: Path, dst: Path) -> bool:

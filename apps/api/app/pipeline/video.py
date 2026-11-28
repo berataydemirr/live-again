@@ -11,7 +11,7 @@ from typing import Literal
 import cv2
 import imageio_ffmpeg
 
-from app.core import objectstore, store
+from app.core import ffmpeg_limits, objectstore, store
 from app.integrations.fal import client
 from app.integrations.fal.registry import (
     AMBIENT,
@@ -151,7 +151,7 @@ def _stitch_story_clips(
     total = max(1.0, sum(durs) - eff_fade * max(0, n - 1))
 
     exe = imageio_ffmpeg.get_ffmpeg_exe()
-    cmd: list[str] = [exe, "-y", "-loglevel", "error"]
+    cmd: list[str] = [exe, "-y", "-loglevel", "error", *ffmpeg_limits.FILTER]
     for c in clips:
         cmd += ["-i", str(c)]
     if audio_track is not None and audio_track.is_file():
@@ -209,6 +209,7 @@ def _stitch_story_clips(
         "-movflags",
         "+faststart",
         "-shortest",
+        *ffmpeg_limits.THREADS,
         str(out),
     ]
     subprocess.run(cmd, check=True)

@@ -12,7 +12,8 @@ class Settings(BaseSettings):
     whisper_cli: str = "whisper-cli"
     whisper_model: str = ""
     fal_key: str = ""
-    fal_max_concurrency: int = 5
+    # fal hesabının eşzamanlı istek sınırı 2; fazlası 'concurrent requests limit' hatası verir
+    fal_max_concurrency: int = 2
     data_dir: Path = Path("data")
     privacy_model_dir: Path | None = None
     llm_model: str = "google/gemini-2.5-flash"

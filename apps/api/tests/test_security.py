@@ -84,3 +84,51 @@ def test_backup_key_separate_and_old_backups_still_open(monkeypatch):
     new = backup.encrypt(b"yeni", backup._secrets()[0])
     with pytest.raises(InvalidTag):
         backup.decrypt(new, "r2-gizli")  # R2 anahtarını bilen yeni yedeği çözemez
+
+
+async def test_fal_concurrency_limit_is_retried(tmp_path, monkeypatch):
+    from app.integrations.fal import client
+    from app.integrations.fal.registry import LLM
+
+    monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
+    store.save_memory(Memory(id="m", person_id="p", created_at=store.now()))
+    calls = {"n": 0}
+
+    async def flaky(model, args, wait_s):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise RuntimeError("Reached concurrent requests limit of 2")
+        return {"output": "tamam"}
+
+    monkeypatch.setattr(client, "_execute", flaky)
+    monkeypatch.setattr(client.asyncio, "sleep", lambda s: _noop())
+    assert (await client.call("m", LLM, {"prompt": "x"}, "deneme", 0.0))["output"] == "tamam"
+    assert calls["n"] == 3
+
+
+async def _noop() -> None:
+    return None
+
+
+def test_local_transcription_unavailable_is_clear_error(tmp_path, monkeypatch):
+    from app.pipeline import local_whisper
+    from app.schemas.models import Consent, Person
+
+    monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
+    monkeypatch.setattr(local_whisper, "available", lambda: False)
+    store.save_person(Person(id="p", display_name="Deniz", consent=Consent(audio=False)))
+    store.save_memory(Memory(id="m", person_id="p", created_at=store.now()))
+    r = TestClient(app).post(
+        "/api/memories/m/inputs/file",
+        data={"kind": "audio", "audio_mode": "local"},
+        files={"file": ("a.wav", b"RIFF", "audio/wav")},
+    )
+    assert r.status_code == 400 and "yerel döküm" in r.json()["detail"]
+
+
+def test_opencv_runs_without_opencl():
+    import cv2
+
+    from app.pipeline import dream  # noqa: F401  (içe aktarım sınırları uygular)
+
+    assert not cv2.ocl.useOpenCL()

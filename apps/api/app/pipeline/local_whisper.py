@@ -1,9 +1,20 @@
 """Türkçe konuşmayı önceden kurulmuş whisper.cpp modeliyle çevrimdışı yazıya döker."""
 
+import shutil
 import subprocess
 from pathlib import Path
 
 from app.core.config import get_settings
+
+
+def available() -> bool:
+    """Bu sunucuda yerel döküm (whisper.cpp ve model dosyası) kurulu mu."""
+    model = get_settings().whisper_model
+    return (
+        bool(model)
+        and Path(model).is_file()
+        and shutil.which(get_settings().whisper_cli) is not None
+    )
 
 
 def transcribe(audio: Path) -> str:
