@@ -1,6 +1,6 @@
 # KVKK ve veri akışı
 
-İlke: hasta verisi bu makinede kalır. Dışarıya, yani fal.ai'a ve Wikipedia'ya yalnızca maskelenmiş metin ve temizlenmiş görsel gider.
+İlke: hasta verisi bu makinede kalır. Dışarıya, yani fal.ai'a ve Wikipedia'ya maskelenmiş metin, temizlenmiş görsel ve açık ses gönderim onayıyla temizlenmiş ses gider.
 
 ## Kişi kasası
 
@@ -36,7 +36,7 @@ Görsel modeline giden İngilizce tariflerde jetonlar da kalmaz; "the main perso
 
 - **Fotoğraf:** yeniden kodlanır, böylece EXIF (GPS, cihaz, tarih) gider. Kenar uzunluğu en fazla 1280 piksele indirilir. Yüzler OpenCV ile yerelde bulunup bulanıklaştırılır. Görsel modeline yalnızca dönem ipuçlarını (giyim, mekân, renk) okuması söylenir.
 - **Video:** yüklenmez. Üç kare ve ses izi yerelde ayrılır (paketli ffmpeg). Kareler fotoğraf gibi, ses de ses kaydı gibi işlenir.
-- **Ses:** onay yoksa reddedilir. Onay varsa meta verisi silinmiş, mono, 16 kHz bir kopya yazıya dökülür ve döküm maskelenir.
+- **Ses:** Kayıt başlatılıp durdurulur veya bir ses dosyası seçilir. “Yazıya dök” seçildiğinde ffmpeg meta verisini siler, gürültüyü azaltır ve seviyeyi dengeler. Çıktı mono 16 kHz PCM sestir. Yerel Whisper seçilirse ses cihazda kalır. Bulut seçeneği temizlenmiş sesi fal’a yüklemeden önce kayıtlı ses gönderim onayını kontrol eder. Her iki yolda da döküm yerelde maskelenir. Kolaylaştırıcının soru kaydı anı kartına dahil edilmez.
 
 ## Dışarı giden her şey
 
@@ -45,7 +45,7 @@ Her çağrı `memory.egress` listesine yazılır: zaman, endpoint, amaç, gönde
 ## Bilinen boşluklar
 
 - Kasaya girilmemiş ve hitapsız geçen bir isim ("Selim geldi") yakalanmaz. Yerel bir NER modeli eklenmeli.
-- Ses onayı verildiğinde ham ses fal'a gider. Tam yerel çözüm için yerel Whisper gerekir.
+- Temizleme, sesteki kimlik bilgilerini veya ses izini anonimleştirmez. Bulut dökümüne izin verildiğinde sağlayıcı konuşmayı duyabilir.
 - Haar cascade küçük ya da profil yüzleri kaçırabilir.
 - Yerel kayıtlar şifresiz durur. Disk şifrelemesi ya da dosya düzeyinde şifreleme eklenmeli.
 - fal tarafında saklama süresi hesabın varsayılanına bağlıdır. Üretim ortamında saklama ayarı ve veri işleme sözleşmesi gerekir.

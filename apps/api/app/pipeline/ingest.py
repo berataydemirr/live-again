@@ -6,15 +6,18 @@ ses    -> (onay varsa) meta veri sil -> yazıya dök -> maskele
 video  -> kareleri ve sesi yerelde ayır -> kareler foto gibi, ses ses gibi; video dışarı gitmez
 """
 
+import asyncio
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from app.core import store
 from app.integrations.fal import client
 from app.integrations.fal.registry import STT, estimate
+from app.pipeline import local_whisper
 from app.pipeline.llm import look
 from app.privacy import media
 from app.privacy.text import redact
-from app.schemas.models import MemoryInput, Person
+from app.schemas.models import AudioMode, MemoryInput, Person, Speaker
 
 VISION_SYSTEM = (
     "Bir anı terapisi asistanısın. Fotoğraflardan sadece dönem ve ortam ipuçlarını çıkarırsın. "
@@ -61,36 +64,50 @@ async def _describe_images(memory_id: str, paths: list[Path], person: Person | N
     return redact(out, person).text
 
 
-async def _transcribe(memory_id: str, audio: Path, person: Person | None) -> tuple[str, str]:
-    url = await client.upload(audio)
-    res = await client.call(
-        memory_id,
-        STT,
-        {"audio_url": url, "language": "tr", "task": "transcribe"},
-        "Ses kaydını yazıya dökme (onaylı)",
-        estimate("stt"),
-        person,
-        [audio.name],
-    )
-    raw = res.get("text", "").strip()
-    return raw, redact(raw, person).text
+async def _transcribe(memory_id: str, audio: Path, person: Person | None, mode: AudioMode) -> str:
+    if mode == "local":
+        raw = await asyncio.to_thread(local_whisper.transcribe, audio)
+    else:
+        current = store.get_person(person.id) if person else None
+        if not (current and current.consent.audio):
+            raise ConsentError("Ses gönderimi için onay gerekli.")
+        url = await client.upload(audio)
+        res = await client.call(
+            memory_id,
+            STT,
+            {"audio_url": url, "language": "tr", "task": "transcribe"},
+            "Ses kaydını yazıya dökme (onaylı)",
+            estimate("stt"),
+            current,
+            [audio.name],
+        )
+        raw = res.get("text", "").strip()
+    if not raw:
+        raise ValueError("Kayıtta konuşma algılanmadı.")
+    return raw
 
 
 async def add_file(
-    memory_id: str, kind: str, filename: str, data: bytes, person: Person | None
+    memory_id: str,
+    kind: str,
+    filename: str,
+    data: bytes,
+    person: Person | None,
+    audio_mode: AudioMode = "auto",
+    speaker: Speaker = "narrator",
 ) -> MemoryInput:
-    if kind in ("audio",) and not (person and person.consent.audio):
-        raise ConsentError("Ses kaydını işlemek için kişi kartında ses onayı gerekli.")
+    if kind == "audio" and (not person or (audio_mode != "local" and not person.consent.audio)):
+        raise ConsentError("Yerel dökümü seçin veya ses gönderimine onay verin.")
 
     d = store.media_dir(memory_id)
     d.mkdir(parents=True, exist_ok=True)
     iid = store.new_id()
     src = d / f"girdi_{iid}{Path(filename).suffix.lower() or '.bin'}"
-    src.write_bytes(data)
+    if kind != "audio":
+        src.write_bytes(data)
     blur = not (person and person.consent.likeness)
     item = MemoryInput(id=iid, kind=kind, file=store.media_url(src))  # type: ignore[arg-type]
     notes: list[str] = []
-    texts: list[str] = []
     local: list[str] = []
 
     if kind == "image":
@@ -99,16 +116,20 @@ async def add_file(
         item.safe_file = store.media_url(safe)
         notes.append(f"EXIF silindi, {faces} yüz bulanıklaştırıldı" if blur else "EXIF silindi")
         desc = await _describe_images(memory_id, [safe], person)
-        texts.append(desc)
         local.append(desc)
 
     elif kind == "audio":
-        clean = d / f"temiz_{iid}.mp3"
-        if not media.clean_audio(src, clean):
-            raise ValueError("Ses okunamadı")
-        raw, red = await _transcribe(memory_id, clean, person)
-        notes.append("Meta veri silindi, ses yazıya döküldü")
-        texts.append(red)
+        with TemporaryDirectory() as tmp:
+            original = Path(tmp) / "girdi"
+            original.write_bytes(data)
+            clean = Path(tmp) / "konusma.wav"
+            if not await asyncio.to_thread(media.clean_audio, original, clean):
+                raise ValueError("Ses okunamadı")
+            raw = await _transcribe(memory_id, clean, person, audio_mode)
+        src.write_bytes(data)
+        item.speaker = speaker
+        notes.append("Gürültü azaltıldı ve ses seviyesi dengelendi")
+        notes.append("Yerel Whisper" if audio_mode == "local" else "Wizper")
         local.append(raw)
 
     elif kind == "video":
@@ -122,14 +143,12 @@ async def add_file(
         if safe_frames:
             item.safe_file = store.media_url(safe_frames[0])
             desc = await _describe_images(memory_id, safe_frames, person)
-            texts.append("Video kareleri: " + desc)
             local.append("Video kareleri: " + desc)
         notes.append(f"Video dışarı gönderilmedi; {len(safe_frames)} kare, {faces} yüz bulanık")
-        if person and person.consent.audio:
-            clean = d / f"temiz_{iid}.mp3"
-            if media.clean_audio(src, clean):
-                raw, red = await _transcribe(memory_id, clean, person)
-                texts.append("Videodaki konuşma: " + red)
+        if person and (person.consent.audio or audio_mode == "local"):
+            clean = d / f"temiz_{iid}.wav"
+            if await asyncio.to_thread(media.clean_audio, src, clean):
+                raw = await _transcribe(memory_id, clean, person, audio_mode)
                 local.append("Videodaki konuşma: " + raw)
         else:
             notes.append("Ses onayı yok, videodaki konuşma işlenmedi")

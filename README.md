@@ -36,7 +36,7 @@ Hasta verisi bu makineden çıkmaz; dışarıya sadece maskelenmiş içerik gide
 | TC kimlik, telefon, e-posta, IBAN, adres, plaka | Maskelenir. Tam tarih yalnızca yıla indirilir. |
 | Fotoğraf | EXIF (konum, cihaz) silinir, yüzler bulanıklaştırılır. Model sadece dönem ipuçlarını okur. |
 | Video | Dışarı gönderilmez. Kareler ve ses yerelde ayrılır. |
-| Ses kaydı | Sadece kişi kartında ses onayı varsa yazıya dökülür. |
+| Ses kaydı | Yerel Whisper ile cihazda yazıya dökülür. Bulut dökümü için kişi kartında ses gönderimine onay gerekir. |
 | Kayıtlar ve çıktılar | Yerel `apps/api/data/` klasöründe durur, buluta gitmez. |
 
 Her gönderimden önce son bir tarama yapılır ve bir isim kaçmışsa gönderim durur. Gönderilen her şey arayüzdeki **Dışarı giden veri** panelinde görünür. Ayrıntılar için [`docs/kvkk.md`](docs/kvkk.md).
@@ -56,6 +56,12 @@ npm run dev
 Web arayüzü http://localhost:3000, API http://localhost:8000 adresinde açılır.
 
 > Windows'ta repoyu kısa bir yola klonla (ör. `C:\code\live-again`). Çok uzun yollarda Next.js ve Python paketleri 260 karakter sınırına takılabilir.
+
+### Yerel ses dökümünü kurma
+
+1. API makinesinde [whisper.cpp](https://github.com/ggml-org/whisper.cpp) içindeki `whisper-cli` aracını kurun. Çok dilli [GGML base modelini](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-base.bin) aynı makineye indirin.
+2. `apps/api/.env` içinde `WHISPER_MODEL` değerini model dosyasının tam yoluna ayarlayın. Araç PATH içinde değilse `WHISPER_CLI` değerine çalıştırılabilir dosyanın yolunu yazın. API'yi yeniden başlatın.
+3. HTTPS veya localhost üzerinden görüşmeyi açın. Her konuşma sırası için anlatıcıyı veya kolaylaştırıcıyı seçin, kaydı başlatıp durdurun ve **Yazıya dök** düğmesine basın. Ses gönderim onayı kapalıyken tarayıcı yerel döküm ister. Kurulum eksikse uygulama hatayı gösterir ve ses cihazda kalır.
 
 ## Maliyet
 

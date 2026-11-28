@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 
+import { InterviewAudio } from "@/components/interview-audio"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -233,7 +234,7 @@ export default function Page() {
                     }
                   />
                   {k === "audio"
-                    ? "Ses kaydı işlenebilir"
+                    ? "Ses yazıya dökülmek üzere fal’a gönderilebilir"
                     : k === "likeness"
                       ? "Yüzler bulanıklaştırılmasın"
                       : "Web araştırması yapılabilir"}
@@ -319,26 +320,16 @@ export default function Page() {
                     >
                       Metni ekle
                     </Button>
-                    {(["image", "audio", "video"] as const).map((k) => (
+                    {(["image", "video"] as const).map((k) => (
                       <label
                         key={k}
                         className="cursor-pointer rounded-md border border-input px-3 py-1.5 hover:bg-muted"
                       >
-                        {k === "image"
-                          ? "Fotoğraf"
-                          : k === "audio"
-                            ? "Ses kaydı"
-                            : "Video"}
+                        {k === "image" ? "Fotoğraf" : "Video"}
                         <input
                           type="file"
                           className="hidden"
-                          accept={
-                            k === "image"
-                              ? "image/*"
-                              : k === "audio"
-                                ? "audio/*"
-                                : "video/*"
-                          }
+                          accept={k === "image" ? "image/*" : "video/*"}
                           onChange={(e) =>
                             e.target.files?.[0] && upload(k, e.target.files[0])
                           }
@@ -349,6 +340,30 @@ export default function Page() {
                       <Badge variant="secondary">işleniyor…</Badge>
                     )}
                   </div>
+                  <InterviewAudio
+                    key={mem.id}
+                    cloudAllowed={!!person?.consent.audio}
+                    busy={job("girdi") === "running"}
+                    onSubmit={async (file, speaker, local) => {
+                      const fd = new FormData()
+                      fd.append("kind", "audio")
+                      fd.append("file", file)
+                      fd.append("speaker", speaker)
+                      fd.append("audio_mode", local ? "local" : "auto")
+                      const updated = await post<Memory>(
+                        `/api/memories/${mem.id}/inputs/file`,
+                        fd
+                      )
+                      setMem((current) =>
+                        current?.id === updated.id ? updated : current
+                      )
+                    }}
+                  />
+                  {mem.jobs?.girdi?.status === "error" && (
+                    <p role="alert" className="text-destructive">
+                      {mem.jobs.girdi.error}
+                    </p>
+                  )}
                   {mem.inputs.map((i) => (
                     <div
                       key={i.id}
@@ -356,7 +371,12 @@ export default function Page() {
                     >
                       <div>
                         <div className="mb-1 text-xs text-muted-foreground">
-                          Yerelde ({i.kind})
+                          Yerelde ({i.kind}){" "}
+                          {i.speaker === "facilitator"
+                            ? "· Kolaylaştırıcının sorusu"
+                            : i.speaker === "narrator"
+                              ? "· Anlatıcı"
+                              : ""}
                         </div>
                         {i.safe_file && (
                           <img
@@ -369,7 +389,9 @@ export default function Page() {
                       </div>
                       <div>
                         <div className="mb-1 text-xs text-muted-foreground">
-                          Dışarı giden
+                          {i.speaker === "facilitator"
+                            ? "Anı kartından hariç"
+                            : "Maskelenmiş metin"}
                         </div>
                         <p className="whitespace-pre-wrap">{i.redacted_text}</p>
                         <div className="mt-1 flex flex-wrap gap-1">

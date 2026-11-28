@@ -8,6 +8,7 @@ from app.pipeline import film, ingest, jobs, memory, visuals
 from app.pipeline.prompts import STYLE_LABELS
 from app.privacy.text import redact, restore
 from app.schemas.models import (
+    AudioMode,
     Config,
     DraftRequest,
     Memory,
@@ -19,6 +20,7 @@ from app.schemas.models import (
     RedactPreview,
     RefineRequest,
     SelectRequest,
+    Speaker,
     TextInput,
 )
 
@@ -109,17 +111,23 @@ async def add_text(mid: str, body: TextInput) -> MemoryInput:
 
 @router.post("/memories/{mid}/inputs/file")
 async def add_file(
-    mid: str, kind: Annotated[str, Form()], file: Annotated[UploadFile, File()]
+    mid: str,
+    kind: Annotated[str, Form()],
+    file: Annotated[UploadFile, File()],
+    audio_mode: Annotated[AudioMode, Form()] = "auto",
+    speaker: Annotated[Speaker, Form()] = "narrator",
 ) -> Memory:
     m = _memory(mid)
     if kind not in ("image", "audio", "video"):
         raise HTTPException(400, "kind: image, audio ya da video")
     person = store.get_person(m.person_id)
-    if kind == "audio" and not (person and person.consent.audio):
-        raise HTTPException(403, "Ses kaydı için kişi kartında ses onayı gerekli")
+    if kind == "audio" and (not person or (audio_mode != "local" and not person.consent.audio)):
+        raise HTTPException(403, "Yerel dökümü seçin veya kişi kartında ses gönderimine onay verin")
     data = await file.read()
     name = file.filename or "girdi"
-    return await _start(mid, "girdi", lambda: ingest.add_file(mid, kind, name, data, person))
+    return await _start(
+        mid, "girdi", lambda: ingest.add_file(mid, kind, name, data, person, audio_mode, speaker)
+    )
 
 
 @router.post("/memories/{mid}/card")
