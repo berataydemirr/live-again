@@ -87,7 +87,7 @@ class DreamReport:
 # (FastAPI Cloud Hobby) paralel işler uygulamayı çökertiyordu. Ağır işler sıraya alınır ve
 # işlenen görselin uzun kenarı sınırlanır.
 MAX_SIDE = 1024
-DETECT_EVERY = 3
+DETECT_EVERY = 12
 _HEAVY = threading.Lock()
 
 _FRONTAL_CASCADES = [

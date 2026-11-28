@@ -164,4 +164,3 @@ def build_memory_tree(m: Memory, moment: int | None = None) -> MemoryTreeRespons
         memory_id=m.id,
         moments=[build_moment_tree(m, idx) for idx in moments],
     )
-

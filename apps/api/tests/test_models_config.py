@@ -59,7 +59,7 @@ def test_visuals_payloads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> No
             return {"video": {"url": "https://fal.media/out.mp4"}}
         return {"images": [{"url": "https://fal.media/out.jpg"}]}
 
-    async def fake_persist(_url: str, _mid: str, name: str) -> str:
+    async def fake_persist(_url: str, _mid: str, name: str, **_kwargs: Any) -> str:
         p = tmp_path / f"{name}.jpg"
         p.write_bytes(b"x")
         return f"/media/m1/{p.name}"

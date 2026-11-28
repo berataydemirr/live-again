@@ -8,7 +8,15 @@ import asyncio
 
 from app.core import objectstore, store
 from app.integrations.fal import client
-from app.integrations.fal.registry import AMBIENT, DRAFT, REFINE, VIDEO, VIDEO_SECONDS, estimate
+from app.integrations.fal.registry import (
+    AMBIENT,
+    DRAFT,
+    REFINE,
+    VIDEO,
+    VIDEO_SECONDS,
+    Model,
+    estimate,
+)
 from app.pipeline import ambient, anachronism, branching, dream, image_input, prompts, tree
 from app.privacy.text import redact
 from app.schemas.models import BlurLevel, GenImage, GenVideo, Memory, MemoryCard, Person, RefineMode
@@ -111,13 +119,21 @@ async def _fix_anachronisms_if_needed(
     )
 
 
+async def _safe_ambient(memory_id: str, card: MemoryCard, person: Person | None) -> str:
+    try:
+        sound = await ambient.ensure_ambient_for_scene(memory_id, card, person)
+        return sound.id if sound else ""
+    except Exception:
+        return ""
+
+
 async def drafts(
     memory_id: str,
     moment: int,
     style: str,
     count: int,
     person: Person | None,
-    check_anachronisms: bool = True,
+    check_anachronisms: bool = False,
     blur_level: BlurLevel | None = None,
     with_ambient: bool = True,
     ref_input_ids: list[str] | None = None,
@@ -172,36 +188,39 @@ async def drafts(
                 )
             )
 
+    ambient_task = (
+        asyncio.create_task(_safe_ambient(memory_id, m.card, person)) if with_ambient else None
+    )
     results = await asyncio.gather(*jobs)
-    ambient_id = ""
-    if with_ambient:
-        try:
-            sound = await ambient.ensure_ambient_for_scene(memory_id, m.card, person)
-            ambient_id = sound.id if sound else ""
-        except Exception:
-            ambient_id = ""
+    ambient_id = await ambient_task if ambient_task is not None else ""
 
     draft_round_id = store.new_id()
-    new: list[GenImage] = []
+    kept_items: list[tuple[str, dict, Model]] = []
+    keep_tasks = []
     for res, model in zip(results, [DRAFT, REFINE], strict=False):
         for img in res.get("images", []):
             iid = store.new_id()
-            local, raw = await _keep(img["url"], memory_id, f"taslak_{iid}", style, level)
-            new.append(
-                GenImage(
-                    id=iid,
-                    kind="draft",
-                    moment=moment,
-                    round_id=draft_round_id,
-                    depth=0,
-                    prompt=prompt,
-                    url=local,
-                    raw_url=raw,
-                    remote_url=img["url"],
-                    model=model.endpoint,
-                    ambient_id=ambient_id,
-                )
+            kept_items.append((iid, img, model))
+            keep_tasks.append(_keep(img["url"], memory_id, f"taslak_{iid}", style, level))
+
+    kept_urls = await asyncio.gather(*keep_tasks)
+    new: list[GenImage] = []
+    for (iid, img, model), (local, raw) in zip(kept_items, kept_urls, strict=True):
+        new.append(
+            GenImage(
+                id=iid,
+                kind="draft",
+                moment=moment,
+                round_id=draft_round_id,
+                depth=0,
+                prompt=prompt,
+                url=local,
+                raw_url=raw,
+                remote_url=img["url"],
+                model=model.endpoint,
+                ambient_id=ambient_id,
             )
+        )
     if check_anachronisms and new:
         fixes = await asyncio.gather(
             *[
@@ -429,7 +448,7 @@ async def animate(memory_id: str, image_id: str, person: Person | None) -> None:
             pass
 
     vid = store.new_id()
-    raw_local = await client.persist(video_url, memory_id, f"video_{vid}_ham")
+    raw_local = await client.persist(video_url, memory_id, f"video_{vid}_ham", archive=False)
     raw_path = await objectstore.ensure_local(raw_local)
     out_path = raw_path.with_name(f"video_{vid}.mp4")
     await asyncio.to_thread(dream.soften_video, raw_path, out_path, m.style, m.blur_level)

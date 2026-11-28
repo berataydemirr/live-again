@@ -118,10 +118,17 @@ async def call(
     return dict(result)
 
 
-async def persist(url: str, memory_id: str, name: str, purpose: str = "medya arşivi") -> str:
+async def persist(
+    url: str,
+    memory_id: str,
+    name: str,
+    purpose: str = "medya arşivi",
+    *,
+    archive: bool = True,
+) -> str:
     """fal çıktısını yerel medya klasörüne indirir; kalıcı adresi döndürür.
 
-    R2 yapılandırılmışsa dosya R2'ye yüklenir ve public adresi döner; değilse /media adresi.
+    R2 yapılandırılmışsa ve `archive` açıksa dosya R2'ye yüklenir; değilse /media adresi.
     """
     d = store.media_dir(memory_id)
     d.mkdir(parents=True, exist_ok=True)
@@ -131,4 +138,6 @@ async def persist(url: str, memory_id: str, name: str, purpose: str = "medya ar�
         r = await c.get(url)
         r.raise_for_status()
         path.write_bytes(r.content)
+    if not archive:
+        return store.media_url(path)
     return await objectstore.upload(path, memory_id, purpose) or store.media_url(path)
