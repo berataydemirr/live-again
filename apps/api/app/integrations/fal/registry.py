@@ -113,6 +113,7 @@ IMAGE_CANDIDATES = [
 ]
 
 VIDEO_SECONDS = 6
+STORY_CLIP_SECONDS = 10
 
 
 def estimate(role: str, **kw: float) -> float:
@@ -126,7 +127,7 @@ def estimate(role: str, **kw: float) -> float:
         case "refine":
             return 0.04 * kw.get("count", 1)
         case "video":
-            return 0.01875 * (VIDEO_SECONDS + 0.6)
+            return 0.01875 * (kw.get("seconds", VIDEO_SECONDS) + 0.6)
         case "ambient":
             return 0.001 * (VIDEO_SECONDS + 1)
         case "ambient_audio":

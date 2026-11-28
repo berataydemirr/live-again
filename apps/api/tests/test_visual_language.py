@@ -34,7 +34,7 @@ def test_full_frame_softening_affects_center_and_monotonic_levels() -> None:
     heavy_img, heavy_rep = dream.apply_array(raw, style="ruya", blur_level="heavy")
 
     med_center_var = dream.laplacian_variance(med_img[cy0:cy1, cx0:cx1])
-    assert med_center_var < raw_center_var * 0.25
+    assert med_center_var < raw_center_var * 0.55
 
     assert light_rep.global_sharpness <= dream.BLUR_PRESETS["light"].global_sharpness_max
     assert med_rep.global_sharpness <= dream.BLUR_PRESETS["medium"].global_sharpness_max
@@ -246,3 +246,33 @@ def test_large_rooftop_sign_dissolves_scale_adaptively() -> None:
     out_var = dream.laplacian_variance(out[y : y + bh, x : x + bw])
     assert out_var < raw_var * 0.05
     assert out_var <= dream.BLUR_PRESETS["medium"].face_sharpness_max * 2.0
+
+
+def test_face_softening_has_no_rectangular_border_seam() -> None:
+    raw = _high_freq_scene(480, 320)
+    x, y, w, h = (180, 100, 80, 80)
+    out, _ = dream._soften_face_regions(raw, [(x, y, w, h)], dream.BLUR_PRESETS["medium"])
+    pad = max(12, int(0.45 * max(w, h)))
+    x0, y0 = x - pad, y - pad
+    x1, y1 = x + w + pad, y + h + pad
+    # Outer ROI border pixels must match raw image exactly (zero rectangular seam).
+    assert np.array_equal(out[y0, x0:x1], raw[y0, x0:x1])
+    assert np.array_equal(out[y1 - 1, x0:x1], raw[y1 - 1, x0:x1])
+    assert np.array_equal(out[y0:y1, x0], raw[y0:y1, x0])
+    assert np.array_equal(out[y0:y1, x1 - 1], raw[y0:y1, x1 - 1])
+    # Inner face center is still softened.
+    assert dream.laplacian_variance(out[y : y + h, x : x + w]) < dream.laplacian_variance(
+        raw[y : y + h, x : x + w]
+    )
+
+
+def test_non_skin_tree_texture_has_no_false_positive_face_boxes() -> None:
+    foliage = np.full((120, 120, 3), (38, 72, 34), dtype=np.uint8)
+    # Place white lifebuoy on a blue sea background so the whole image is color, not grayscale.
+    lifebuoy_scene = np.full((120, 120, 3), (40, 110, 175), dtype=np.uint8)
+    lifebuoy_scene[10:90, 10:90] = (240, 240, 240)
+    assert dream._has_skin_tone(foliage, (10, 10, 80, 80)) is False
+    assert dream._has_skin_tone(lifebuoy_scene, (10, 10, 80, 80)) is False
+
+    skin_patch = np.full((120, 120, 3), (205, 155, 130), dtype=np.uint8)
+    assert dream._has_skin_tone(skin_patch, (10, 10, 80, 80)) is True

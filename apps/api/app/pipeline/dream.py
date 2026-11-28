@@ -38,37 +38,37 @@ class BlurPreset:
 
 BLUR_PRESETS: dict[str, BlurPreset] = {
     "light": BlurPreset(
-        l0_sigma_div=1200.0,
-        l1_sigma_div=420.0,
-        l2_sigma_div=130.0,
-        base_blur_weight=0.32,
-        vignette=0.08,
-        face_sharpness_max=40.0,
-        global_sharpness_max=450.0,
-        face_sigma_frac=0.22,
+        l0_sigma_div=2600.0,
+        l1_sigma_div=700.0,
+        l2_sigma_div=220.0,
+        base_blur_weight=0.08,
+        vignette=0.05,
+        face_sharpness_max=90.0,
+        global_sharpness_max=950.0,
+        face_sigma_frac=0.08,
         sign_sigma_frac=0.40,
     ),
     "medium": BlurPreset(
-        l0_sigma_div=900.0,
-        l1_sigma_div=280.0,
-        l2_sigma_div=95.0,
-        base_blur_weight=0.46,
-        vignette=0.13,
-        face_sharpness_max=25.0,
-        global_sharpness_max=280.0,
-        face_sigma_frac=0.30,
-        sign_sigma_frac=0.58,
+        l0_sigma_div=1800.0,
+        l1_sigma_div=520.0,
+        l2_sigma_div=170.0,
+        base_blur_weight=0.19,
+        vignette=0.09,
+        face_sharpness_max=60.0,
+        global_sharpness_max=620.0,
+        face_sigma_frac=0.12,
+        sign_sigma_frac=0.52,
     ),
     "heavy": BlurPreset(
-        l0_sigma_div=650.0,
-        l1_sigma_div=180.0,
-        l2_sigma_div=65.0,
-        base_blur_weight=0.64,
-        vignette=0.18,
-        face_sharpness_max=15.0,
-        global_sharpness_max=150.0,
-        face_sigma_frac=0.40,
-        sign_sigma_frac=0.78,
+        l0_sigma_div=1100.0,
+        l1_sigma_div=300.0,
+        l2_sigma_div=105.0,
+        base_blur_weight=0.34,
+        vignette=0.14,
+        face_sharpness_max=35.0,
+        global_sharpness_max=320.0,
+        face_sigma_frac=0.18,
+        sign_sigma_frac=0.68,
     ),
 }
 
@@ -119,24 +119,59 @@ def _dedupe_boxes(boxes: list[tuple[int, int, int, int]]) -> list[tuple[int, int
     return kept
 
 
-def _detect_faces(gray: np.ndarray) -> list[tuple[int, int, int, int]]:
+def _is_grayscale(rgb: np.ndarray) -> bool:
+    r_ch = rgb[..., 0].astype(np.int16)
+    g_ch = rgb[..., 1].astype(np.int16)
+    b_ch = rgb[..., 2].astype(np.int16)
+    return float(np.maximum(np.abs(r_ch - g_ch), np.abs(r_ch - b_ch)).mean()) < 8.0
+
+
+def _has_skin_tone(
+    rgb: np.ndarray,
+    box: tuple[int, int, int, int],
+    *,
+    grayscale: bool | None = None,
+) -> bool:
+    """Reject obvious non-face false positives (tree bark, foliage, lifebuoys) via YCrCb skin ratio."""
+    h_img, w_img = rgb.shape[:2]
+    x, y, w, h = box
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(w_img, x + w), min(h_img, y + h)
+    roi = rgb[y0:y1, x0:x1]
+    if roi.size == 0:
+        return False
+    if grayscale if grayscale is not None else _is_grayscale(rgb):
+        return True
+    ycrcb = cv2.cvtColor(roi, cv2.COLOR_RGB2YCrCb)
+    cr, cb = ycrcb[..., 1], ycrcb[..., 2]
+    skin = (cr >= 133) & (cr <= 173) & (cb >= 77) & (cb <= 127)
+    return float(skin.mean()) >= 0.16
+
+
+def _detect_faces(
+    gray: np.ndarray,
+    rgb: np.ndarray | None = None,
+) -> list[tuple[int, int, int, int]]:
     found: list[tuple[int, int, int, int]] = []
     for cascade in _FRONTAL_CASCADES:
         for x, y, w, h in cascade.detectMultiScale(
-            gray, scaleFactor=1.08, minNeighbors=4, minSize=(20, 20)
+            gray, scaleFactor=1.10, minNeighbors=7, minSize=(28, 28)
         ):
             found.append((int(x), int(y), int(w), int(h)))
     for x, y, w, h in _PROFILE_CASCADE.detectMultiScale(
-        gray, scaleFactor=1.08, minNeighbors=4, minSize=(20, 20)
+        gray, scaleFactor=1.10, minNeighbors=7, minSize=(28, 28)
     ):
         found.append((int(x), int(y), int(w), int(h)))
     flipped = cv2.flip(gray, 1)
     w_img = gray.shape[1]
     for x, y, w, h in _PROFILE_CASCADE.detectMultiScale(
-        flipped, scaleFactor=1.08, minNeighbors=4, minSize=(20, 20)
+        flipped, scaleFactor=1.10, minNeighbors=7, minSize=(28, 28)
     ):
         found.append((int(w_img - x - w), int(y), int(w), int(h)))
-    return _dedupe_boxes(found)
+    boxes = _dedupe_boxes(found)
+    if rgb is not None and not _is_grayscale(rgb):
+        boxes = [b for b in boxes if _has_skin_tone(rgb, b, grayscale=False)]
+    return boxes
 
 
 def _detect_text_regions(gray: np.ndarray) -> list[tuple[int, int, int, int]]:
@@ -218,8 +253,8 @@ def _organic_focus_map(
     r = np.sqrt(((xx - w / 2) / max(w / 2, 1)) ** 2 + ((yy - h / 2) / max(h / 2, 1)) ** 2).astype(
         np.float32
     )
-    periphery = 0.16 * look_k * (np.clip((r - 0.30) / 0.70, 0.0, 1.0) ** 1.8)
-    focus_map = np.clip(base_weight + drift * (0.16 * look_k) + periphery, 0.05, 0.85)
+    periphery = 0.16 * look_k * (np.clip((r - 0.38) / 0.62, 0.0, 1.0) ** 1.7)
+    focus_map = np.clip(base_weight + drift * (0.08 * look_k) + periphery, 0.04, 0.65)
     return focus_map, r
 
 
@@ -278,12 +313,9 @@ def _soften_sign_regions(
         blended = roi_orig
         for _ in range(5):
             blurred = cv2.GaussianBlur(roi_orig, (0, 0), sigmaX=sigma, sigmaY=sigma)
-            # Gentle 12% local-mean atmospheric wash dissolves dark letters against bright sky.
-            local_mean = blurred.mean(axis=(0, 1), keepdims=True)
-            washed = blurred * 0.88 + local_mean * 0.12
-            blended = roi_orig * (1.0 - mask_3) + washed * mask_3
+            blended = roi_orig * (1.0 - mask_3) + blurred * mask_3
             inner = blended[iy0:iy1, ix0:ix1].astype(np.uint8)
-            if not inner.size or laplacian_variance(inner) <= preset.face_sharpness_max:
+            if not inner.size or laplacian_variance(inner) <= min(25.0, preset.face_sharpness_max):
                 break
             sigma *= 1.5
 
@@ -301,7 +333,7 @@ def _soften_face_regions(
     max_face_var = 0.0
 
     for x, y, w, h in boxes:
-        pad = max(6, int(0.30 * max(w, h)))
+        pad = max(12, int(0.45 * max(w, h)))
         x0, y0 = max(0, x - pad), max(0, y - pad)
         x1, y1 = min(w_img, x + w + pad), min(h_img, y + h + pad)
         rw, rh = x1 - x0, y1 - y0
@@ -312,22 +344,26 @@ def _soften_face_regions(
         cv2.ellipse(
             mask,
             (rw // 2, rh // 2),
-            (max(2, int(rw * 0.46)), max(2, int(rh * 0.48))),
+            (max(2, int(rw * 0.30)), max(2, int(rh * 0.32))),
             0,
             0,
             360,
             1.0,
             -1,
         )
-        m_sigma = max(3.0, 0.14 * max(rw, rh))
+        m_sigma = max(4.0, 0.16 * min(rw, rh))
         mask = cv2.GaussianBlur(mask, (0, 0), sigmaX=m_sigma, sigmaY=m_sigma)
+        # Taper to 0.0 at all 4 ROI borders so no square seam can ever appear.
+        wy = np.hanning(rh).astype(np.float32) ** 0.75
+        wx = np.hanning(rw).astype(np.float32) ** 0.75
+        mask *= wy[:, None] * wx[None, :]
         m_max = float(mask.max())
         if m_max > 0:
             mask /= m_max
         mask_3 = mask[..., None]
 
         roi_orig = out[y0:y1, x0:x1].astype(np.float32)
-        sigma = max(4.0, preset.face_sigma_frac * max(w, h))
+        sigma = max(2.0, preset.face_sigma_frac * max(w, h))
         ix0, iy0 = max(0, x - x0), max(0, y - y0)
         ix1, iy1 = min(rw, ix0 + w), min(rh, iy0 + h)
 
@@ -340,7 +376,7 @@ def _soften_face_regions(
             face_var = laplacian_variance(inner) if inner.size else 0.0
             if face_var <= preset.face_sharpness_max:
                 break
-            sigma *= 1.6
+            sigma *= 1.45
 
         out[y0:y1, x0:x1] = np.clip(blended, 0, 255).astype(np.uint8)
         max_face_var = max(max_face_var, face_var)
@@ -362,35 +398,21 @@ def apply_array(
     look_k = STYLE_LOOK.get(style, 1.0)
     h, w = rgb.shape[:2]
 
-    # Detect faces and high-contrast text/sign clusters on the raw frame.
+    # Detect skin-gated faces; soften signs only when explicitly requested via blur_more_boxes.
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
-    face_boxes = _detect_faces(gray)
+    face_boxes = _detect_faces(gray, rgb)
     if extra_boxes:
         face_boxes = _dedupe_boxes([*face_boxes, *extra_boxes])
-    text_boxes = _detect_text_regions(gray)
-    high_blur_boxes = _dedupe_boxes([*text_boxes, *(blur_more_boxes or [])])
+    high_blur_boxes = _dedupe_boxes(list(blur_more_boxes or []))
 
-    # 1) Build 3-level pyramid from an edge-preserving painterly base.
-    bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
-    ep = cv2.edgePreservingFilter(bgr, flags=cv2.RECURS_FILTER, sigma_s=35, sigma_r=0.22)
-    ep_rgb = cv2.cvtColor(ep, cv2.COLOR_BGR2RGB)
+    # 1) Build 3-level optical pyramid directly from RGB (crisp foreground, fast CPU execution).
+    l0_sigma = max(0.35, max(w, h) / preset.l0_sigma_div)
+    l1_sigma = max(1.4, max(w, h) / preset.l1_sigma_div)
+    l2_sigma = max(4.5, max(w, h) / preset.l2_sigma_div)
 
-    l0_sigma = max(0.7, max(w, h) / preset.l0_sigma_div)
-    l1_sigma = max(2.2, max(w, h) / preset.l1_sigma_div)
-    l2_sigma = max(7.0, max(w, h) / preset.l2_sigma_div)
-
-    l0 = (
-        cv2.GaussianBlur(ep_rgb, (0, 0), sigmaX=l0_sigma, sigmaY=l0_sigma).astype(np.float32)
-        / 255.0
-    )
-    l1 = (
-        cv2.GaussianBlur(ep_rgb, (0, 0), sigmaX=l1_sigma, sigmaY=l1_sigma).astype(np.float32)
-        / 255.0
-    )
-    l2 = (
-        cv2.GaussianBlur(ep_rgb, (0, 0), sigmaX=l2_sigma, sigmaY=l2_sigma).astype(np.float32)
-        / 255.0
-    )
+    l0 = cv2.GaussianBlur(rgb, (0, 0), sigmaX=l0_sigma, sigmaY=l0_sigma).astype(np.float32) / 255.0
+    l1 = cv2.GaussianBlur(rgb, (0, 0), sigmaX=l1_sigma, sigmaY=l1_sigma).astype(np.float32) / 255.0
+    l2 = cv2.GaussianBlur(rgb, (0, 0), sigmaX=l2_sigma, sigmaY=l2_sigma).astype(np.float32) / 255.0
 
     # 2) Build continuous focus weight map M in [0, 1].
     focus_map, r = _organic_focus_map(h, w, preset.base_blur_weight, look_k)
@@ -433,21 +455,21 @@ def apply_array(
     soft_rgb, max_face_var = _soften_face_regions(soft_rgb, face_boxes, preset)
     a = soft_rgb.astype(np.float32) / 255.0
 
-    # 5) Subtle bloom, warm haze, gentle vignette, and fine film grain.
-    bright = np.clip((a - 0.65) / 0.35, 0, 1)
-    glow_sigma = max(4.0, max(w, h) / 45.0)
+    # 5) Subtle Pro-Mist golden bloom, warm amber veil, gentle vignette, and fine 35mm film grain.
+    bright = np.clip((a - 0.62) / 0.38, 0, 1)
+    glow_sigma = max(6.0, max(w, h) / 32.0)
     glow = cv2.GaussianBlur(bright, (0, 0), sigmaX=glow_sigma, sigmaY=glow_sigma)
-    a = 1.0 - (1.0 - a) * (1.0 - glow * 0.22 * look_k)
+    a = 1.0 - (1.0 - a) * (1.0 - glow * 0.21 * look_k)
 
-    haze = np.array([1.0, 0.95, 0.86], dtype=np.float32)
-    a = a * (1.0 - 0.08 * look_k) + haze * (0.08 * look_k)
-    a = a * (1.0 - preset.vignette * look_k * np.clip(r - 0.50, 0, 1)[..., None])
+    haze = np.array([1.0, 0.96, 0.87], dtype=np.float32)
+    a = a * (1.0 - 0.065 * look_k) + haze * (0.065 * look_k)
+    a = a * (1.0 - preset.vignette * look_k * np.clip(r - 0.55, 0, 1)[..., None])
 
     rng = np.random.default_rng(7)
-    a = a + rng.normal(0, 0.015 * look_k, a.shape[:2])[..., None]
+    a = a + rng.normal(0, 0.008 * look_k, a.shape[:2])[..., None]
 
     out_pil = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
-    out_pil = ImageEnhance.Color(out_pil).enhance(1.0 - 0.12 * look_k)
+    out_pil = ImageEnhance.Color(out_pil).enhance(1.0 - 0.06 * look_k)
     out = np.asarray(out_pil)
 
     # 6) Global sharpness ceiling gate.
@@ -504,15 +526,24 @@ def _apply_locked(
     return report
 
 
+def _flux_vf(style: str, blur_level: str) -> str:
+    """Return a lightweight C/SIMD ffmpeg filter only for heavy ruya without double-vignetting."""
+    if style == "ruya" and blur_level == "heavy":
+        return "vignette=angle=PI/7"
+    return ""
+
+
 def soften_video(
     src: Path,
     dst: Path,
     style: str = "ruya",
     blur_level: str = "medium",
+    *,
+    audio_track: Path | None = None,
 ) -> int:
-    """Apply frame-by-frame optical & face softening to a generated video, preserving audio."""
+    """Apply fast optical & face softening to a generated video, optionally muxing external audio."""
     with _HEAVY:
-        return _soften_video_locked(src, dst, style, blur_level)
+        return _soften_video_locked(src, dst, style, blur_level, audio_track=audio_track)
 
 
 def _global_soften_sigma(gray: np.ndarray, max_var: float) -> float:
@@ -531,7 +562,14 @@ def _global_soften_sigma(gray: np.ndarray, max_var: float) -> float:
     return 4.0 * scale
 
 
-def _soften_video_locked(src: Path, dst: Path, style: str, blur_level: str) -> int:
+def _soften_video_locked(
+    src: Path,
+    dst: Path,
+    style: str,
+    blur_level: str,
+    *,
+    audio_track: Path | None = None,
+) -> int:
     cap = cv2.VideoCapture(str(src))
     if not cap.isOpened():
         shutil.copy2(src, dst)
@@ -578,10 +616,16 @@ def _soften_video_locked(src: Path, dst: Path, style: str, blur_level: str) -> i
                 bgr = cv2.resize(bgr, (w, h), interpolation=cv2.INTER_AREA)
             if index % DETECT_EVERY == 0:
                 gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-                sigma = _global_soften_sigma(gray, preset.global_sharpness_max)
-                # Yüz araması yarı çözünürlükte (hız), kutular tam boyuta ölçeklenir
-                half = cv2.resize(gray, (w // 2, h // 2), interpolation=cv2.INTER_AREA)
-                detected = [(x * 2, y * 2, bw * 2, bh * 2) for x, y, bw, bh in _detect_faces(half)]
+                video_sharpness_max = preset.global_sharpness_max * 1.35
+                sigma = _global_soften_sigma(gray, video_sharpness_max)
+                # Half-resolution skin-gated face scan for speed and zero false-positive squares.
+                half_bgr = cv2.resize(bgr, (w // 2, h // 2), interpolation=cv2.INTER_AREA)
+                half_gray = cv2.cvtColor(half_bgr, cv2.COLOR_BGR2GRAY)
+                half_rgb = cv2.cvtColor(half_bgr, cv2.COLOR_BGR2RGB)
+                detected = [
+                    (x * 2, y * 2, bw * 2, bh * 2)
+                    for x, y, bw, bh in _detect_faces(half_gray, half_rgb)
+                ]
                 if detected:
                     carry_boxes = detected
                     carry_ttl = DETECT_EVERY * 2
@@ -608,43 +652,59 @@ def _soften_video_locked(src: Path, dst: Path, style: str, blur_level: str) -> i
         cap.release()
         writer.release()
 
-    if frames_written == 0 or frames_changed == 0:
-        # Ne yüz ne fazla keskinlik varsa yeniden kodlamaya gerek yok: özgün video kullanılır.
+    flux_vf = _flux_vf(style, blur_level)
+    use_external_audio = bool(audio_track and audio_track.is_file())
+
+    if frames_written == 0 or (frames_changed == 0 and not flux_vf and not use_external_audio):
+        # Nothing to blur/filter/mux: reuse the original video directly without re-encoding.
         tmp_silent.unlink(missing_ok=True)
         shutil.copy2(src, dst)
         return 0
 
     exe = imageio_ffmpeg.get_ffmpeg_exe()
-    subprocess.run(
-        [
-            exe,
-            "-y",
-            "-loglevel",
-            "error",
-            "-i",
-            str(tmp_silent),
-            "-i",
-            str(src),
+    video_input = tmp_silent if frames_changed > 0 else src
+    dur_sec = frames_written / max(fps, 1.0)
+    cmd: list[str] = [exe, "-y", "-loglevel", "error", "-i", str(video_input)]
+    if use_external_audio and audio_track is not None:
+        cmd += ["-stream_loop", "-1", "-i", str(audio_track)]
+    else:
+        cmd += ["-i", str(src)]
+
+    cmd += ["-map", "0:v:0"]
+    if flux_vf:
+        cmd += ["-vf", flux_vf]
+
+    if use_external_audio:
+        fade_out_start = max(0.0, dur_sec - 0.8)
+        cmd += [
             "-map",
-            "0:v:0",
-            "-map",
-            "1:a?",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "20",
-            "-pix_fmt",
-            "yuv420p",
+            "1:a:0",
+            "-af",
+            f"afade=t=in:st=0:d=0.6,afade=t=out:st={fade_out_start:.2f}:d=0.8,volume=0.85",
             "-c:a",
-            "copy",
-            "-movflags",
-            "+faststart",
-            "-shortest",
-            str(dst),
-        ],
-        check=True,
-    )
-    tmp_silent.unlink(missing_ok=True)
+            "aac",
+            "-b:a",
+            "128k",
+        ]
+    else:
+        cmd += ["-map", "1:a?", "-c:a", "copy"]
+
+    cmd += [
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "20",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        "-shortest",
+        str(dst),
+    ]
+    try:
+        subprocess.run(cmd, check=True)
+    finally:
+        tmp_silent.unlink(missing_ok=True)
     return total_faces

@@ -71,6 +71,7 @@ export default function Page() {
   )
   const [selectedRefIds, setSelectedRefIds] = useState<string[]>([])
   const [useRefsInRefine, setUseRefsInRefine] = useState(false)
+  const [videoMode, setVideoMode] = useState<"short" | "story30">("short")
 
   const [view, setView] = useState<ViewMode>("home")
   const [panel, setPanel] = useState<PanelKind>(null)
@@ -728,7 +729,16 @@ export default function Page() {
           onSelectImage={(imageId, imgMoment) =>
             act(`select/${imgMoment}`, { image_id: imageId })
           }
-          onAnimate={(imageId) => act("animate", { image_id: imageId })}
+          videoMode={videoMode}
+          onVideoModeChange={setVideoMode}
+          onAnimate={(imageId, imgMoment) =>
+            act("animate", {
+              image_id: imageId,
+              moment: imgMoment,
+              blur_level: blurLevel,
+              duration_mode: videoMode,
+            })
+          }
           onMakeAmbient={() => act("ambient", { duration: 15, muffled: true })}
           onMakeFilm={() => act("film")}
           onRefresh={() => void run(() => refresh(mem.id))}

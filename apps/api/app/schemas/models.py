@@ -11,6 +11,8 @@ ImageRole = Literal["atmosphere", "place", "person", "object"]
 Style = Literal["ruya", "analog", "suluboya"]
 BlurLevel = Literal["light", "medium", "heavy"]
 RefineMode = Literal["auto", "single", "divergent"]
+VideoSource = Literal["tree", "direct"]
+VideoDurationMode = Literal["short", "story30"]
 JobStatus = Literal["idle", "running", "done", "error"]
 
 
@@ -27,7 +29,7 @@ class Consent(BaseModel):
         default=False, description="Ses kaydı yazıya dökülmek için fal'a gönderilebilir."
     )
     likeness: bool = Field(
-        default=False,
+        default=True,
         description="Fotoğraflardaki yüzler bulanıklaştırılmadan referans olarak kullanılabilir.",
     )
     research: bool = Field(
@@ -187,6 +189,11 @@ class GenImage(BaseModel):
 class GenVideo(BaseModel):
     id: str
     image_id: str
+    moment: int = 0
+    source: VideoSource = "tree"
+    duration_mode: VideoDurationMode = "short"
+    ambient_id: str = ""
+    prompt: str = ""
     url: str
     remote_url: str = ""
     duration_ms: int = 0
@@ -319,6 +326,31 @@ class MemoryTreeResponse(BaseModel):
 
 class SelectRequest(BaseModel):
     image_id: str
+
+
+class AnimateRequest(BaseModel):
+    image_id: str | None = Field(
+        default=None,
+        description="Target image node ID. When omitted, animates the selected branch for `moment`.",
+    )
+    moment: int = Field(default=0, ge=0)
+    motion_hint: str = Field(default="", description="Optional motion/atmosphere direction.")
+    blur_level: BlurLevel | None = None
+    with_ambient: bool = True
+    duration_mode: VideoDurationMode = "short"
+
+
+class DirectVideoRequest(BaseModel):
+    moment: int = Field(default=0, ge=0)
+    style: Style = "ruya"
+    blur_level: BlurLevel = "medium"
+    motion_hint: str = Field(default="", description="Optional motion/atmosphere direction.")
+    ref_input_ids: list[str] | None = Field(
+        default=None,
+        description="Selected reference image input IDs. None = default image inputs.",
+    )
+    with_ambient: bool = True
+    duration_mode: VideoDurationMode = "short"
 
 
 class AmbientRequest(BaseModel):

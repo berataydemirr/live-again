@@ -13,10 +13,10 @@ from app.schemas.models import MemoryCard, Research
 
 STYLES: dict[str, str] = {
     "ruya": (
-        "dreamlike synthetic memory, soft focus, hazy glowing light with gentle bloom and halation, "
-        "faded warm colors, fine film grain, edges dissolving into soft mist, shallow depth of field, "
-        "faces soft and indistinct, impressionistic details, quiet and nostalgic, "
-        "like a half-remembered moment"
+        "warm nostalgic 35mm cinema memory, natural crisp textures on objects and architecture, "
+        "golden-hour gentle bloom and halation, subtly faded warm film palette, fine organic film grain, "
+        "gentle background depth of field, faces soft and indistinct, quiet and nostalgic, "
+        "like a cherished remembered moment"
     ),
     "analog": (
         "authentic amateur photograph from the period, {stock}, soft optical focus, slight motion "
@@ -74,11 +74,13 @@ def style_text(style: str, year: int | None) -> str:
 
 
 POV_DIRECTIVE = (
-    "First-person POV seen through the viewer's own eyes, eye-level subjective perspective; "
-    "the viewer is never visible in the frame (never show the protagonist's face, body, or back). "
-    "Frame any other people from behind, in soft side profile, or as distant figures; emphasize "
-    "hands, everyday objects, architecture, and atmospheric light rather than sharp faces; "
-    "unreadable weathered or smudged blank signage with no legible letters"
+    "First-person POV seen through the viewer's own eyes, grounded standing or seated eye-level "
+    "perspective looking forward; the viewer is never visible in the frame (never show the "
+    "viewer's face, body, back, legs, feet, shoes, or boots). Frame any other people from "
+    "behind, in soft side profile, or as distant figures standing or walking naturally with "
+    "feet firmly on the ground; emphasize hands, everyday objects, architecture, and atmospheric "
+    "light rather than sharp faces; unreadable weathered or smudged blank signage with no "
+    "legible letters"
 )
 
 _SELF_ROLES = {
@@ -146,12 +148,34 @@ def refine_prompt(feedback: str, style: str, year: int | None, place: str = "") 
     )
 
 
-def motion_prompt(card: MemoryCard, moment: int) -> str:
+def motion_prompt(
+    card: MemoryCard,
+    moment: int,
+    *,
+    lineage_context: str = "",
+    motion_hint: str = "",
+    shot_override: str | None = None,
+) -> str:
     m = card.moments[moment] if card.moments else None
-    base = m.motion_en if m and m.motion_en else "gentle natural movement in the scene"
+    if shot_override and shot_override.strip():
+        base = shot_override.strip()
+    else:
+        base = m.motion_en if m and m.motion_en else "gentle natural movement in the scene"
+    extra: list[str] = []
+    if lineage_context.strip():
+        extra.append(f"Branch context: {lineage_context.strip()}.")
+    if motion_hint.strip():
+        extra.append(f"Motion direction: {motion_hint.strip()}.")
+    suffix = (" " + " ".join(extra)) if extra else ""
     return detoken(
-        f"First-person POV through the viewer's own eyes: {base}. Very slow dreamlike motion, "
-        "the camera drifts softly forward, camera never turns to reveal the viewer, light shimmers "
-        "and breathes, soft haze, the image stays soft-focused and nostalgic like a fading memory. "
-        "No sudden movement, no new people, no text."
-    )
+        f"First-person POV through the viewer's own eyes: {base}. Continuous slow fluid nostalgic "
+        "35mm cinema motion with a grounded eye-level camera and strictly realistic real-world "
+        "physics and natural gravity: people keep their feet firmly planted on the ground and walk "
+        "with natural steps or stand still naturally (never floating, never levitating, never "
+        "hovering, never sliding or gliding across the ground), vehicles roll naturally on their "
+        "wheels, smoke and steam rise gently upward, warm golden light shimmers naturally, crisp "
+        "period textures on objects and architecture with gentle background depth of field, subtle "
+        "natural flow in water, foliage and fabric. Faces remain soft and indistinct throughout "
+        "without harsh distortion. No sudden cuts, camera never turns to reveal the viewer, never "
+        f"show the viewer's feet or shoes, no new people, no text.{suffix}"
+    )[:2000]

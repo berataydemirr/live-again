@@ -108,7 +108,7 @@ def test_visuals_payloads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> No
     assert ref_args["resolution"] == "1K"
 
     (tmp_path / "taslak_img1.jpg").write_bytes(b"src")
-    asyncio.run(visuals.animate("m1", "img1", None))
+    asyncio.run(visuals.animate("m1", "img1", None, with_ambient=False))
     vid_ep, vid_args = calls[-1]
     assert vid_ep == "minimax/h3-max-turbo/image-to-video"
     assert vid_args["image_url"] == "https://fal.media/uploaded.jpg"

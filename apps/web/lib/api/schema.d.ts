@@ -316,6 +316,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/memories/{mid}/videos/direct": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Generate Direct Video */
+    post: operations["generate_direct_video_api_memories__mid__videos_direct_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/memories/{mid}/film": {
     parameters: {
       query?: never
@@ -473,6 +490,38 @@ export interface components {
        */
       sound_signature: string
     }
+    /** AnimateRequest */
+    AnimateRequest: {
+      /**
+       * Image Id
+       * @description Target image node ID. When omitted, animates the selected branch for `moment`.
+       */
+      image_id?: string | null
+      /**
+       * Moment
+       * @default 0
+       */
+      moment: number
+      /**
+       * Motion Hint
+       * @description Optional motion/atmosphere direction.
+       * @default
+       */
+      motion_hint: string
+      /** Blur Level */
+      blur_level?: ("light" | "medium" | "heavy") | null
+      /**
+       * With Ambient
+       * @default true
+       */
+      with_ambient: boolean
+      /**
+       * Duration Mode
+       * @default short
+       * @enum {string}
+       */
+      duration_mode: "short" | "story30"
+    }
     /** Body_add_file_api_memories__mid__inputs_file_post */
     Body_add_file_api_memories__mid__inputs_file_post: {
       /** Kind */
@@ -547,7 +596,7 @@ export interface components {
       /**
        * Likeness
        * @description Fotoğraflardaki yüzler bulanıklaştırılmadan referans olarak kullanılabilir.
-       * @default false
+       * @default true
        */
       likeness: boolean
       /**
@@ -556,6 +605,48 @@ export interface components {
        * @default true
        */
       research: boolean
+    }
+    /** DirectVideoRequest */
+    DirectVideoRequest: {
+      /**
+       * Moment
+       * @default 0
+       */
+      moment: number
+      /**
+       * Style
+       * @default ruya
+       * @enum {string}
+       */
+      style: "ruya" | "analog" | "suluboya"
+      /**
+       * Blur Level
+       * @default medium
+       * @enum {string}
+       */
+      blur_level: "light" | "medium" | "heavy"
+      /**
+       * Motion Hint
+       * @description Optional motion/atmosphere direction.
+       * @default
+       */
+      motion_hint: string
+      /**
+       * Ref Input Ids
+       * @description Selected reference image input IDs. None = default image inputs.
+       */
+      ref_input_ids?: string[] | null
+      /**
+       * With Ambient
+       * @default true
+       */
+      with_ambient: boolean
+      /**
+       * Duration Mode
+       * @default short
+       * @enum {string}
+       */
+      duration_mode: "short" | "story30"
     }
     /** DraftRequest */
     DraftRequest: {
@@ -715,6 +806,33 @@ export interface components {
       id: string
       /** Image Id */
       image_id: string
+      /**
+       * Moment
+       * @default 0
+       */
+      moment: number
+      /**
+       * Source
+       * @default tree
+       * @enum {string}
+       */
+      source: "tree" | "direct"
+      /**
+       * Duration Mode
+       * @default short
+       * @enum {string}
+       */
+      duration_mode: "short" | "story30"
+      /**
+       * Ambient Id
+       * @default
+       */
+      ambient_id: string
+      /**
+       * Prompt
+       * @default
+       */
+      prompt: string
       /** Url */
       url: string
       /**
@@ -1181,7 +1299,7 @@ export interface components {
       /**
        * @default {
        *       "audio": false,
-       *       "likeness": false,
+       *       "likeness": true,
        *       "research": true
        *     }
        */
@@ -1214,7 +1332,7 @@ export interface components {
       /**
        * @default {
        *       "audio": false,
-       *       "likeness": false,
+       *       "likeness": true,
        *       "research": true
        *     }
        */
@@ -2073,7 +2191,42 @@ export interface operations {
     }
     requestBody: {
       content: {
-        "application/json": components["schemas"]["SelectRequest"]
+        "application/json": components["schemas"]["AnimateRequest"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["Memory"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  generate_direct_video_api_memories__mid__videos_direct_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        mid: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DirectVideoRequest"]
       }
     }
     responses: {

@@ -59,6 +59,8 @@ export function WorkspacePanel({
   onToggleRefId,
   useRefsInRefine,
   onToggleUseRefsInRefine,
+  videoMode,
+  onVideoModeChange,
   onAddText,
   onUploadVideo,
   onUploadImages,
@@ -110,7 +112,9 @@ export function WorkspacePanel({
   onGenerateDrafts: () => Promise<void>
   onRefine: (imageId: string, imgMoment: number) => Promise<void>
   onSelectImage: (imageId: string, imgMoment: number) => Promise<void>
-  onAnimate: (imageId: string) => Promise<void>
+  onAnimate: (imageId: string, imgMoment: number) => Promise<void>
+  videoMode: "short" | "story30"
+  onVideoModeChange: (mode: "short" | "story30") => void
   onMakeAmbient: () => Promise<void>
   onMakeFilm: () => Promise<void>
   onRefresh: () => void
@@ -567,7 +571,7 @@ export function WorkspacePanel({
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Button
                       size="sm"
                       variant="outline"
@@ -578,11 +582,34 @@ export function WorkspacePanel({
                     >
                       Bu an için seç
                     </Button>
+                    <div className="flex rounded-full bg-secondary/70 p-0.5">
+                      {(
+                        [
+                          ["short", "6 sn"],
+                          ["story30", "28 sn"],
+                        ] as const
+                      ).map(([vm, vLabel]) => (
+                        <button
+                          key={vm}
+                          type="button"
+                          onClick={() => onVideoModeChange(vm)}
+                          className={`rounded-full px-2 py-1 text-[11px] font-medium transition-colors ${
+                            videoMode === vm
+                              ? "bg-white text-foreground shadow-2xs"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {vLabel}
+                        </button>
+                      ))}
+                    </div>
                     <Button
                       size="sm"
                       disabled={job("video") === "running"}
                       className="flex-1 rounded-full text-xs"
-                      onClick={() => void onAnimate(activeImg.id)}
+                      onClick={() =>
+                        void onAnimate(activeImg.id, activeImg.moment)
+                      }
                     >
                       <IconMovie className="mr-1 size-3.5" />
                       {job("video") === "running" ? "Canlanıyor…" : "Canlandır"}
