@@ -30,7 +30,7 @@ CARD_SCHEMA = """{
  "action": "", "objects": ["önemli eşyalar"],
  "sensory": {"light": "İngilizce", "weather": "İngilizce", "sounds": "Türkçe", "smells": "Türkçe", "colors": "İngilizce"},
  "emotion": "anının duygusu",
- "moments": [{"caption": "Türkçe kısa", "visual_en": "görsel modeli için birinci kişi bakış açısından (kişinin kendi gözünden, kişi kadrajda görünmeden) zengin İngilizce sahne tarifi; diğer kişileri arkadan, yan profilden veya uzaktan tarif et, eller, eşyalar ve çevreye odaklan, yüzleri keskinleştirme; tabela, marka veya bina üzerindeki yazıları birebir harf/kelime olarak yazma (sadece soluk siluet veya okunaksız eski tabela de); İngilizce rol kelimeleriyle yaz (his father, a friend), köşeli parantezli jeton kullanma", "motion_en": "6 saniyelik birinci kişi bakış açısıyla yavaş hareket, İngilizce"}],
+ "moments": [{"caption": "Türkçe kısa", "visual_en": "görsel modeli için birinci kişi bakış açısından (kişinin kendi gözünden, kişi kadrajda görünmeden) zengin İngilizce sahne tarifi; diğer kişileri arkadan, yan profilden veya uzaktan tarif et, eller, eşyalar ve çevreye odaklan, yüzleri keskinleştirme; tabela, marka veya bina üzerindeki yazıları birebir harf/kelime olarak yazma (sadece soluk siluet veya okunaksız eski tabela de); İngilizce rol kelimeleriyle yaz (his father, a friend), köşeli parantezli jeton kullanma; kişinin kendi ayaklarını, ayakkabılarını veya bacaklarını aşağı bakarak tarif etme; göz hizasından ileriye bakan gerçekçi bir açı yaz", "motion_en": "6 saniyelik birinci kişi bakış açısıyla yerçekimine ve gerçekçi fiziğe uygun yavaş hareket; uçma/süzülme yok, insanlar doğal adımlarla yürür veya yerinde durur, İngilizce"}],
  "follow_up_questions": ["bir torunun ya da çocuğun aile büyüğüne sorabileceği 3 nazik, açık uçlu soru; duyusal detaya yönelik"],
  "search_queries": ["yer + dönem araştırma sorguları, isim içermez, en fazla 3"],
  "narration": "kişiye ikinci tekil şahısla seslenen, en fazla 35 kelimelik sıcak Türkçe anlatım. İsim ve jeton kullanma, rollerle konuş (baban, annen...)",
@@ -83,7 +83,7 @@ async def build_card(memory_id: str, person: Person | None) -> MemoryCard:
         "- Göreli zaman ifadelerini ('askerden döndükten sonra', 'kızım doğmadan', 'ilkokulda', 'X yaşında') "
         "doğum yılı bağlamıyla mutlak yıla (era_year) çevir.\n"
         "- place alanı yalnızca semt ve şehir düzeyinde olsun; sokak, cadde, apartman veya kapı numarası yazma.\n"
-        "- Görsel tarifler (visual_en, motion_en) kesinlikle birinci kişi bakış açısıyla (kişinin kendi gözünden) yazılmalı; [KİŞİ] sahnede dışarıdan görünmemeli.\n"
+        "- Görsel tarifler (visual_en, motion_en) kesinlikle birinci kişi bakış açısıyla (kişinin kendi gözünden) yazılmalı; [KİŞİ] sahnede dışarıdan görünmemeli; kişinin kendi ayakları, ayakkabıları veya bacakları kadrajda yer almamalı ve tüm hareketler doğal yerçekimine ve gerçekçi insan yürüyüşü fiziğine uymalı.\n"
         "- visual_en içinde tabela, dükkan veya bina üzerindeki hiçbir yazıyı tırnak içinde veya harf harf yazma (ör. 'GAMA', 'KIZILAY' yazma); yalnızca sisli, okunaksız tabela silueti olarak tarif et.\n"
         f"Şema:\n{CARD_SCHEMA}"
     )

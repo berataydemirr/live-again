@@ -74,11 +74,13 @@ def style_text(style: str, year: int | None) -> str:
 
 
 POV_DIRECTIVE = (
-    "First-person POV seen through the viewer's own eyes, eye-level subjective perspective; "
-    "the viewer is never visible in the frame (never show the protagonist's face, body, or back). "
-    "Frame any other people from behind, in soft side profile, or as distant figures; emphasize "
-    "hands, everyday objects, architecture, and atmospheric light rather than sharp faces; "
-    "unreadable weathered or smudged blank signage with no legible letters"
+    "First-person POV seen through the viewer's own eyes, grounded standing or seated eye-level "
+    "perspective looking forward; the viewer is never visible in the frame (never show the "
+    "viewer's face, body, back, legs, feet, shoes, or boots). Frame any other people from "
+    "behind, in soft side profile, or as distant figures standing or walking naturally with "
+    "feet firmly on the ground; emphasize hands, everyday objects, architecture, and atmospheric "
+    "light rather than sharp faces; unreadable weathered or smudged blank signage with no "
+    "legible letters"
 )
 
 _SELF_ROLES = {
@@ -152,9 +154,13 @@ def motion_prompt(
     *,
     lineage_context: str = "",
     motion_hint: str = "",
+    shot_override: str | None = None,
 ) -> str:
     m = card.moments[moment] if card.moments else None
-    base = m.motion_en if m and m.motion_en else "gentle natural movement in the scene"
+    if shot_override and shot_override.strip():
+        base = shot_override.strip()
+    else:
+        base = m.motion_en if m and m.motion_en else "gentle natural movement in the scene"
     extra: list[str] = []
     if lineage_context.strip():
         extra.append(f"Branch context: {lineage_context.strip()}.")
@@ -163,9 +169,13 @@ def motion_prompt(
     suffix = (" " + " ".join(extra)) if extra else ""
     return detoken(
         f"First-person POV through the viewer's own eyes: {base}. Continuous slow fluid nostalgic "
-        "35mm cinema motion, gentle floating drift and soft optical parallax, warm golden light "
-        "shimmering naturally, crisp period textures on objects and architecture with gentle "
-        "background depth of field, subtle natural flow in water, foliage and fabric. Faces remain "
-        "soft and indistinct throughout without harsh distortion. No sudden cuts, camera never turns "
-        f"to reveal the viewer, no new people, no text.{suffix}"
+        "35mm cinema motion with a grounded eye-level camera and strictly realistic real-world "
+        "physics and natural gravity: people keep their feet firmly planted on the ground and walk "
+        "with natural steps or stand still naturally (never floating, never levitating, never "
+        "hovering, never sliding or gliding across the ground), vehicles roll naturally on their "
+        "wheels, smoke and steam rise gently upward, warm golden light shimmers naturally, crisp "
+        "period textures on objects and architecture with gentle background depth of field, subtle "
+        "natural flow in water, foliage and fabric. Faces remain soft and indistinct throughout "
+        "without harsh distortion. No sudden cuts, camera never turns to reveal the viewer, never "
+        f"show the viewer's feet or shoes, no new people, no text.{suffix}"
     )[:2000]

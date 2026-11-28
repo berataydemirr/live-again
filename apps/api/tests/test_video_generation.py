@@ -432,3 +432,39 @@ async def test_animate_from_tree_story30_generates_3_angles_and_10s_clips(
     assert len(mmaudio_calls) == 0
     assert gen.duration_mode == "story30"
     assert gen.ambient_id == "amb_s"
+
+
+def test_motion_and_angle_prompts_enforce_grounded_physics() -> None:
+    card = MemoryCard(
+        title="Taksim",
+        era_year=1976,
+        place="Taksim, İstanbul",
+        scene="Islak kaldırımda yürüyüş.",
+        moments=[
+            Moment(
+                caption="Yürüyüş",
+                visual_en="wet street with trolleybuses and a companion walking ahead",
+                motion_en="Slowly walking forward along the wet street",
+            )
+        ],
+    )
+    base = prompts.motion_prompt(card, 0)
+    assert "natural gravity" in base
+    assert "never floating" in base
+    assert "feet firmly planted" in base
+    assert "floating drift" not in base
+    assert "Slowly walking forward" in base
+
+    over = prompts.motion_prompt(card, 0, shot_override="Steady grounded close-up")
+    assert "Steady grounded close-up" in over
+    assert "Slowly walking forward" not in over
+
+    assert "feet, shoes" in prompts.POV_DIRECTIVE
+
+    wide = video._build_angle_prompt("establishing", card, 0, "ruya", "")
+    assert "never aerial" in wide
+    assert "never floating" in wide
+
+    close = video._build_angle_prompt("closeup", card, 0, "ruya", "")
+    assert "never invent unrelated furniture" in close
+    assert "tea glasses" not in close

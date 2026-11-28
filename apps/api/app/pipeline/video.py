@@ -112,16 +112,22 @@ def _build_angle_prompt(
 
     if shot == "establishing":
         framing = (
-            "Reframe this exact memory scene as a wider establishing view from first-person POV: "
-            "step back slightly to reveal more of the surrounding architecture, trees, street/sea, "
-            "and nostalgic atmosphere while keeping the exact same weather, golden light, clothing, "
-            "and companions seen from behind or soft side profile."
+            "Reframe this exact memory scene as a wider grounded eye-level establishing view from "
+            "first-person POV standing firmly on the same ground plane or sidewalk (never aerial, "
+            "never elevated above the street, never floating, and never showing the viewer's feet "
+            "or shoes): step slightly back on the ground to reveal more of the surrounding "
+            "architecture, trees, street or sea, and nostalgic atmosphere while keeping the exact "
+            "same weather, golden light, clothing, and companions standing or walking naturally on "
+            "the ground seen from behind or soft side profile."
         )
     else:
         framing = (
-            "Reframe this exact memory scene as an intimate first-person POV close-up detail shot: "
-            "focus closely on the hands, table, tea glasses, or key objects in the foreground with "
-            "the exact same weather, warm light, and soft-focused background."
+            "Reframe this exact memory scene as an intimate grounded first-person POV close-up "
+            "detail shot: focus closely ONLY on existing foreground objects, textures, hands, or "
+            "details that already naturally belong to this exact scene (never invent unrelated "
+            "furniture, tables, or props that are not in the scene, and never show the viewer's "
+            "feet, shoes, or legs) with the exact same weather, warm light, and soft-focused "
+            "background."
         )
 
     return prompts.detoken(
@@ -279,7 +285,12 @@ async def _generate_story30_from_image(
                     m.card,
                     src.moment,
                     lineage_context=lineage_ctx,
-                    motion_hint="slow wide establishing drift across the scene",
+                    motion_hint="grounded slow establishing pan at human eye level",
+                    shot_override=(
+                        "Steady grounded eye-level wide shot with very subtle handheld breathing; "
+                        "passersby walk naturally with real footsteps on the ground, vehicles roll "
+                        "smoothly on wheels, smoke and leaves drift gently in the breeze"
+                    ),
                 )
             )
 
@@ -300,7 +311,12 @@ async def _generate_story30_from_image(
                     m.card,
                     src.moment,
                     lineage_context=lineage_ctx,
-                    motion_hint="intimate subtle detail shimmer on foreground objects and light",
+                    motion_hint="subtle natural ambient motion on existing foreground details",
+                    shot_override=(
+                        "Steady grounded close-up detail shot anchored naturally in place; subtle "
+                        "shimmer of light, rising steam, gentle fabric and background movement "
+                        "without walking or floating"
+                    ),
                 )
             )
 
