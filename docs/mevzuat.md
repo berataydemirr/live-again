@@ -1,8 +1,28 @@
-# Mevzuat, kliniklere giriş ve kime satılır
+# Mevzuat ve konumlandırma
 
-> Bu belge ekip içi bir ön değerlendirmedir, hukuki görüş değildir. Kurumla sözleşme imzalamadan ve gerçek hasta verisi işlemeden önce KVKK ve sağlık hukuku alanında çalışan bir avukata kontrol ettirilmelidir. Ceza tutarları her yıl yeniden değerlenir; resmi duyurudan teyit edilmelidir.
+> Bu belge ekip içi bir ön değerlendirmedir, hukuki görüş değildir. Gerçek kullanıcı verisi işlemeden önce KVKK alanında çalışan bir avukata kontrol ettirilmelidir. Ceza tutarları her yıl yeniden değerlenir; resmi duyurudan teyit edilmelidir.
 
-## Kısa cevap
+## Karar (28 Kasım 2026): aileler için anı hatırlama uygulaması
+
+Aşağıdaki analizden sonra ürünü **aileye doğrudan satılan bir anı hatırlama uygulaması** olarak konumlandırdık. Hastane, bakımevi ve kurum satışı şimdilik kapsam dışı; tanı, hastalık ya da terapi iddiası yok.
+
+| Sorun (analizdeki) | Pivottan sonra |
+|---|---|
+| Sağlık verisi (m.6) | **Büyük ölçüde kalkar.** Uygulama demans ya da hastalık ürünü değil, tanı/evre/ilaç sorulmaz ve saklanmaz. Bir aile büyüğünün anıları kişisel veridir, özel nitelikli veri değildir. Kullanıcı kendisi sağlık bilgisi yazarsa (ör. "babam Alzheimer'dı") maskeleme katmanı bunu `[SAĞLIK]` olarak gizler ve dışarı göndermez. |
+| Tıbbi cihaz | **Kalkar.** Tedavi, hafifletme, izleme iddiası yok. Pazarlama ve arayüz metinlerinde de olmamalı (AGENTS.md kural 11). |
+| Kamu ve özel hastane, bilgi güvenliği denetimi, 2019/12 genelgesi | **Kapsam dışı.** Kurum satışı yapmıyoruz. |
+| Rıza ehliyeti, vasi | **Küçülür ama kalkmaz.** Anıların sahibi aile büyüğüdür; kendi rızası gerekir. Uygulama sağlıklı yaşlılar için tasarlanır; karar veremeyecek durumdaki biri için kullanılması önerilmez. |
+| Yurt dışına aktarım (m.9) | **Kalır.** Anılar kişisel veri, fal ABD'de. Açık rıza ve fal ile standart sözleşme gerekir. Yurt içi model seçeneği uzun vadede çözüm. |
+| VERBİS | Ana faaliyet artık özel nitelikli veri işlemek değil; genel eşik (50 çalışan, 100 milyon TL) geçerli. |
+| Sahte anı riski | **Kalır.** Etik bir risk; "Sentetik anı" etiketi, belirsiz yüzler ve birlikte üretim ile yönetilir. |
+
+**Neyi kaybettik:** "Demans" kelimesini ana mesaj yapamayız ve klinik pazarı şimdilik bıraktık. **Ne kazandık:** Karar veren ve ödeyen aynı kişi, satış döngüsü kısa, regülasyon yükü genel KVKK seviyesine indi.
+
+Aşağıdaki bölümler, kararın dayandığı analizdir. Kurum satışına ileride dönülürse yeniden geçerli olur.
+
+## Analiz: kurumsal "demans terapisi" konumlandırmasının sorunları
+
+### Kısa cevap
 
 Ürünü bugünkü haliyle bir hastaneye "demans terapisi" olarak satmaya çalışırsak, birden çok yerden duvara çarparız:
 

@@ -1,7 +1,7 @@
 """Anı kartı ve dönem araştırması.
 
 Görüşmeden gelen parçalar tek bir sahne kartına dönüşür. Kart eksik detayları da söyler:
-kolaylaştırıcı bir sonraki görüşmede bu soruları sorar, cevaplar yeni girdi olur, kart yenilenir.
+aile üyesi bir sonraki sohbette bu soruları sorar, cevaplar yeni girdi olur, kart yenilenir.
 """
 
 from app.core import store
@@ -11,7 +11,7 @@ from app.privacy.text import assert_clean, redact
 from app.schemas.models import Egress, MemoryCard, Person, Research
 
 CARD_SYSTEM = (
-    "Demans için anı terapisinde çalışan bir kolaylaştırıcı ve görsel yönetmensin. "
+    "Aile büyüklerinin anlattığı anıları dinleyen sıcak bir anı derleyicisi ve görsel yönetmensin. "
     "Kişinin anlattıklarına sadık kalırsın; anlatılmayan bir olayı eklemezsin. Sadece geçerli JSON döndür."
 )
 
@@ -27,7 +27,7 @@ CARD_SCHEMA = """{
  "sensory": {"light": "İngilizce", "weather": "İngilizce", "sounds": "Türkçe", "smells": "Türkçe", "colors": "İngilizce"},
  "emotion": "anının duygusu",
  "moments": [{"caption": "Türkçe kısa", "visual_en": "görsel modeli için zengin İngilizce sahne tarifi; kişileri İngilizce rol kelimeleriyle yaz (the boy, his father), köşeli parantezli jeton kullanma", "motion_en": "6 saniyelik yavaş hareket, İngilizce"}],
- "follow_up_questions": ["kolaylaştırıcının sorabileceği 3 nazik, açık uçlu soru; duyusal detaya yönelik"],
+ "follow_up_questions": ["bir torunun ya da çocuğun aile büyüğüne sorabileceği 3 nazik, açık uçlu soru; duyusal detaya yönelik"],
  "search_queries": ["yer + dönem araştırma sorguları, isim içermez, en fazla 3"],
  "narration": "kişiye ikinci tekil şahısla seslenen, en fazla 35 kelimelik sıcak Türkçe anlatım. İsim ve jeton kullanma, rollerle konuş (baban, annen...)",
  "music_en": "döneme ve yere uygun enstrümantal müzik tarifi, İngilizce",

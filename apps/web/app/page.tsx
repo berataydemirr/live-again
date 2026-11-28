@@ -134,8 +134,9 @@ export default function Page() {
       <header className="flex flex-col gap-1">
         <h1 className="text-3xl font-semibold tracking-tight">Live Again</h1>
         <p className="text-sm text-muted-foreground">
-          Anı terapisi için rüyamsı sentetik anılar. Kişisel veriler yerelde
-          kalır; dışarıya sadece maskelenmiş içerik gider.
+          Aile büyüklerinin anlattığı anıları rüyamsı görsellere ve kısa bir
+          filme dönüştürün. Kişisel veriler bu cihazda kalır; dışarıya sadece
+          maskelenmiş içerik gider.
         </p>
         {error && <p className="text-sm text-destructive">{error}</p>}
       </header>
@@ -145,7 +146,7 @@ export default function Page() {
         <aside className="flex flex-col gap-4">
           <Card>
             <CardHeader>
-              <CardTitle>Kişi kartı</CardTitle>
+              <CardTitle>Aile büyüğü</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-2 text-sm">
               <div className="flex flex-wrap gap-1">
@@ -172,7 +173,7 @@ export default function Page() {
                 </Button>
               </div>
               <Input
-                placeholder="Ad soyad (dışarı gitmez)"
+                placeholder="Adı soyadı (dışarı gitmez)"
                 value={form.display_name}
                 onChange={(e) =>
                   setForm({ ...form, display_name: e.target.value })
@@ -288,21 +289,21 @@ export default function Page() {
         <section className="flex flex-col gap-4">
           {!mem && (
             <p className="text-sm text-muted-foreground">
-              Bir kişi ve anı seçin.
+              Bir aile büyüğü ve anı seçin.
             </p>
           )}
           {mem && (
             <>
               <Card>
                 <CardHeader>
-                  <CardTitle>1 · Görüşme</CardTitle>
+                  <CardTitle>1 · Anıyı dinle</CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3 text-sm">
                   <Textarea
                     rows={4}
                     value={text}
                     onChange={(e) => setText(e.target.value)}
-                    placeholder="Kişinin anlattıkları: yer, yıl, kimler vardı, ne giyiyorlardı, hangi sesler, kokular..."
+                    placeholder="Anlattıkları: yer, yıl, kimler vardı, ne giyiyorlardı, hangi sesler, kokular..."
                   />
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -432,7 +433,9 @@ export default function Page() {
                       ))}
                     </div>
                     <div>
-                      <div className="font-medium">Sonraki görüşmede sorun</div>
+                      <div className="font-medium">
+                        Bir sonraki sohbette sorun
+                      </div>
                       <ul className="list-disc pl-5">
                         {card.follow_up_questions?.map((q) => (
                           <li key={q}>{restore(q, tok)}</li>
@@ -494,13 +497,14 @@ export default function Page() {
                         <button
                           key={img.id}
                           onClick={() => setPicked(img.id)}
-                          className={`overflow-hidden rounded-md border-2 text-left ${picked === img.id ? "border-primary" : mem.selected?.[moment] === img.id ? "border-primary/40" : "border-transparent"}`}
+                          className={`relative overflow-hidden rounded-md border-2 text-left ${picked === img.id ? "border-primary" : mem.selected?.[moment] === img.id ? "border-primary/40" : "border-transparent"}`}
                         >
                           <img
                             src={media(img.url)}
-                            alt=""
+                            alt="Sentetik anı görseli"
                             className="aspect-video w-full object-cover"
                           />
+                          <SyntheticBadge />
                           {img.feedback && (
                             <div className="p-1 text-xs text-muted-foreground">
                               “{img.feedback}”
@@ -515,7 +519,7 @@ export default function Page() {
                           rows={2}
                           value={feedback}
                           onChange={(e) => setFeedback(e.target.value)}
-                          placeholder="Kişinin düzeltmesi: “Ceketi deriydi, yanımızda sırt çantası vardı…”"
+                          placeholder="Düzeltmesi: “Ceketi deriydi, yanımızda sırt çantası vardı…”"
                         />
                         <div className="flex flex-wrap gap-2">
                           <Button
@@ -570,12 +574,15 @@ export default function Page() {
                   </CardHeader>
                   <CardContent className="flex flex-col gap-3 text-sm">
                     {mem.film?.url && (
-                      <video
-                        key={mem.film.url}
-                        src={media(mem.film.url)}
-                        controls
-                        className="w-full rounded-md"
-                      />
+                      <div className="relative">
+                        <video
+                          key={mem.film.url}
+                          src={media(mem.film.url)}
+                          controls
+                          className="w-full rounded-md"
+                        />
+                        <SyntheticBadge />
+                      </div>
                     )}
                     <p className="text-muted-foreground">
                       Anlatım: {card.narration}
@@ -654,5 +661,14 @@ export default function Page() {
         </aside>
       </div>
     </main>
+  )
+}
+
+/** Görsel ve filmlerin gerçek fotoğraf olmadığını her zaman gösterir. */
+function SyntheticBadge() {
+  return (
+    <span className="pointer-events-none absolute top-1.5 left-1.5 rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-white">
+      Sentetik anı
+    </span>
   )
 }

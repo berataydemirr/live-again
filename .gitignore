@@ -63,5 +63,5 @@ supabase/.branches
 .kilo/worktrees/
 .kilo/agent-manager.json
 
-# hasta verisi ve üretilen medya (yerelde kalır)
+# aile verisi ve üretilen medya (yerelde kalır)
 apps/api/data/

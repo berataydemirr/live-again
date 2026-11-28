@@ -52,3 +52,9 @@ def test_assert_clean_blocks_leaks() -> None:
     with pytest.raises(ValueError):
         assert_clean("Mehmet ile denize girdik", PERSON)
     assert_clean(redact("Mehmet ile denize girdik", PERSON).text, PERSON)
+
+
+def test_health_terms_are_masked() -> None:
+    r = redact("Babam Alzheimer'dı, sonra ona demans teşhisi kondu. Vapura binerdik.", PERSON)
+    assert "Alzheimer" not in r.text and "demans" not in r.text
+    assert "[SAĞLIK]" in r.text and "Vapura binerdik" in r.text

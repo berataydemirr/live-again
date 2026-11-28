@@ -13,7 +13,7 @@ logging.basicConfig(level=settings.log_level)
 app = FastAPI(
     title="Live Again API",
     version="0.1.0",
-    description="Anı terapisi için rüyamsı sentetik anılar. Hasta verisi yerelde kalır.",
+    description="Aileler için anı hatırlama: anlatılan anılardan rüyamsı görseller ve film. Kişisel veriler yerelde kalır.",
 )
 app.add_middleware(
     CORSMiddleware, allow_origins=settings.cors_list, allow_methods=["*"], allow_headers=["*"]

@@ -1,6 +1,6 @@
 """Yerel depo: kişiler, anılar ve medya `DATA_DIR` altında JSON ve dosya olarak durur.
 
-Hasta verisi bulut veritabanına gitmez (KVKK). Uzun fal çağrıları kilit dışında yapılır,
+Aile verisi bulut veritabanına gitmez (KVKK). Uzun fal çağrıları kilit dışında yapılır,
 sonuç `mutate` ile diske taze okunarak yazılır; paralel işler birbirini ezmez.
 """
 
