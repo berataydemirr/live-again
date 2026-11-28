@@ -12,6 +12,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlparse
 
 from app.core.config import get_settings
 from app.schemas.models import Memory, Person
@@ -43,6 +44,10 @@ def media_url(path: Path) -> str:
 
 
 def media_path(url: str) -> Path:
+    if "://" in url:
+        # R2 gibi mutlak adres: anahtar `media/<memory_id>/<ad>` yereldeki yolla aynıdır.
+        # Dosya yerelde olmayabilir; okumadan önce objectstore.ensure_local kullanılır.
+        return get_settings().data_dir / urlparse(url).path.lstrip("/")
     return get_settings().data_dir / "media" / url.removeprefix("/media/")
 
 

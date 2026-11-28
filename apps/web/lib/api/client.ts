@@ -8,7 +8,9 @@ export type Config = components["schemas"]["Config"]
 
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
 
-export const media = (path?: string | null) => (path ? `${API}${path}` : "")
+/** Medya adresi: `/media/...` API üzerinden, R2 gibi mutlak adresler doğrudan CDN'den. */
+export const media = (path?: string | null) =>
+  path ? (path.startsWith("http") ? path : `${API}${path}`) : ""
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API}${path}`, {

@@ -13,7 +13,7 @@ from typing import Any
 import fal_client
 import httpx
 
-from app.core import store
+from app.core import objectstore, store
 from app.core.config import get_settings
 from app.integrations.fal.registry import Model
 from app.privacy.text import assert_clean
@@ -77,8 +77,11 @@ async def call(
     return dict(result)
 
 
-async def persist(url: str, memory_id: str, name: str) -> str:
-    """fal çıktısını yerel medya klasörüne indirir, /media adresini döndürür."""
+async def persist(url: str, memory_id: str, name: str, purpose: str = "medya arşivi") -> str:
+    """fal çıktısını yerel medya klasörüne indirir; kalıcı adresi döndürür.
+
+    R2 yapılandırılmışsa dosya R2'ye yüklenir ve public adresi döner; değilse /media adresi.
+    """
     d = store.media_dir(memory_id)
     d.mkdir(parents=True, exist_ok=True)
     ext = Path(url.split("?")[0]).suffix or ".bin"
@@ -87,4 +90,4 @@ async def persist(url: str, memory_id: str, name: str) -> str:
         r = await c.get(url)
         r.raise_for_status()
         path.write_bytes(r.content)
-    return store.media_url(path)
+    return await objectstore.upload(path, memory_id, purpose) or store.media_url(path)

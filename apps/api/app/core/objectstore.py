@@ -1,0 +1,102 @@
+"""Cloudflare R2 nesne depolama katmanı (opsiyonel).
+
+R2 yapılandırılmışsa üretilen medya (fal sentetik çıktıları, `temiz_*` dosyaları, film)
+`media/<memory_id>/<ad>` anahtarıyla yüklenir ve kayıttaki adres R2 public adresi olur.
+Ham `girdi_*` dosyaları asla yüklenmez. Her yükleme `memory.egress`'e yazılır (kural #2).
+
+R2 yapılandırılmamışsa hiçbir şey yapılmaz: her şey yerelde `/media` üzerinden kalır.
+"""
+
+import asyncio
+import logging
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+import boto3
+import httpx
+
+from app.core import store
+from app.core.config import get_settings
+from app.schemas.models import Egress
+
+log = logging.getLogger("live-again")
+
+
+def configured() -> bool:
+    s = get_settings()
+    return bool(
+        s.r2_account_id
+        and s.r2_access_key_id
+        and s.r2_secret_access_key
+        and s.r2_bucket
+        and s.r2_public_base
+    )
+
+
+def is_remote(url: str) -> bool:
+    return configured() and url.startswith(get_settings().r2_public_base.rstrip("/"))
+
+
+@lru_cache
+def _client() -> Any:
+    s = get_settings()
+    return boto3.client(
+        "s3",
+        endpoint_url=f"https://{s.r2_account_id}.r2.cloudflarestorage.com",
+        aws_access_key_id=s.r2_access_key_id,
+        aws_secret_access_key=s.r2_secret_access_key,
+        region_name="auto",
+    )
+
+
+def public_url(key: str) -> str:
+    return f"{get_settings().r2_public_base.rstrip('/')}/{key}"
+
+
+async def upload(path: Path, memory_id: str, purpose: str) -> str | None:
+    """Dosyayı R2'ye yükler, public adresi döner. R2 kapalıysa None döner.
+
+    Anahtar `media/<memory_id>/<ad>` biçiminde; `store.media_url`'ün yerel rel yoluyla
+    birebir aynıdır, böylece R2 <-> yerel eşlemesi kayıpsız olur.
+    """
+    if not configured():
+        return None
+    bucket = get_settings().r2_bucket
+    key = f"media/{memory_id}/{path.name}"
+    await asyncio.to_thread(_client().upload_file, str(path), bucket, key)
+    url = public_url(key)
+    try:
+        async with store.mutate(memory_id) as m:
+            m.egress.append(
+                Egress(
+                    at=store.now(),
+                    endpoint=f"r2://{bucket}",
+                    purpose=purpose,
+                    preview=f"<r2: {key}>",
+                    files=[path.name],
+                )
+            )
+    except KeyError:
+        # Anı kaydı yoksa (ör. replika restart'ı) egress yazılamaz; dosya zaten yüklendi.
+        log.warning("R2 egress kaydı atlandı, anı bulunamadı: %s", memory_id)
+    return url
+
+
+async def ensure_local(url: str) -> Path:
+    """URL için okunabilir yerel dosya döner.
+
+    Yerelde yoksa ve adres R2 public adresiyse (replika restart'ı sonrası) dosyayı
+    scratch'e indirir. Ne yerel ne R2'de varsa FileNotFoundError yükselir.
+    """
+    p = store.media_path(url)
+    if p.exists():
+        return p
+    if not is_remote(url):
+        raise FileNotFoundError(f"Yerel medya bulunamadı: {url}")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    async with httpx.AsyncClient(timeout=120, follow_redirects=True) as c:
+        r = await c.get(url)
+        r.raise_for_status()
+        p.write_bytes(r.content)
+    return p

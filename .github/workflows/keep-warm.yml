@@ -1,0 +1,30 @@
+# Opsiyonel keep-warm: demo günlerinde FastAPI Cloud API'yi uyanık tutar
+# (Hobby planda min replica 0'dır; ilk istek cold start bekletir).
+#
+# AÇMAK için: GitHub repo > Settings > Secrets and variables > Actions > Variables:
+#   KEEP_WARM       = true
+#   API_HEALTH_URL  = https://<app>.fastapicloud.dev/health
+#
+# DİKKAT: Hobby'de aylık replika-saat kotası var. 5 dakikada bir ping 7/24 açıksa
+# API hiç uyumaz ve kota dolar. Sadece demo günleri için açın, bitince KEEP_WARM
+# değişkenini silin. Her koşu GitHub Actions dakikası da harcar (özel repoda aylık
+# kotalı; açık repoda ücretsiz). Schedule yalnızca default branch'te çalışır.
+
+name: Keep warm
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions: {}
+
+jobs:
+  ping:
+    if: vars.KEEP_WARM == 'true' && vars.API_HEALTH_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /health
+        run: curl -fsS --max-time 30 "$API_HEALTH_URL"
+        env:
+          API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}

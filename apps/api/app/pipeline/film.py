@@ -11,7 +11,7 @@ import subprocess
 import cv2
 import imageio_ffmpeg
 
-from app.core import store
+from app.core import objectstore, store
 from app.integrations.fal import client
 from app.integrations.fal.registry import MUSIC, MUSIC_FALLBACK, TTS, estimate
 from app.privacy.text import redact
@@ -185,15 +185,17 @@ async def make_film(memory_id: str, person: Person | None, with_music: bool = Tr
     mus_local = await client.persist(mus_url, memory_id, f"muzik_{fid}") if mus_url else ""
 
     out = store.media_dir(memory_id) / f"film_{fid}.mp4"
+    videos = [str(await objectstore.ensure_local(v.url)) for v in ordered]
     await asyncio.to_thread(
         _mix,
-        [str(store.media_path(v.url)) for v in ordered],
-        str(store.media_path(nar_local)),
-        str(store.media_path(mus_local)) if mus_local else None,
+        videos,
+        str(await objectstore.ensure_local(nar_local)),
+        str(await objectstore.ensure_local(mus_local)) if mus_local else None,
         str(out),
         (nar.get("duration_ms") or 0) / 1000,
     )
+    film_url = await objectstore.upload(out, memory_id, "Anı filmi arşivi") or store.media_url(out)
     async with store.mutate(memory_id) as mm:
-        mm.film.url = store.media_url(out)
+        mm.film.url = film_url
         mm.film.narration_url = nar_local
         mm.film.music_url = mus_local

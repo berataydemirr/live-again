@@ -15,6 +15,14 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
     log_level: str = "INFO"
 
+    # Cloudflare R2 (opsiyonel). Hepsi doluysa üretilen medya R2'ye yüklenir;
+    # boşsa her şey yerelde kalır (yerel geliştirme davranışı değişmez).
+    r2_account_id: str = ""
+    r2_access_key_id: str = ""
+    r2_secret_access_key: str = ""
+    r2_bucket: str = ""
+    r2_public_base: str = ""
+
     @property
     def cors_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

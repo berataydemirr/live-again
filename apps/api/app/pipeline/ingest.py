@@ -8,7 +8,7 @@ video  -> kareleri ve sesi yerelde ayır -> kareler foto gibi, ses ses gibi; vid
 
 from pathlib import Path
 
-from app.core import store
+from app.core import objectstore, store
 from app.integrations.fal import client
 from app.integrations.fal.registry import STT, estimate
 from app.pipeline.llm import look
@@ -96,7 +96,9 @@ async def add_file(
     if kind == "image":
         safe = d / f"temiz_{iid}.jpg"
         faces = media.sanitize_image(src, safe, blur_faces=blur)
-        item.safe_file = store.media_url(safe)
+        item.safe_file = await objectstore.upload(
+            safe, memory_id, "Temizlenmiş fotoğraf arşivi"
+        ) or store.media_url(safe)
         notes.append(f"EXIF silindi, {faces} yüz bulanıklaştırıldı" if blur else "EXIF silindi")
         desc = await _describe_images(memory_id, [safe], person)
         texts.append(desc)
@@ -106,6 +108,7 @@ async def add_file(
         clean = d / f"temiz_{iid}.mp3"
         if not media.clean_audio(src, clean):
             raise ValueError("Ses okunamadı")
+        await objectstore.upload(clean, memory_id, "Temizlenmiş ses kaydı arşivi")
         raw, red = await _transcribe(memory_id, clean, person)
         notes.append("Meta veri silindi, ses yazıya döküldü")
         texts.append(red)
@@ -115,12 +118,16 @@ async def add_file(
         frames = media.extract_frames(src, d, 3)
         safe_frames = []
         faces = 0
+        first_url = ""
         for f in frames:
             s = f.with_name("temiz_" + f.name)
             faces += media.sanitize_image(f, s, blur_faces=blur)
             safe_frames.append(s)
+            u = await objectstore.upload(s, memory_id, "Temizlenmiş video karesi arşivi")
+            if not first_url:
+                first_url = u or store.media_url(s)
         if safe_frames:
-            item.safe_file = store.media_url(safe_frames[0])
+            item.safe_file = first_url
             desc = await _describe_images(memory_id, safe_frames, person)
             texts.append("Video kareleri: " + desc)
             local.append("Video kareleri: " + desc)
@@ -128,6 +135,7 @@ async def add_file(
         if person and person.consent.audio:
             clean = d / f"temiz_{iid}.mp3"
             if media.clean_audio(src, clean):
+                await objectstore.upload(clean, memory_id, "Temizlenmiş ses kaydı arşivi")
                 raw, red = await _transcribe(memory_id, clean, person)
                 texts.append("Videodaki konuşma: " + red)
                 local.append("Videodaki konuşma: " + raw)

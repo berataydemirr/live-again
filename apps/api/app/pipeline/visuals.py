@@ -6,7 +6,7 @@ Maliyet mantığı: yön bulmak için 4 taslak birkaç sente çıkar (FLUX.2 Fla
 
 import asyncio
 
-from app.core import store
+from app.core import objectstore, store
 from app.integrations.fal import client
 from app.integrations.fal.registry import AMBIENT, DRAFT, REFINE, VIDEO, VIDEO_SECONDS, estimate
 from app.pipeline import dream, prompts
@@ -15,12 +15,13 @@ from app.schemas.models import GenImage, GenVideo, Memory, Person
 
 
 async def _keep(remote: str, memory_id: str, name: str, style: str) -> tuple[str, str]:
-    """Ham çıktıyı indirir, rüya filtresini uygular. (filtreli, ham) yerel adresleri döner."""
+    """Ham çıktıyı indirir, rüya filtresini uygular. (filtreli, ham) kalıcı adresleri döner."""
     raw = await client.persist(remote, memory_id, f"{name}_ham")
-    raw_path = store.media_path(raw)
+    raw_path = await objectstore.ensure_local(raw)
     out = raw_path.with_name(f"{name}.jpg")
     await asyncio.to_thread(dream.apply, raw_path, out, style)
-    return store.media_url(out), raw
+    url = await objectstore.upload(out, memory_id, "Rüya filtresi görseli arşivi")
+    return url or store.media_url(out), raw
 
 
 def _need_card(memory_id: str) -> Memory:
@@ -56,7 +57,7 @@ async def drafts(
     # Aileden temizlenmiş bir fotoğraf varsa: bir taslak da onu dönem/ortam referansı alarak üretilir.
     ref = next((i for i in m.inputs if i.kind in ("image", "video") and i.safe_file), None)
     if ref and ref.safe_file:
-        ref_url = await client.upload(store.media_path(ref.safe_file))
+        ref_url = await client.upload(await objectstore.ensure_local(ref.safe_file))
         ref_prompt = (
             "Use the reference photo only for period atmosphere: colors, clothing style, textures and "
             f"place. Create a new scene: {prompt}"
@@ -108,7 +109,7 @@ async def refine(memory_id: str, image_id: str, feedback: str, person: Person | 
         raise ValueError("Görsel bulunamadı")
     r = redact(feedback, person)
     prompt = prompts.refine_prompt(r.text, m.style, m.card.era_year if m.card else None)
-    url = src.remote_url or await client.upload(store.media_path(src.url))
+    url = src.remote_url or await client.upload(await objectstore.ensure_local(src.url))
     res = await client.call(
         memory_id,
         REFINE,
@@ -146,7 +147,7 @@ async def animate(memory_id: str, image_id: str, person: Person | None) -> None:
     if src is None:
         raise ValueError("Görsel bulunamadı")
     # Video filtreli kareden üretilir ki hareket de rüya dokusunda kalsın
-    url = await client.upload(store.media_path(src.url))
+    url = await client.upload(await objectstore.ensure_local(src.url))
     res = await client.call(
         memory_id,
         VIDEO,

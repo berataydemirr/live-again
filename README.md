@@ -37,7 +37,8 @@ Hasta verisi bu makineden çıkmaz; dışarıya sadece maskelenmiş içerik gide
 | Fotoğraf | EXIF (konum, cihaz) silinir, yüzler bulanıklaştırılır. Model sadece dönem ipuçlarını okur. |
 | Video | Dışarı gönderilmez. Kareler ve ses yerelde ayrılır. |
 | Ses kaydı | Sadece kişi kartında ses onayı varsa yazıya dökülür. |
-| Kayıtlar ve çıktılar | Yerel `apps/api/data/` klasöründe durur, buluta gitmez. |
+| Kayıtlar | Geliştirmede yerel `apps/api/data/` klasöründe durur. Demo deploy'unda replika diskinde durur, restart'ta silinir. |
+| Üretilen medya | Sentetik çıktılar ve temizlenmiş dosyalar R2 değişkenleri doluysa Cloudflare R2'ye arşivlenir; R2 kapalıysa yerelde kalır. |
 
 Her gönderimden önce son bir tarama yapılır ve bir isim kaçmışsa gönderim durur. Gönderilen her şey arayüzdeki **Dışarı giden veri** panelinde görünür. Ayrıntılar için [`docs/kvkk.md`](docs/kvkk.md).
 
@@ -56,6 +57,31 @@ npm run dev
 Web arayüzü http://localhost:3000, API http://localhost:8000 adresinde açılır.
 
 > Windows'ta repoyu kısa bir yola klonla (ör. `C:\code\live-again`). Çok uzun yollarda Next.js ve Python paketleri 260 karakter sınırına takılabilir.
+
+## Deploy
+
+Demo deploy üç servis kullanır; hepsi ücretsiz katmanlarda, kart gerekmez:
+
+```
+Netlify (web) ──► FastAPI Cloud (API, Hobby) ──► fal.ai
+     ▲                     │
+     └── Cloudflare R2 ◄───┘  üretilen medya + temizlenmiş dosyalar (sentetik only)
+```
+
+| Parça | Servis | Kurulum |
+|---|---|---|
+| Web | Netlify (`netlify.toml` hazır) | Netlify UI'da GitHub reposunu bağla; env: `NEXT_PUBLIC_API_URL=https://<app>.fastapicloud.dev` |
+| API | FastAPI Cloud Hobby | `apps/api` içinde `uv run fastapi deploy`; Root Directory `apps/api`, max replicas `1`; env: `FAL_KEY`, `CORS_ORIGINS=<netlify adresi>`, `R2_*`, `LOG_LEVEL=INFO` |
+| Medya arşivi | Cloudflare R2 | Private bucket + public (`r2.dev`) erişim; API token değerleri FastAPI Cloud env'ine girilir (`R2_*`) |
+
+CI/CD: GitHub push'unda `.github/workflows/deploy.yml` önce `npm run check` koşar, sonra main'de API'yi (FastAPI Cloud deploy token) ve web'i (Netlify CLI) yayınlar. Gereken secrets: `FASTAPI_CLOUD_TOKEN` + `FASTAPI_CLOUD_APP_ID` (`apps/api` içinde `uv run fastapi cloud setup-ci` üretir), `NETLIFY_AUTH_TOKEN` + `NETLIFY_SITE_ID`, variable `NEXT_PUBLIC_API_URL`.
+
+Ekip linkleri (ilk deploy sonrası doldurulur):
+
+- Web: `https://<site>.netlify.app`
+- API docs: `https://<app>.fastapicloud.dev/docs`
+
+Deployed API'de kayıtlar replika restart'ında silinir (medya R2'de kalır); bilinen kısıtlar için [`docs/architecture.md`](docs/architecture.md), veri akışı için [`docs/kvkk.md`](docs/kvkk.md). Uzun işler için `.github/workflows/keep-warm.yml` opsiyoneldir (repo değişkenleriyle açılır).
 
 ## Maliyet
 

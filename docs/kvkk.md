@@ -2,6 +2,8 @@
 
 İlke: hasta verisi bu makinede kalır. Dışarıya, yani fal.ai'a ve Wikipedia'ya yalnızca maskelenmiş metin ve temizlenmiş görsel gider.
 
+> **Deploy senaryosu:** Yerelde/geliştirmede her şey yerel diskte durur. Demo deploy'unda (FastAPI Cloud) API makinesi geçicidir; kişi ve anı kayıtları replika restart'ında silinir, üretilen medya ise aşağıdaki R2 bölümünde anlatıldığı gibi Cloudflare R2'ye arşivlenir. Deploy'a yalnızca **sentetik/uydurma** veri girilir; gerçek hasta verisi girilmez.
+
 ## Kişi kasası
 
 Kişi kartı (`apps/api/data/persons/*.json`) şunları tutar:
@@ -42,10 +44,30 @@ Görsel modeline giden İngilizce tariflerde jetonlar da kalmaz; "the main perso
 
 Her çağrı `memory.egress` listesine yazılır: zaman, endpoint, amaç, gönderilen içeriğin özeti, dosya adları ve maliyet. Arayüzdeki **Dışarı giden veri** paneli bu listeyi gösterir.
 
+## Medya arşivi (`app/core/objectstore.py`)
+
+R2 değişkenleri (`R2_*`) doluysa üretilen medya Cloudflare R2'ye (S3 uyumlu) yüklenir; kayıtlardaki adres bucket'ın public CDN adresi olur. R2 kapalıysa hiçbir şey yüklenmez, her şey yerelde `/media` altında kalır.
+
+**R2'ye gidenler** (yalnızca sentetik ya da temizlenmiş dosyalar):
+
+- fal'ın ürettiği ham çıktılar (`*_ham`) ve rüya filtresi görselleri
+- canlandırma videoları ve birleşik anı filmi
+- anlatım sesi ve müzik
+- `temiz_*` dosyaları: EXIF'i silinmiş, yüzü bulanıklaştırılmış fotoğraf/video kareleri ve ses kopyası
+
+**R2'ye gitmeyenler:**
+
+- ham `girdi_*` dosyaları (kişinin yüklediği orijinal foto/ses/video) — yerel scratch'te kalır
+- kişi ve anı kayıtları (`persons/*.json`, `memories/*.json`) — maske jetonları da dahil
+- `FAL_KEY` ve R2 anahtarları — sadece platform secrets'larında
+
+Anahtar şeması `media/<memory_id>/<dosya adı>`dır. Her yükleme kural #2 gereği `memory.egress`'e yazılır (`endpoint=r2://<bucket>`, örn. amaç "medya arşivi", "Temizlenmiş fotoğraf arşivi") ve arayüz panelinde görünür. Bucket erişimi private'dır; public taraf yalnızca CDN okuma adresidir.
+
 ## Bilinen boşluklar
 
 - Kasaya girilmemiş ve hitapsız geçen bir isim ("Selim geldi") yakalanmaz. Yerel bir NER modeli eklenmeli.
 - Ses onayı verildiğinde ham ses fal'a gider. Tam yerel çözüm için yerel Whisper gerekir.
 - Haar cascade küçük ya da profil yüzleri kaçırabilir.
+- Deploy'da kayıtlar replika diskinde durur ve restart'ta silinir; R2'de medya kalır ama kaydı olmayan yetim dosyalar birikir (temizlik politikası kapsam dışı).
 - Yerel kayıtlar şifresiz durur. Disk şifrelemesi ya da dosya düzeyinde şifreleme eklenmeli.
 - fal tarafında saklama süresi hesabın varsayılanına bağlıdır. Üretim ortamında saklama ayarı ve veri işleme sözleşmesi gerekir.

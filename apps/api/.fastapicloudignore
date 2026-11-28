@@ -1,0 +1,8 @@
+# Deploy'a girmeyecekler: yerel hasta verisi ve geliştirme artefaktları (repo kuralı #4, #10).
+data/
+tests/
+.env
+.venv/
+.pytest_cache/
+.ruff_cache/
+__pycache__/

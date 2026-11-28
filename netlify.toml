@@ -1,0 +1,15 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+# Live Again web arayüzü (apps/web, Next.js 16) Netlify'da yayınlanır.
+# Build monorepo kökünden koşar: web build'i turbopack root'unu repo köküne sabitler
+# (apps/web/next.config.ts). npm ci deterministik kurulum için command içinde.
+[build]
+  command = "npm ci && npx turbo build --filter=web"
+  publish = "apps/web/.next"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# NEXT_PUBLIC_API_URL (FastAPI Cloud adresi) build-time inline edilir
+# (apps/web/lib/api/client.ts): Netlify UI'da Site configuration > Environment variables
+# altına girilir; repoya sır girilmez.

@@ -13,6 +13,7 @@ dependencies = [
     "numpy",
     "opencv-python-headless>=4.10,<5",
     "imageio-ffmpeg",
+    "boto3",
 ]
 
 [dependency-groups]
