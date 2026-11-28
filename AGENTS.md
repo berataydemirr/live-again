@@ -47,3 +47,5 @@ Repo kökünden çalıştırılır. PowerShell'de ve CI'da (bash) çalışmalıd
 - [`docs/architecture.md`](docs/architecture.md): akış, işler, hata durumları.
 - [`docs/kvkk.md`](docs/kvkk.md): neyin maskelendiği, neyin dışarı gittiği, bilinen boşluklar.
 - [`docs/fal-models.md`](docs/fal-models.md): rol başına model, fiyat, neden.
+- [`docs/mevzuat.md`](docs/mevzuat.md): KVKK, tıbbi cihaz, kliniklere giriş, kime satılır. Konumlandırma kararı: tıbbi iddia yok.
+- [`docs/aydinlatma-ve-riza.md`](docs/aydinlatma-ve-riza.md): aydınlatma metni ve açık rıza formu taslağı.

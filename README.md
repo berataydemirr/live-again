@@ -1,6 +1,6 @@
 # Live Again
 
-Demans yaşayan kişiler için **anı terapisi** (reminiscence therapy) aracı. Kişinin anlattığı bir anı; metin, fotoğraf, ses kaydı ya da video olarak girilir. Sistem bu anıyı rüyamsı görsellere ve kısa bir anı filmine çevirir.
+Demans yaşayan kişiler ve aileleri için **anı paylaşımı ve yaşam öyküsü** aracı; anı terapisi (reminiscence) yönteminden esinlenir, tedavi iddiası taşımaz. Kişinin anlattığı bir anı; metin, fotoğraf, ses kaydı ya da video olarak girilir. Sistem bu anıyı rüyamsı görsellere ve kısa bir anı filmine çevirir.
 
 Fotoğrafı hiç çekilmemiş anılar da görünür hale gelir. Görseller bilerek yumuşak, puslu ve belirsiz yüzlü tutulur, çünkü amaç hatırayı tetiklemek, onun yerine geçmek değil. Yaklaşım, Domestic Data Streamers ve Google Arts & Culture'ın [Synthetic Memories](https://www.syntheticmemories.net/) çalışmasından esinlenir.
 
@@ -72,6 +72,6 @@ Bir anının tamamı (kart, araştırma, 4 taslak, 1 düzeltme, 1 video, film) y
 
 ## Sınırlar
 
-- Bu bir araştırma prototipidir, tıbbi cihaz değildir. Bir terapist ya da kolaylaştırıcı eşliğinde kullanılmak üzere tasarlanmıştır.
+- Bu bir araştırma prototipidir; tedavi değildir ve tıbbi cihaz olarak konumlanmaz. Eğitimli bir kolaylaştırıcı eşliğinde, erken evrede kullanılmak üzere tasarlanmıştır. Mevzuat değerlendirmesi: [`docs/mevzuat.md`](docs/mevzuat.md).
 - Üretilen görseller **sentetik anı**dır, belge değildir. Arayüz bunu açıkça belirtmelidir.
 - İsim maskeleme kişi kartındaki isimlere ve kalıplara dayanır. Karta girilmemiş bir isim yalnızca "Ayşe Teyze" gibi hitapla geçiyorsa yakalanır.
