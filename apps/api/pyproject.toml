@@ -1,0 +1,47 @@
+[project]
+name = "api"
+version = "0.0.1"
+description = "Live Again backend: anı kartı, KVKK koruma katmanı ve fal.ai üretim zinciri"
+requires-python = ">=3.11"
+# Uygulama, kütüphane değil: [build-system] yok, uv sadece bağımlılıkları kurar.
+dependencies = [
+    "fastapi[standard]",
+    "pydantic-settings",
+    "fal-client",
+    "httpx",
+    "pillow",
+    "numpy",
+    "opencv-python-headless>=4.10,<5",
+    "imageio-ffmpeg",
+]
+
+[dependency-groups]
+dev = [
+    "ruff",
+    "pytest>=8,<9",
+    "pytest-asyncio",
+    "pyright",
+]
+
+[tool.fastapi]
+entrypoint = "app.main:app"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+# Uzun Türkçe prompt metinleri bölünmez; satır boyunu `ruff format` yönetir.
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.pyright]
+typeCheckingMode = "standard"
+include = ["app", "tests"]
+venvPath = "."
+venv = ".venv"

@@ -1,0 +1,658 @@
+"use client"
+
+import { useCallback, useEffect, useState } from "react"
+
+import { Badge } from "@workspace/ui/components/badge"
+import { Button } from "@workspace/ui/components/button"
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui/components/card"
+import { Input } from "@workspace/ui/components/input"
+import { Textarea } from "@workspace/ui/components/textarea"
+
+import {
+  api,
+  type Config,
+  media,
+  type Memory,
+  type Person,
+  type PersonIn,
+  post,
+  restore,
+} from "@/lib/api/client"
+
+const EMPTY_PERSON: PersonIn = {
+  display_name: "",
+  birth_year: null,
+  hometown: "",
+  relatives: [],
+  sensitive_terms: [],
+  consent: { audio: false, likeness: false, research: true },
+}
+
+export default function Page() {
+  const [config, setConfig] = useState<Config>()
+  const [persons, setPersons] = useState<Person[]>([])
+  const [person, setPerson] = useState<Person>()
+  const [form, setForm] = useState<PersonIn>(EMPTY_PERSON)
+  const [relText, setRelText] = useState("")
+  const [memories, setMemories] = useState<Memory[]>([])
+  const [mem, setMem] = useState<Memory>()
+  const [error, setError] = useState("")
+
+  const [text, setText] = useState("")
+  const [style, setStyle] = useState("ruya")
+  const [moment, setMoment] = useState(0)
+  const [picked, setPicked] = useState<string>()
+  const [feedback, setFeedback] = useState("")
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setError("")
+    try {
+      await fn()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  useEffect(() => {
+    api<Config>("/api/config")
+      .then(setConfig)
+      .catch(() => setError("API'ye ulaşılamıyor"))
+    api<Person[]>("/api/persons").then(setPersons)
+  }, [])
+
+  const loadMemories = useCallback(async (pid: string) => {
+    setMemories(await api<Memory[]>(`/api/memories?person_id=${pid}`))
+  }, [])
+
+  const choosePerson = (p: Person) => {
+    setPerson(p)
+    setForm(p)
+    setRelText(p.relatives.map((r) => `${r.name}=${r.role}`).join("\n"))
+    setMem(undefined)
+    loadMemories(p.id)
+  }
+
+  const savePerson = () =>
+    run(async () => {
+      const body: PersonIn = {
+        ...form,
+        relatives: relText
+          .split("\n")
+          .map((l) => l.split("=").map((s) => s.trim()))
+          .filter((p) => p.length === 2 && p[0] && p[1])
+          .map(([name = "", role = ""]) => ({ name, role })),
+      }
+      const p = person
+        ? await api<Person>(`/api/persons/${person.id}`, {
+            method: "PUT",
+            body: JSON.stringify(body),
+          })
+        : await post<Person>("/api/persons", body)
+      setPersons(await api<Person[]>("/api/persons"))
+      choosePerson(p)
+    })
+
+  const refresh = useCallback(async (id: string) => {
+    setMem(await api<Memory>(`/api/memories/${id}`))
+  }, [])
+
+  // Bir iş çalışırken anıyı 2 sn'de bir yenile
+  const running = Object.values(mem?.jobs ?? {}).some(
+    (j) => j.status === "running"
+  )
+  useEffect(() => {
+    if (!mem || !running) return
+    const t = setInterval(() => refresh(mem.id), 2000)
+    return () => clearInterval(t)
+  }, [mem, running, refresh])
+
+  const act = (path: string, body?: unknown) =>
+    run(async () =>
+      setMem(await post<Memory>(`/api/memories/${mem!.id}/${path}`, body))
+    )
+
+  const upload = (kind: string, file: File) =>
+    run(async () => {
+      const fd = new FormData()
+      fd.append("kind", kind)
+      fd.append("file", file)
+      setMem(await post<Memory>(`/api/memories/${mem!.id}/inputs/file`, fd))
+    })
+
+  const tok = mem?.tokens ?? {}
+  const card = mem?.card
+  const images = (mem?.images ?? []).filter((i) => i.moment === moment)
+  const job = (name: string) => mem?.jobs?.[name]?.status
+
+  return (
+    <main className="mx-auto flex max-w-7xl flex-col gap-6 p-4 md:p-8">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-3xl font-semibold tracking-tight">Live Again</h1>
+        <p className="text-sm text-muted-foreground">
+          Anı terapisi için rüyamsı sentetik anılar. Kişisel veriler yerelde
+          kalır; dışarıya sadece maskelenmiş içerik gider.
+        </p>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+      </header>
+
+      <div className="grid gap-6 lg:grid-cols-[300px_1fr_320px]">
+        {/* ---------- Kişi ve anılar ---------- */}
+        <aside className="flex flex-col gap-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Kişi kartı</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2 text-sm">
+              <div className="flex flex-wrap gap-1">
+                {persons.map((p) => (
+                  <Button
+                    key={p.id}
+                    size="sm"
+                    variant={p.id === person?.id ? "default" : "outline"}
+                    onClick={() => choosePerson(p)}
+                  >
+                    {p.display_name}
+                  </Button>
+                ))}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setPerson(undefined)
+                    setForm(EMPTY_PERSON)
+                    setRelText("")
+                  }}
+                >
+                  + Yeni
+                </Button>
+              </div>
+              <Input
+                placeholder="Ad soyad (dışarı gitmez)"
+                value={form.display_name}
+                onChange={(e) =>
+                  setForm({ ...form, display_name: e.target.value })
+                }
+              />
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Doğum yılı"
+                  value={form.birth_year ?? ""}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      birth_year: Number(e.target.value) || null,
+                    })
+                  }
+                />
+                <Input
+                  placeholder="Memleket (şehir)"
+                  value={form.hometown ?? ""}
+                  onChange={(e) =>
+                    setForm({ ...form, hometown: e.target.value })
+                  }
+                />
+              </div>
+              <Textarea
+                rows={3}
+                placeholder={"Yakınlar: isim=rol\nMehmet=babası"}
+                value={relText}
+                onChange={(e) => setRelText(e.target.value)}
+              />
+              <Input
+                placeholder="Her zaman gizlenecek kelimeler (virgülle)"
+                value={(form.sensitive_terms ?? []).join(", ")}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    sensitive_terms: e.target.value
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                  })
+                }
+              />
+              {(["audio", "likeness", "research"] as const).map((k) => (
+                <label key={k} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={!!form.consent?.[k]}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        consent: {
+                          ...EMPTY_PERSON.consent!,
+                          ...form.consent,
+                          [k]: e.target.checked,
+                        },
+                      })
+                    }
+                  />
+                  {k === "audio"
+                    ? "Ses kaydı işlenebilir"
+                    : k === "likeness"
+                      ? "Yüzler bulanıklaştırılmasın"
+                      : "Web araştırması yapılabilir"}
+                </label>
+              ))}
+              <Button onClick={savePerson} disabled={!form.display_name}>
+                Kaydet
+              </Button>
+            </CardContent>
+          </Card>
+
+          {person && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Anılar</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2">
+                {memories.map((m) => (
+                  <Button
+                    key={m.id}
+                    variant={m.id === mem?.id ? "default" : "outline"}
+                    className="justify-start"
+                    onClick={() => {
+                      setMem(m)
+                      setMoment(0)
+                      setPicked(undefined)
+                    }}
+                  >
+                    {m.title}
+                  </Button>
+                ))}
+                <Button
+                  variant="ghost"
+                  onClick={() =>
+                    run(async () => {
+                      const m = await post<Memory>("/api/memories", {
+                        person_id: person.id,
+                      })
+                      await loadMemories(person.id)
+                      setMem(m)
+                    })
+                  }
+                >
+                  + Yeni anı
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+        </aside>
+
+        {/* ---------- Akış ---------- */}
+        <section className="flex flex-col gap-4">
+          {!mem && (
+            <p className="text-sm text-muted-foreground">
+              Bir kişi ve anı seçin.
+            </p>
+          )}
+          {mem && (
+            <>
+              <Card>
+                <CardHeader>
+                  <CardTitle>1 · Görüşme</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3 text-sm">
+                  <Textarea
+                    rows={4}
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    placeholder="Kişinin anlattıkları: yer, yıl, kimler vardı, ne giyiyorlardı, hangi sesler, kokular..."
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      disabled={!text.trim()}
+                      onClick={() =>
+                        run(async () => {
+                          await post(`/api/memories/${mem.id}/inputs/text`, {
+                            text,
+                          })
+                          setText("")
+                          await refresh(mem.id)
+                        })
+                      }
+                    >
+                      Metni ekle
+                    </Button>
+                    {(["image", "audio", "video"] as const).map((k) => (
+                      <label
+                        key={k}
+                        className="cursor-pointer rounded-md border border-input px-3 py-1.5 hover:bg-muted"
+                      >
+                        {k === "image"
+                          ? "Fotoğraf"
+                          : k === "audio"
+                            ? "Ses kaydı"
+                            : "Video"}
+                        <input
+                          type="file"
+                          className="hidden"
+                          accept={
+                            k === "image"
+                              ? "image/*"
+                              : k === "audio"
+                                ? "audio/*"
+                                : "video/*"
+                          }
+                          onChange={(e) =>
+                            e.target.files?.[0] && upload(k, e.target.files[0])
+                          }
+                        />
+                      </label>
+                    ))}
+                    {job("girdi") === "running" && (
+                      <Badge variant="secondary">işleniyor…</Badge>
+                    )}
+                  </div>
+                  {mem.inputs.map((i) => (
+                    <div
+                      key={i.id}
+                      className="grid gap-2 rounded-md bg-muted/40 p-3 md:grid-cols-2"
+                    >
+                      <div>
+                        <div className="mb-1 text-xs text-muted-foreground">
+                          Yerelde ({i.kind})
+                        </div>
+                        {i.safe_file && (
+                          <img
+                            src={media(i.safe_file)}
+                            alt=""
+                            className="mb-2 max-h-32 rounded"
+                          />
+                        )}
+                        <p className="whitespace-pre-wrap">{i.local_text}</p>
+                      </div>
+                      <div>
+                        <div className="mb-1 text-xs text-muted-foreground">
+                          Dışarı giden
+                        </div>
+                        <p className="whitespace-pre-wrap">{i.redacted_text}</p>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {i.findings.map((f) => (
+                            <Badge key={f.type} variant="outline">
+                              {f.type} ×{f.count}
+                            </Badge>
+                          ))}
+                          {i.note && (
+                            <Badge variant="secondary">{i.note}</Badge>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <CardTitle>2 · Anı kartı</CardTitle>
+                  <Button
+                    size="sm"
+                    disabled={!mem.inputs.length || job("kart") === "running"}
+                    onClick={() => act("card")}
+                  >
+                    {job("kart") === "running"
+                      ? "Hazırlanıyor…"
+                      : card
+                        ? "Yenile"
+                        : "Oluştur"}
+                  </Button>
+                </CardHeader>
+                {card && (
+                  <CardContent className="flex flex-col gap-2 text-sm">
+                    <p className="text-lg font-medium">
+                      {card.title}{" "}
+                      <span className="text-sm text-muted-foreground">
+                        · {card.era_label} · {card.place}
+                      </span>
+                    </p>
+                    <p>{restore(card.scene, tok)}</p>
+                    <p className="text-muted-foreground">
+                      Duygu: {card.emotion} · Sesler: {card.sensory?.sounds} ·
+                      Kokular: {card.sensory?.smells}
+                    </p>
+                    {mem.research?.era_notes_tr && (
+                      <p className="italic">{mem.research.era_notes_tr}</p>
+                    )}
+                    <div className="flex flex-wrap gap-1">
+                      {mem.research?.sources?.map((s) => (
+                        <a
+                          key={s.url}
+                          href={s.url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <Badge variant="outline">{s.title}</Badge>
+                        </a>
+                      ))}
+                    </div>
+                    <div>
+                      <div className="font-medium">Sonraki görüşmede sorun</div>
+                      <ul className="list-disc pl-5">
+                        {card.follow_up_questions?.map((q) => (
+                          <li key={q}>{restore(q, tok)}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </CardContent>
+                )}
+              </Card>
+
+              {card && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>3 · Görseller</CardTitle>
+                  </CardHeader>
+                  <CardContent className="flex flex-col gap-3 text-sm">
+                    <div className="flex flex-wrap gap-2">
+                      {card.moments?.map((m, i) => (
+                        <Button
+                          key={i}
+                          size="sm"
+                          variant={i === moment ? "default" : "outline"}
+                          onClick={() => {
+                            setMoment(i)
+                            setPicked(undefined)
+                          }}
+                        >
+                          {i + 1}. {m.caption}
+                        </Button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {Object.entries(config?.styles ?? {}).map(
+                        ([k, label]) => (
+                          <Button
+                            key={k}
+                            size="sm"
+                            variant={k === style ? "secondary" : "ghost"}
+                            title={label}
+                            onClick={() => setStyle(k)}
+                          >
+                            {label.split(":")[0]}
+                          </Button>
+                        )
+                      )}
+                      <Button
+                        disabled={job("taslak") === "running"}
+                        onClick={() =>
+                          act("drafts", { style, moment, count: 4 })
+                        }
+                      >
+                        {job("taslak") === "running"
+                          ? "Üretiliyor…"
+                          : "4 taslak üret"}
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
+                      {images.map((img) => (
+                        <button
+                          key={img.id}
+                          onClick={() => setPicked(img.id)}
+                          className={`overflow-hidden rounded-md border-2 text-left ${picked === img.id ? "border-primary" : mem.selected?.[moment] === img.id ? "border-primary/40" : "border-transparent"}`}
+                        >
+                          <img
+                            src={media(img.url)}
+                            alt=""
+                            className="aspect-video w-full object-cover"
+                          />
+                          {img.feedback && (
+                            <div className="p-1 text-xs text-muted-foreground">
+                              “{img.feedback}”
+                            </div>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                    {picked && (
+                      <div className="flex flex-col gap-2">
+                        <Textarea
+                          rows={2}
+                          value={feedback}
+                          onChange={(e) => setFeedback(e.target.value)}
+                          placeholder="Kişinin düzeltmesi: “Ceketi deriydi, yanımızda sırt çantası vardı…”"
+                        />
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            variant="outline"
+                            disabled={
+                              !feedback.trim() || job("duzeltme") === "running"
+                            }
+                            onClick={() => {
+                              act("refine", { image_id: picked, feedback })
+                              setFeedback("")
+                            }}
+                          >
+                            {job("duzeltme") === "running"
+                              ? "Düzeltiliyor…"
+                              : "Düzelt"}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            onClick={() =>
+                              act(`select/${moment}`, { image_id: picked })
+                            }
+                          >
+                            Bu anı için seç
+                          </Button>
+                          <Button
+                            disabled={job("video") === "running"}
+                            onClick={() => act("animate", { image_id: picked })}
+                          >
+                            {job("video") === "running"
+                              ? "Canlanıyor… (~1 dk)"
+                              : "Canlandır"}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {card && (
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between">
+                    <CardTitle>4 · Anı filmi</CardTitle>
+                    <Button
+                      disabled={!mem.videos.length || job("film") === "running"}
+                      onClick={() => act("film")}
+                    >
+                      {job("film") === "running"
+                        ? "Birleştiriliyor…"
+                        : "Filmi oluştur"}
+                    </Button>
+                  </CardHeader>
+                  <CardContent className="flex flex-col gap-3 text-sm">
+                    {mem.film?.url && (
+                      <video
+                        key={mem.film.url}
+                        src={media(mem.film.url)}
+                        controls
+                        className="w-full rounded-md"
+                      />
+                    )}
+                    <p className="text-muted-foreground">
+                      Anlatım: {card.narration}
+                    </p>
+                    <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
+                      {mem.videos.map((v) => (
+                        <video
+                          key={v.id}
+                          src={media(v.url)}
+                          controls
+                          muted
+                          className="rounded-md"
+                        />
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+              {Object.entries(mem.jobs ?? {})
+                .filter(([, j]) => j.status === "error")
+                .map(([k, j]) => (
+                  <p key={k} className="text-sm text-destructive">
+                    {k}: {j.error}
+                  </p>
+                ))}
+            </>
+          )}
+        </section>
+
+        {/* ---------- Dışarı giden veri ---------- */}
+        <aside className="flex flex-col gap-4">
+          {mem && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Dışarı giden veri</CardTitle>
+                <p className="text-xs text-muted-foreground">
+                  Toplam maliyet ${mem.cost_usd.toFixed(3)} ·{" "}
+                  {mem.egress.length} gönderim
+                </p>
+              </CardHeader>
+              <CardContent className="flex max-h-[70vh] flex-col gap-2 overflow-auto text-xs">
+                {[...mem.egress].reverse().map((e, i) => (
+                  <details key={i} className="rounded bg-muted/40 p-2">
+                    <summary className="cursor-pointer">
+                      <span className="font-medium">{e.purpose}</span> ·{" "}
+                      <span className="text-muted-foreground">
+                        {e.endpoint}
+                      </span>
+                    </summary>
+                    <pre className="mt-1 break-words whitespace-pre-wrap">
+                      {e.preview}
+                    </pre>
+                    {e.files.length > 0 && (
+                      <div>Dosya: {e.files.join(", ")}</div>
+                    )}
+                  </details>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+          {config && (
+            <Card>
+              <CardHeader>
+                <CardTitle>fal modelleri</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-1 text-xs">
+                {config.models.map((m) => (
+                  <div key={m.role}>
+                    <span className="font-mono">{m.endpoint}</span> · {m.why}{" "}
+                    <span className="text-muted-foreground">({m.price})</span>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+        </aside>
+      </div>
+    </main>
+  )
+}

@@ -1,0 +1,14 @@
+# Normalize line endings: LF in the repo and in the working tree (Windows included).
+* text=auto eol=lf
+
+# Binary files: never touch or diff as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.pdf binary

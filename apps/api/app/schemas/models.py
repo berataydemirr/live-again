@@ -1,0 +1,225 @@
+"""API sözleşmesi. Değişince `npm run contract` çalıştırılır."""
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+InputKind = Literal["text", "image", "audio", "video"]
+Style = Literal["ruya", "analog", "suluboya"]
+JobStatus = Literal["idle", "running", "done", "error"]
+
+
+# ---------- Kişi kasası (sadece yerelde) ----------
+
+
+class Relative(BaseModel):
+    name: str = Field(description="Gerçek isim. Dışarı gönderilmez.")
+    role: str = Field(description="Dışarıya giden karşılığı, ör. 'babası', 'eşi', 'arkadaşı'.")
+
+
+class Consent(BaseModel):
+    audio: bool = Field(
+        default=False, description="Ses kaydı yazıya dökülmek için fal'a gönderilebilir."
+    )
+    likeness: bool = Field(
+        default=False,
+        description="Fotoğraflardaki yüzler bulanıklaştırılmadan referans olarak kullanılabilir.",
+    )
+    research: bool = Field(
+        default=True, description="Yer ve dönem için web araştırması yapılabilir."
+    )
+
+
+class PersonIn(BaseModel):
+    display_name: str
+    birth_year: int | None = None
+    hometown: str | None = Field(default=None, description="Şehir düzeyinde. Açık adres yazılmaz.")
+    relatives: list[Relative] = []
+    sensitive_terms: list[str] = Field(
+        default=[], description="Her zaman maskelenecek ek kelimeler (sokak adı, okul adı...)."
+    )
+    consent: Consent = Consent()
+
+
+class Person(PersonIn):
+    id: str
+
+
+# ---------- Anı ----------
+
+
+class Finding(BaseModel):
+    type: str
+    count: int
+
+
+class MemoryInput(BaseModel):
+    id: str
+    kind: InputKind
+    redacted_text: str = Field(default="", description="Dışarıya giden, maskelenmiş metin.")
+    local_text: str = Field(
+        default="", description="Maskeler geri açılmış hali; sadece yerelde gösterilir."
+    )
+    file: str | None = Field(default=None, description="Yerel dosya yolu (/media altında).")
+    safe_file: str | None = Field(default=None, description="Yüzleri bulanık, EXIF'siz kopya.")
+    findings: list[Finding] = []
+    note: str = ""
+
+
+class PersonSketch(BaseModel):
+    role: str
+    age: str = ""
+    look: str = ""
+
+
+class Sensory(BaseModel):
+    light: str = ""
+    weather: str = ""
+    sounds: str = ""
+    smells: str = ""
+    colors: str = ""
+
+
+class Moment(BaseModel):
+    caption: str = Field(description="Türkçe kısa açıklama")
+    visual_en: str = Field(description="Görsel modeli için İngilizce sahne tarifi")
+    motion_en: str = Field(default="", description="Video için yavaş hareket tarifi")
+
+
+class MemoryCard(BaseModel):
+    title: str
+    era_year: int | None = None
+    era_label: str = ""
+    place: str = ""
+    season: str = ""
+    time_of_day: str = ""
+    scene: str = ""
+    people: list[PersonSketch] = []
+    action: str = ""
+    objects: list[str] = []
+    sensory: Sensory = Sensory()
+    emotion: str = ""
+    moments: list[Moment] = []
+    follow_up_questions: list[str] = []
+    search_queries: list[str] = []
+    narration: str = ""
+    music_en: str = ""
+    ambient_en: str = ""
+
+
+class Source(BaseModel):
+    title: str
+    url: str
+    extract: str = ""
+
+
+class Research(BaseModel):
+    queries: list[str] = []
+    sources: list[Source] = []
+    era_notes_en: str = ""
+    era_notes_tr: str = ""
+
+
+class GenImage(BaseModel):
+    id: str
+    kind: Literal["draft", "refine"]
+    moment: int = 0
+    parent_id: str | None = None
+    feedback: str = ""
+    prompt: str = ""
+    url: str = Field(description="Yerel kopya (/media/...)")
+    raw_url: str = Field(default="", description="Rüya filtresi öncesi ham çıktı")
+    remote_url: str = ""
+    model: str = ""
+
+
+class GenVideo(BaseModel):
+    id: str
+    image_id: str
+    url: str
+    remote_url: str = ""
+    duration_ms: int = 0
+
+
+class Film(BaseModel):
+    url: str = ""
+    remote_url: str = ""
+    narration_url: str = ""
+    music_url: str = ""
+
+
+class Egress(BaseModel):
+    at: str
+    endpoint: str
+    purpose: str
+    preview: str = Field(description="Gönderilen içeriğin maskelenmiş özeti")
+    files: list[str] = []
+    cost_usd: float = 0
+
+
+class Job(BaseModel):
+    status: JobStatus = "idle"
+    error: str = ""
+
+
+class Memory(BaseModel):
+    id: str
+    person_id: str
+    title: str = "Yeni anı"
+    created_at: str
+    style: Style = "ruya"
+    inputs: list[MemoryInput] = []
+    card: MemoryCard | None = None
+    research: Research | None = None
+    images: list[GenImage] = []
+    selected: dict[int, str] = Field(default={}, description="moment index -> seçili görsel id")
+    videos: list[GenVideo] = []
+    film: Film = Film()
+    egress: list[Egress] = []
+    tokens: dict[str, str] = Field(
+        default={}, description="Maske jetonu -> gerçek değer. Sadece yerelde."
+    )
+    cost_usd: float = 0
+    jobs: dict[str, Job] = {}
+
+
+class MemoryCreate(BaseModel):
+    person_id: str
+    title: str = "Yeni anı"
+
+
+class TextInput(BaseModel):
+    text: str
+
+
+class DraftRequest(BaseModel):
+    style: Style = "ruya"
+    moment: int = 0
+    count: int = Field(default=4, ge=1, le=4)
+
+
+class RefineRequest(BaseModel):
+    image_id: str
+    feedback: str
+
+
+class SelectRequest(BaseModel):
+    image_id: str
+
+
+class RedactPreview(BaseModel):
+    redacted_text: str
+    local_text: str
+    findings: list[Finding]
+
+
+class ModelInfo(BaseModel):
+    role: str
+    endpoint: str
+    why: str
+    price: str
+
+
+class Config(BaseModel):
+    styles: dict[str, str]
+    models: list[ModelInfo]

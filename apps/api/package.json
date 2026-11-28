@@ -1,0 +1,14 @@
+{
+  "name": "api",
+  "version": "0.0.1",
+  "private": true,
+  "description": "turbo, uv ile yönetilen FastAPI uygulamasını web ile birlikte çalıştırsın diye ince npm sarmalayıcısı.",
+  "scripts": {
+    "dev": "uv run fastapi dev --port 8000",
+    "lint": "uv run ruff check . && uv run ruff format --check .",
+    "format": "uv run ruff check --fix . && uv run ruff format .",
+    "typecheck": "uv run pyright",
+    "test": "node -e \"const r=require('child_process').spawnSync('uv',['run','pytest','-q'],{stdio:'inherit',shell:true});process.exit(r.status===5?0:(r.status??1))\"",
+    "openapi": "uv run python -X utf8 -c \"import json; from app.main import app; open('openapi.json', 'w', encoding='utf-8', newline='\\n').write(json.dumps(app.openapi(), indent=2) + '\\n')\""
+  }
+}

@@ -1,0 +1,146 @@
+"""Girdileri anı parçalarına çevirir. Her tür önce yerelde temizlenir.
+
+metin  -> maskele
+foto   -> EXIF sil, yüz bulanıkla -> görsel okuma (dönem ipuçları)
+ses    -> (onay varsa) meta veri sil -> yazıya dök -> maskele
+video  -> kareleri ve sesi yerelde ayır -> kareler foto gibi, ses ses gibi; video dışarı gitmez
+"""
+
+from pathlib import Path
+
+from app.core import store
+from app.integrations.fal import client
+from app.integrations.fal.registry import STT, estimate
+from app.pipeline.llm import look
+from app.privacy import media
+from app.privacy.text import redact
+from app.schemas.models import MemoryInput, Person
+
+VISION_SYSTEM = (
+    "Bir anı terapisi asistanısın. Fotoğraflardan sadece dönem ve ortam ipuçlarını çıkarırsın. "
+    "Yüzleri tanımlamaya, kişinin kim olduğunu söylemeye çalışmazsın."
+)
+VISION_PROMPT = (
+    "Bu görüntü(ler) bir ailenin eski fotoğrafı ya da video karesi. Kısa Türkçe paragrafla yaz: "
+    "tahmini dönem (on yıl), mekân türü, mevsim, ışık, renkler, giysiler, saç modelleri, eşyalar, "
+    "araçlar, mimari. Yüzler bulanık olabilir, yorum yapma. Yazı ya da isim görürsen yazma."
+)
+
+
+class ConsentError(Exception):
+    pass
+
+
+def _merge_tokens(mem_tokens: dict[str, str], new: dict[str, str]) -> None:
+    for k, v in new.items():
+        mem_tokens.setdefault(k, v)
+
+
+async def add_text(memory_id: str, text: str, person: Person | None) -> MemoryInput:
+    r = redact(text, person)
+    item = MemoryInput(
+        id=store.new_id(), kind="text", redacted_text=r.text, local_text=text, findings=r.findings
+    )
+    async with store.mutate(memory_id) as m:
+        m.inputs.append(item)
+        _merge_tokens(m.tokens, r.tokens)
+    return item
+
+
+async def _describe_images(memory_id: str, paths: list[Path], person: Person | None) -> str:
+    urls = [await client.upload(p) for p in paths]
+    out = await look(
+        memory_id,
+        urls,
+        VISION_PROMPT,
+        VISION_SYSTEM,
+        "Fotoğraftan dönem ipuçları",
+        person,
+        [p.name for p in paths],
+    )
+    return redact(out, person).text
+
+
+async def _transcribe(memory_id: str, audio: Path, person: Person | None) -> tuple[str, str]:
+    url = await client.upload(audio)
+    res = await client.call(
+        memory_id,
+        STT,
+        {"audio_url": url, "language": "tr", "task": "transcribe"},
+        "Ses kaydını yazıya dökme (onaylı)",
+        estimate("stt"),
+        person,
+        [audio.name],
+    )
+    raw = res.get("text", "").strip()
+    return raw, redact(raw, person).text
+
+
+async def add_file(
+    memory_id: str, kind: str, filename: str, data: bytes, person: Person | None
+) -> MemoryInput:
+    if kind in ("audio",) and not (person and person.consent.audio):
+        raise ConsentError("Ses kaydını işlemek için kişi kartında ses onayı gerekli.")
+
+    d = store.media_dir(memory_id)
+    d.mkdir(parents=True, exist_ok=True)
+    iid = store.new_id()
+    src = d / f"girdi_{iid}{Path(filename).suffix.lower() or '.bin'}"
+    src.write_bytes(data)
+    blur = not (person and person.consent.likeness)
+    item = MemoryInput(id=iid, kind=kind, file=store.media_url(src))  # type: ignore[arg-type]
+    notes: list[str] = []
+    texts: list[str] = []
+    local: list[str] = []
+
+    if kind == "image":
+        safe = d / f"temiz_{iid}.jpg"
+        faces = media.sanitize_image(src, safe, blur_faces=blur)
+        item.safe_file = store.media_url(safe)
+        notes.append(f"EXIF silindi, {faces} yüz bulanıklaştırıldı" if blur else "EXIF silindi")
+        desc = await _describe_images(memory_id, [safe], person)
+        texts.append(desc)
+        local.append(desc)
+
+    elif kind == "audio":
+        clean = d / f"temiz_{iid}.mp3"
+        if not media.clean_audio(src, clean):
+            raise ValueError("Ses okunamadı")
+        raw, red = await _transcribe(memory_id, clean, person)
+        notes.append("Meta veri silindi, ses yazıya döküldü")
+        texts.append(red)
+        local.append(raw)
+
+    elif kind == "video":
+        frames = media.extract_frames(src, d, 3)
+        safe_frames = []
+        faces = 0
+        for f in frames:
+            s = f.with_name("temiz_" + f.name)
+            faces += media.sanitize_image(f, s, blur_faces=blur)
+            safe_frames.append(s)
+        if safe_frames:
+            item.safe_file = store.media_url(safe_frames[0])
+            desc = await _describe_images(memory_id, safe_frames, person)
+            texts.append("Video kareleri: " + desc)
+            local.append("Video kareleri: " + desc)
+        notes.append(f"Video dışarı gönderilmedi; {len(safe_frames)} kare, {faces} yüz bulanık")
+        if person and person.consent.audio:
+            clean = d / f"temiz_{iid}.mp3"
+            if media.clean_audio(src, clean):
+                raw, red = await _transcribe(memory_id, clean, person)
+                texts.append("Videodaki konuşma: " + red)
+                local.append("Videodaki konuşma: " + raw)
+        else:
+            notes.append("Ses onayı yok, videodaki konuşma işlenmedi")
+
+    # Jetonlar ham metinden çıkar ki arayüz gerçek isimleri yerelde geri açabilsin
+    r = redact("\n".join(local), person)
+    item.redacted_text = r.text
+    item.local_text = "\n".join(local)
+    item.findings = r.findings
+    item.note = "; ".join(notes)
+    async with store.mutate(memory_id) as m:
+        m.inputs.append(item)
+        _merge_tokens(m.tokens, r.tokens)
+    return item

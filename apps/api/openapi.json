@@ -1,0 +1,1811 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Live Again API",
+    "description": "An\u0131 terapisi i\u00e7in r\u00fcyams\u0131 sentetik an\u0131lar. Hasta verisi yerelde kal\u0131r.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/config": {
+      "get": {
+        "summary": "Config",
+        "operationId": "config_api_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Config"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/persons": {
+      "get": {
+        "summary": "Persons",
+        "operationId": "persons_api_persons_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Person"
+                  },
+                  "type": "array",
+                  "title": "Response Persons Api Persons Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Person",
+        "operationId": "create_person_api_persons_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Person"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/persons/{pid}": {
+      "put": {
+        "summary": "Update Person",
+        "operationId": "update_person_api_persons__pid__put",
+        "parameters": [
+          {
+            "name": "pid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Pid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Person"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/persons/{pid}/redact-preview": {
+      "post": {
+        "summary": "Redact Preview",
+        "description": "Hi\u00e7bir \u015fey g\u00f6ndermeden, metnin d\u0131\u015far\u0131ya nas\u0131l gidece\u011fini g\u00f6sterir.",
+        "operationId": "redact_preview_api_persons__pid__redact_preview_post",
+        "parameters": [
+          {
+            "name": "pid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Pid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedactPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories": {
+      "get": {
+        "summary": "Memories",
+        "operationId": "memories_api_memories_get",
+        "parameters": [
+          {
+            "name": "person_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Person Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Memory"
+                  },
+                  "title": "Response Memories Api Memories Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Memory",
+        "operationId": "create_memory_api_memories_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoryCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories/{mid}": {
+      "get": {
+        "summary": "Get Memory",
+        "operationId": "get_memory_api_memories__mid__get",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories/{mid}/inputs/text": {
+      "post": {
+        "summary": "Add Text",
+        "operationId": "add_text_api_memories__mid__inputs_text_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryInput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories/{mid}/inputs/file": {
+      "post": {
+        "summary": "Add File",
+        "operationId": "add_file_api_memories__mid__inputs_file_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_file_api_memories__mid__inputs_file_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories/{mid}/card": {
+      "post": {
+        "summary": "Build Card",
+        "operationId": "build_card_api_memories__mid__card_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories/{mid}/drafts": {
+      "post": {
+        "summary": "Drafts",
+        "operationId": "drafts_api_memories__mid__drafts_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories/{mid}/refine": {
+      "post": {
+        "summary": "Refine",
+        "operationId": "refine_api_memories__mid__refine_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefineRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories/{mid}/select/{moment}": {
+      "post": {
+        "summary": "Select",
+        "operationId": "select_api_memories__mid__select__moment__post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          },
+          {
+            "name": "moment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Moment"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories/{mid}/animate": {
+      "post": {
+        "summary": "Animate",
+        "operationId": "animate_api_memories__mid__animate_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories/{mid}/film": {
+      "post": {
+        "summary": "Make Film",
+        "operationId": "make_film_api_memories__mid__film_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          },
+          {
+            "name": "music",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Music"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_add_file_api_memories__mid__inputs_file_post": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "file"
+        ],
+        "title": "Body_add_file_api_memories__mid__inputs_file_post"
+      },
+      "Config": {
+        "properties": {
+          "styles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Styles"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelInfo"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "type": "object",
+        "required": [
+          "styles",
+          "models"
+        ],
+        "title": "Config"
+      },
+      "Consent": {
+        "properties": {
+          "audio": {
+            "type": "boolean",
+            "title": "Audio",
+            "description": "Ses kayd\u0131 yaz\u0131ya d\u00f6k\u00fclmek i\u00e7in fal'a g\u00f6nderilebilir.",
+            "default": false
+          },
+          "likeness": {
+            "type": "boolean",
+            "title": "Likeness",
+            "description": "Foto\u011fraflardaki y\u00fczler bulan\u0131kla\u015ft\u0131r\u0131lmadan referans olarak kullan\u0131labilir.",
+            "default": false
+          },
+          "research": {
+            "type": "boolean",
+            "title": "Research",
+            "description": "Yer ve d\u00f6nem i\u00e7in web ara\u015ft\u0131rmas\u0131 yap\u0131labilir.",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "Consent"
+      },
+      "DraftRequest": {
+        "properties": {
+          "style": {
+            "type": "string",
+            "enum": [
+              "ruya",
+              "analog",
+              "suluboya"
+            ],
+            "title": "Style",
+            "default": "ruya"
+          },
+          "moment": {
+            "type": "integer",
+            "title": "Moment",
+            "default": 0
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "default": 4
+          }
+        },
+        "type": "object",
+        "title": "DraftRequest"
+      },
+      "Egress": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "title": "At"
+          },
+          "endpoint": {
+            "type": "string",
+            "title": "Endpoint"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "preview": {
+            "type": "string",
+            "title": "Preview",
+            "description": "G\u00f6nderilen i\u00e7eri\u011fin maskelenmi\u015f \u00f6zeti"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files",
+            "default": []
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "endpoint",
+          "purpose",
+          "preview"
+        ],
+        "title": "Egress"
+      },
+      "Film": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "default": ""
+          },
+          "remote_url": {
+            "type": "string",
+            "title": "Remote Url",
+            "default": ""
+          },
+          "narration_url": {
+            "type": "string",
+            "title": "Narration Url",
+            "default": ""
+          },
+          "music_url": {
+            "type": "string",
+            "title": "Music Url",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Film"
+      },
+      "Finding": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "count"
+        ],
+        "title": "Finding"
+      },
+      "GenImage": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "refine"
+            ],
+            "title": "Kind"
+          },
+          "moment": {
+            "type": "integer",
+            "title": "Moment",
+            "default": 0
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "feedback": {
+            "type": "string",
+            "title": "Feedback",
+            "default": ""
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "default": ""
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Yerel kopya (/media/...)"
+          },
+          "raw_url": {
+            "type": "string",
+            "title": "Raw Url",
+            "description": "R\u00fcya filtresi \u00f6ncesi ham \u00e7\u0131kt\u0131",
+            "default": ""
+          },
+          "remote_url": {
+            "type": "string",
+            "title": "Remote Url",
+            "default": ""
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "url"
+        ],
+        "title": "GenImage"
+      },
+      "GenVideo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "image_id": {
+            "type": "string",
+            "title": "Image Id"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "remote_url": {
+            "type": "string",
+            "title": "Remote Url",
+            "default": ""
+          },
+          "duration_ms": {
+            "type": "integer",
+            "title": "Duration Ms",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "image_id",
+          "url"
+        ],
+        "title": "GenVideo"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Job": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "running",
+              "done",
+              "error"
+            ],
+            "title": "Status",
+            "default": "idle"
+          },
+          "error": {
+            "type": "string",
+            "title": "Error",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Job"
+      },
+      "Memory": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "person_id": {
+            "type": "string",
+            "title": "Person Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "default": "Yeni an\u0131"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "ruya",
+              "analog",
+              "suluboya"
+            ],
+            "title": "Style",
+            "default": "ruya"
+          },
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryInput"
+            },
+            "type": "array",
+            "title": "Inputs",
+            "default": []
+          },
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "research": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Research"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/GenImage"
+            },
+            "type": "array",
+            "title": "Images",
+            "default": []
+          },
+          "selected": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Selected",
+            "description": "moment index -> se\u00e7ili g\u00f6rsel id",
+            "default": {}
+          },
+          "videos": {
+            "items": {
+              "$ref": "#/components/schemas/GenVideo"
+            },
+            "type": "array",
+            "title": "Videos",
+            "default": []
+          },
+          "film": {
+            "$ref": "#/components/schemas/Film",
+            "default": {
+              "url": "",
+              "remote_url": "",
+              "narration_url": "",
+              "music_url": ""
+            }
+          },
+          "egress": {
+            "items": {
+              "$ref": "#/components/schemas/Egress"
+            },
+            "type": "array",
+            "title": "Egress",
+            "default": []
+          },
+          "tokens": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Tokens",
+            "description": "Maske jetonu -> ger\u00e7ek de\u011fer. Sadece yerelde.",
+            "default": {}
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd",
+            "default": 0
+          },
+          "jobs": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Job"
+            },
+            "type": "object",
+            "title": "Jobs",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "person_id",
+          "created_at"
+        ],
+        "title": "Memory"
+      },
+      "MemoryCard": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "era_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Era Year"
+          },
+          "era_label": {
+            "type": "string",
+            "title": "Era Label",
+            "default": ""
+          },
+          "place": {
+            "type": "string",
+            "title": "Place",
+            "default": ""
+          },
+          "season": {
+            "type": "string",
+            "title": "Season",
+            "default": ""
+          },
+          "time_of_day": {
+            "type": "string",
+            "title": "Time Of Day",
+            "default": ""
+          },
+          "scene": {
+            "type": "string",
+            "title": "Scene",
+            "default": ""
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonSketch"
+            },
+            "type": "array",
+            "title": "People",
+            "default": []
+          },
+          "action": {
+            "type": "string",
+            "title": "Action",
+            "default": ""
+          },
+          "objects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Objects",
+            "default": []
+          },
+          "sensory": {
+            "$ref": "#/components/schemas/Sensory",
+            "default": {
+              "light": "",
+              "weather": "",
+              "sounds": "",
+              "smells": "",
+              "colors": ""
+            }
+          },
+          "emotion": {
+            "type": "string",
+            "title": "Emotion",
+            "default": ""
+          },
+          "moments": {
+            "items": {
+              "$ref": "#/components/schemas/Moment"
+            },
+            "type": "array",
+            "title": "Moments",
+            "default": []
+          },
+          "follow_up_questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Follow Up Questions",
+            "default": []
+          },
+          "search_queries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Search Queries",
+            "default": []
+          },
+          "narration": {
+            "type": "string",
+            "title": "Narration",
+            "default": ""
+          },
+          "music_en": {
+            "type": "string",
+            "title": "Music En",
+            "default": ""
+          },
+          "ambient_en": {
+            "type": "string",
+            "title": "Ambient En",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "MemoryCard"
+      },
+      "MemoryCreate": {
+        "properties": {
+          "person_id": {
+            "type": "string",
+            "title": "Person Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "default": "Yeni an\u0131"
+          }
+        },
+        "type": "object",
+        "required": [
+          "person_id"
+        ],
+        "title": "MemoryCreate"
+      },
+      "MemoryInput": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "image",
+              "audio",
+              "video"
+            ],
+            "title": "Kind"
+          },
+          "redacted_text": {
+            "type": "string",
+            "title": "Redacted Text",
+            "description": "D\u0131\u015far\u0131ya giden, maskelenmi\u015f metin.",
+            "default": ""
+          },
+          "local_text": {
+            "type": "string",
+            "title": "Local Text",
+            "description": "Maskeler geri a\u00e7\u0131lm\u0131\u015f hali; sadece yerelde g\u00f6sterilir.",
+            "default": ""
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File",
+            "description": "Yerel dosya yolu (/media alt\u0131nda)."
+          },
+          "safe_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safe File",
+            "description": "Y\u00fczleri bulan\u0131k, EXIF'siz kopya."
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "type": "array",
+            "title": "Findings",
+            "default": []
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "MemoryInput"
+      },
+      "ModelInfo": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "endpoint": {
+            "type": "string",
+            "title": "Endpoint"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          },
+          "price": {
+            "type": "string",
+            "title": "Price"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "endpoint",
+          "why",
+          "price"
+        ],
+        "title": "ModelInfo"
+      },
+      "Moment": {
+        "properties": {
+          "caption": {
+            "type": "string",
+            "title": "Caption",
+            "description": "T\u00fcrk\u00e7e k\u0131sa a\u00e7\u0131klama"
+          },
+          "visual_en": {
+            "type": "string",
+            "title": "Visual En",
+            "description": "G\u00f6rsel modeli i\u00e7in \u0130ngilizce sahne tarifi"
+          },
+          "motion_en": {
+            "type": "string",
+            "title": "Motion En",
+            "description": "Video i\u00e7in yava\u015f hareket tarifi",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "caption",
+          "visual_en"
+        ],
+        "title": "Moment"
+      },
+      "Person": {
+        "properties": {
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "birth_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Year"
+          },
+          "hometown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hometown",
+            "description": "\u015eehir d\u00fczeyinde. A\u00e7\u0131k adres yaz\u0131lmaz."
+          },
+          "relatives": {
+            "items": {
+              "$ref": "#/components/schemas/Relative"
+            },
+            "type": "array",
+            "title": "Relatives",
+            "default": []
+          },
+          "sensitive_terms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sensitive Terms",
+            "description": "Her zaman maskelenecek ek kelimeler (sokak ad\u0131, okul ad\u0131...).",
+            "default": []
+          },
+          "consent": {
+            "$ref": "#/components/schemas/Consent",
+            "default": {
+              "audio": false,
+              "likeness": false,
+              "research": true
+            }
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "display_name",
+          "id"
+        ],
+        "title": "Person"
+      },
+      "PersonIn": {
+        "properties": {
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "birth_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Year"
+          },
+          "hometown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hometown",
+            "description": "\u015eehir d\u00fczeyinde. A\u00e7\u0131k adres yaz\u0131lmaz."
+          },
+          "relatives": {
+            "items": {
+              "$ref": "#/components/schemas/Relative"
+            },
+            "type": "array",
+            "title": "Relatives",
+            "default": []
+          },
+          "sensitive_terms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sensitive Terms",
+            "description": "Her zaman maskelenecek ek kelimeler (sokak ad\u0131, okul ad\u0131...).",
+            "default": []
+          },
+          "consent": {
+            "$ref": "#/components/schemas/Consent",
+            "default": {
+              "audio": false,
+              "likeness": false,
+              "research": true
+            }
+          }
+        },
+        "type": "object",
+        "required": [
+          "display_name"
+        ],
+        "title": "PersonIn"
+      },
+      "PersonSketch": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "age": {
+            "type": "string",
+            "title": "Age",
+            "default": ""
+          },
+          "look": {
+            "type": "string",
+            "title": "Look",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "title": "PersonSketch"
+      },
+      "RedactPreview": {
+        "properties": {
+          "redacted_text": {
+            "type": "string",
+            "title": "Redacted Text"
+          },
+          "local_text": {
+            "type": "string",
+            "title": "Local Text"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "type": "array",
+            "title": "Findings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "redacted_text",
+          "local_text",
+          "findings"
+        ],
+        "title": "RedactPreview"
+      },
+      "RefineRequest": {
+        "properties": {
+          "image_id": {
+            "type": "string",
+            "title": "Image Id"
+          },
+          "feedback": {
+            "type": "string",
+            "title": "Feedback"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image_id",
+          "feedback"
+        ],
+        "title": "RefineRequest"
+      },
+      "Relative": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Ger\u00e7ek isim. D\u0131\u015far\u0131 g\u00f6nderilmez."
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "D\u0131\u015far\u0131ya giden kar\u015f\u0131l\u0131\u011f\u0131, \u00f6r. 'babas\u0131', 'e\u015fi', 'arkada\u015f\u0131'."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "role"
+        ],
+        "title": "Relative"
+      },
+      "Research": {
+        "properties": {
+          "queries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Queries",
+            "default": []
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
+          "era_notes_en": {
+            "type": "string",
+            "title": "Era Notes En",
+            "default": ""
+          },
+          "era_notes_tr": {
+            "type": "string",
+            "title": "Era Notes Tr",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Research"
+      },
+      "SelectRequest": {
+        "properties": {
+          "image_id": {
+            "type": "string",
+            "title": "Image Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image_id"
+        ],
+        "title": "SelectRequest"
+      },
+      "Sensory": {
+        "properties": {
+          "light": {
+            "type": "string",
+            "title": "Light",
+            "default": ""
+          },
+          "weather": {
+            "type": "string",
+            "title": "Weather",
+            "default": ""
+          },
+          "sounds": {
+            "type": "string",
+            "title": "Sounds",
+            "default": ""
+          },
+          "smells": {
+            "type": "string",
+            "title": "Smells",
+            "default": ""
+          },
+          "colors": {
+            "type": "string",
+            "title": "Colors",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Sensory"
+      },
+      "Source": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "extract": {
+            "type": "string",
+            "title": "Extract",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "url"
+        ],
+        "title": "Source"
+      },
+      "TextInput": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "TextInput"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

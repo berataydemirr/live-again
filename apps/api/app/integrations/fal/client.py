@@ -1,0 +1,90 @@
+"""fal çağrılarının tek kapısı. Her çağrı önce dışa veri kaydına yazılır, sonra gönderilir.
+
+- Metin alanları gönderilmeden önce `assert_clean` ile son kez taranır.
+- Yüklenecek dosya sadece `privacy.media` ile temizlenmiş kopya olabilir (çağıran garanti eder).
+- Her çıktı hemen indirilir; fal adresleri kalıcı değildir.
+"""
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+import fal_client
+import httpx
+
+from app.core import store
+from app.core.config import get_settings
+from app.integrations.fal.registry import Model
+from app.privacy.text import assert_clean
+from app.schemas.models import Egress, Person
+
+TEXT_KEYS = ("prompt", "system_prompt", "lyrics", "text")
+
+
+def _ensure_key() -> None:
+    key = get_settings().fal_key
+    if key and not os.environ.get("FAL_KEY"):
+        os.environ["FAL_KEY"] = key
+
+
+def _preview(args: dict[str, Any]) -> str:
+    def short(v: Any) -> Any:
+        if isinstance(v, str) and v.startswith("http"):
+            return "<dosya: " + v.rsplit("/", 1)[-1][:24] + ">"
+        if isinstance(v, list):
+            return [short(x) for x in v]
+        if isinstance(v, dict):
+            return {k: short(x) for k, x in v.items()}
+        return v
+
+    return json.dumps(short(args), ensure_ascii=False)[:1500]
+
+
+async def upload(path: Path) -> str:
+    _ensure_key()
+    return await fal_client.upload_file_async(path)
+
+
+async def call(
+    memory_id: str,
+    model: Model,
+    args: dict[str, Any],
+    purpose: str,
+    cost: float,
+    person: Person | None = None,
+    files: list[str] | None = None,
+) -> dict[str, Any]:
+    _ensure_key()
+    for k in TEXT_KEYS:
+        if isinstance(args.get(k), str):
+            assert_clean(args[k], person)
+
+    async with store.mutate(memory_id) as m:
+        m.egress.append(
+            Egress(
+                at=store.now(),
+                endpoint=model.endpoint,
+                purpose=purpose,
+                preview=_preview(args),
+                files=files or [],
+                cost_usd=round(cost, 4),
+            )
+        )
+        m.cost_usd = round(m.cost_usd + cost, 4)
+
+    result = await fal_client.subscribe_async(model.endpoint, arguments=args)
+    return dict(result)
+
+
+async def persist(url: str, memory_id: str, name: str) -> str:
+    """fal çıktısını yerel medya klasörüne indirir, /media adresini döndürür."""
+    d = store.media_dir(memory_id)
+    d.mkdir(parents=True, exist_ok=True)
+    ext = Path(url.split("?")[0]).suffix or ".bin"
+    path = d / f"{name}{ext}"
+    async with httpx.AsyncClient(timeout=120, follow_redirects=True) as c:
+        r = await c.get(url)
+        r.raise_for_status()
+        path.write_bytes(r.content)
+    return store.media_url(path)

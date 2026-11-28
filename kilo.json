@@ -1,0 +1,18 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "mcp": {
+    "semble": {
+      "type": "local",
+      "command": ["uvx", "--from", "semble[mcp]", "semble", "--content", "all"]
+    },
+    "fal-docs": {
+      "type": "remote",
+      "url": "https://fal.ai/docs/mcp"
+    },
+    "fal": {
+      "type": "remote",
+      "url": "https://mcp.fal.ai/mcp-relay",
+      "enabled": false
+    }
+  }
+}
