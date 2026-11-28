@@ -407,22 +407,27 @@ export default function Page() {
                       <Badge variant="secondary">işleniyor…</Badge>
                     )}
                   </div>
-                  <InterviewAudio
-                    key={mem.id}
-                    cloudAllowed={!!person?.consent.audio}
-                    busy={job("girdi") === "running"}
-                    onSubmit={async (file, speaker, local) => {
-                      const updated = await uploadInterview(
-                        mem.id,
-                        file,
-                        speaker,
-                        local
-                      )
-                      setMem((current) =>
-                        current?.id === updated.id ? updated : current
-                      )
-                    }}
-                  />
+                  <details className="rounded-xl border bg-muted/30 px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-medium">
+                      Sesle anlat (isteğe bağlı)
+                    </summary>
+                    <InterviewAudio
+                      key={mem.id}
+                      cloudAllowed={!!person?.consent.audio}
+                      busy={job("girdi") === "running"}
+                      onSubmit={async (file, speaker, local) => {
+                        const updated = await uploadInterview(
+                          mem.id,
+                          file,
+                          speaker,
+                          local
+                        )
+                        setMem((current) =>
+                          current?.id === updated.id ? updated : current
+                        )
+                      }}
+                    />
+                  </details>
                   {mem.jobs?.girdi?.status === "error" && (
                     <p role="alert" className="text-destructive">
                       {mem.jobs.girdi.error}
@@ -536,8 +541,29 @@ export default function Page() {
                   <StepTitle n={2}>Anı kartı</StepTitle>
                   <Button
                     size="sm"
-                    disabled={!mem.inputs.length || job("kart") === "running"}
-                    onClick={() => act("card")}
+                    disabled={
+                      (!mem.inputs.length && !text.trim()) ||
+                      job("kart") === "running"
+                    }
+                    title={
+                      !mem.inputs.length && !text.trim()
+                        ? "Önce yukarıya anıyı yazın"
+                        : undefined
+                    }
+                    onClick={() =>
+                      run(async () => {
+                        // Kutuda eklenmemiş metin varsa önce onu ekle
+                        if (text.trim()) {
+                          await post(`/api/memories/${mem.id}/inputs/text`, {
+                            text,
+                          })
+                          setText("")
+                        }
+                        setMem(
+                          await post<Memory>(`/api/memories/${mem.id}/card`)
+                        )
+                      })
+                    }
                   >
                     {job("kart") === "running"
                       ? "Hazırlanıyor…"
@@ -589,59 +615,61 @@ export default function Page() {
                 )}
               </Card>
 
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between">
-                  <CardTitle className="text-base">
-                    Ortam sesi (görselsiz)
-                  </CardTitle>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={
-                      (!mem.inputs.length && !card) ||
-                      job("ortam_sesi") === "running"
-                    }
-                    onClick={() =>
-                      act("ambient", { duration: 15, muffled: true })
-                    }
-                  >
-                    {job("ortam_sesi") === "running"
-                      ? "Üretiliyor…"
-                      : "Ortam sesi üret"}
-                  </Button>
-                </CardHeader>
-                {(mem.ambient_sounds?.length ?? 0) > 0 && (
-                  <CardContent className="flex flex-col gap-3 text-sm">
-                    {mem.ambient_sounds?.map((s) => (
-                      <div
-                        key={s.id}
-                        className="flex flex-col gap-1.5 rounded-md bg-muted/40 p-3"
-                      >
-                        {s.description_tr && (
-                          <div className="text-xs font-medium">
-                            {s.description_tr}
-                          </div>
-                        )}
-                        <audio
-                          src={media(s.url)}
-                          controls
-                          loop
-                          className="w-full"
-                        />
-                        {(s.layers?.length ?? 0) > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {s.layers?.map((layer) => (
-                              <Badge key={layer} variant="outline">
-                                {layer}
-                              </Badge>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </CardContent>
-                )}
-              </Card>
+              {card && (
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between">
+                    <CardTitle className="text-base">
+                      Ortam sesi (görselsiz)
+                    </CardTitle>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={
+                        (!mem.inputs.length && !card) ||
+                        job("ortam_sesi") === "running"
+                      }
+                      onClick={() =>
+                        act("ambient", { duration: 15, muffled: true })
+                      }
+                    >
+                      {job("ortam_sesi") === "running"
+                        ? "Üretiliyor…"
+                        : "Ortam sesi üret"}
+                    </Button>
+                  </CardHeader>
+                  {(mem.ambient_sounds?.length ?? 0) > 0 && (
+                    <CardContent className="flex flex-col gap-3 text-sm">
+                      {mem.ambient_sounds?.map((s) => (
+                        <div
+                          key={s.id}
+                          className="flex flex-col gap-1.5 rounded-md bg-muted/40 p-3"
+                        >
+                          {s.description_tr && (
+                            <div className="text-xs font-medium">
+                              {s.description_tr}
+                            </div>
+                          )}
+                          <audio
+                            src={media(s.url)}
+                            controls
+                            loop
+                            className="w-full"
+                          />
+                          {(s.layers?.length ?? 0) > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {s.layers?.map((layer) => (
+                                <Badge key={layer} variant="outline">
+                                  {layer}
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </CardContent>
+                  )}
+                </Card>
+              )}
 
               {card && (
                 <Card>
