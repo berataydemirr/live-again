@@ -13,10 +13,10 @@ from app.schemas.models import MemoryCard, Research
 
 STYLES: dict[str, str] = {
     "ruya": (
-        "dreamlike synthetic memory, soft focus, hazy glowing light with gentle bloom and halation, "
-        "faded warm colors, fine film grain, edges dissolving into soft mist, shallow depth of field, "
-        "faces soft and indistinct, impressionistic details, quiet and nostalgic, "
-        "like a half-remembered moment"
+        "warm nostalgic 35mm cinema memory, natural crisp textures on objects and architecture, "
+        "golden-hour gentle bloom and halation, subtly faded warm film palette, fine organic film grain, "
+        "gentle background depth of field, faces soft and indistinct, quiet and nostalgic, "
+        "like a cherished remembered moment"
     ),
     "analog": (
         "authentic amateur photograph from the period, {stock}, soft optical focus, slight motion "
@@ -162,9 +162,10 @@ def motion_prompt(
         extra.append(f"Motion direction: {motion_hint.strip()}.")
     suffix = (" " + " ".join(extra)) if extra else ""
     return detoken(
-        f"First-person POV through the viewer's own eyes: {base}. Continuous slow fluid dreamlike "
-        "motion, gentle floating drift and soft optical parallax, light shimmers and breathes through "
-        "warm atmospheric haze, subtle natural flow in water, foliage and fabric with delicate motion "
-        "blur. Faces remain soft and indistinct throughout; image stays hazy and nostalgic like a "
-        f"fading memory. No sudden cuts, camera never turns to reveal the viewer, no new people, no text.{suffix}"
+        f"First-person POV through the viewer's own eyes: {base}. Continuous slow fluid nostalgic "
+        "35mm cinema motion, gentle floating drift and soft optical parallax, warm golden light "
+        "shimmering naturally, crisp period textures on objects and architecture with gentle "
+        "background depth of field, subtle natural flow in water, foliage and fabric. Faces remain "
+        "soft and indistinct throughout without harsh distortion. No sudden cuts, camera never turns "
+        f"to reveal the viewer, no new people, no text.{suffix}"
     )[:2000]

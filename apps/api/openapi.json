@@ -1557,7 +1557,7 @@
             "type": "boolean",
             "title": "Likeness",
             "description": "Foto\u011fraflardaki y\u00fczler bulan\u0131kla\u015ft\u0131r\u0131lmadan referans olarak kullan\u0131labilir.",
-            "default": false
+            "default": true
           },
           "research": {
             "type": "boolean",
@@ -2688,7 +2688,7 @@
             "$ref": "#/components/schemas/Consent",
             "default": {
               "audio": false,
-              "likeness": false,
+              "likeness": true,
               "research": true
             }
           },
@@ -2754,7 +2754,7 @@
             "$ref": "#/components/schemas/Consent",
             "default": {
               "audio": false,
-              "likeness": false,
+              "likeness": true,
               "research": true
             }
           }

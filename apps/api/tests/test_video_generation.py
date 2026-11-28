@@ -114,8 +114,8 @@ def test_motion_prompt_flux_lineage_and_kvkk(env: tuple[Person, Memory]) -> None
 
 
 def test_dream_soften_video_flux_and_external_audio_mux(tmp_path: Path) -> None:
-    assert dream._flux_vf("ruya", "medium") == "vignette=angle=PI/6"
-    assert dream._flux_vf("ruya", "heavy") == "gblur=sigma=0.6,vignette=angle=PI/5"
+    assert dream._flux_vf("ruya", "medium") == ""
+    assert dream._flux_vf("ruya", "heavy") == "vignette=angle=PI/7"
     assert dream._flux_vf("ruya", "light") == ""
     assert dream._flux_vf("analog", "heavy") == ""
 

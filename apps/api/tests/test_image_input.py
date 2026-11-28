@@ -151,6 +151,19 @@ async def test_ingest_image_privacy_caption_and_live_consent(
     assert "Güzelyalı Sokak" not in item.redacted_text
     assert item.findings
 
+    # Default Consent().likeness is True -> no face blur on new person by default.
+    p_default = store.save_person(Person(id="p_def", display_name="Veli"))
+    item_def = await image_input.ingest_image(
+        "m1",
+        "def.jpg",
+        _make_image_bytes("JPEG", (200, 100)),
+        p_default,
+        caption="Sahil fotoğrafı",
+    )
+    assert item_def.image_meta is not None
+    assert item_def.image_meta.blur_applied is False
+    assert item_def.image_meta.exif_stripped is True
+
     # After persisting likeness=True, blur_applied becomes False.
     store.save_person(p)
     item2 = await image_input.ingest_image(

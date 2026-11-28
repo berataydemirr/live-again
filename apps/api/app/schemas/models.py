@@ -28,7 +28,7 @@ class Consent(BaseModel):
         default=False, description="Ses kaydı yazıya dökülmek için fal'a gönderilebilir."
     )
     likeness: bool = Field(
-        default=False,
+        default=True,
         description="Fotoğraflardaki yüzler bulanıklaştırılmadan referans olarak kullanılabilir.",
     )
     research: bool = Field(

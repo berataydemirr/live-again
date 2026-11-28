@@ -67,15 +67,40 @@ def sanitize_image(src: Path, dst: Path, blur_faces: bool = True) -> int:
     arr = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
     n = 0
     if blur_faces:
+        h_img, w_img = arr.shape[:2]
         for x, y, w, h in _faces(arr):
-            pad = int(0.25 * max(w, h))
+            pad = max(10, int(0.40 * max(w, h)))
             x0, y0 = max(0, x - pad), max(0, y - pad)
-            x1, y1 = min(arr.shape[1], x + w + pad), min(arr.shape[0], y + h + pad)
-            roi = arr[y0:y1, x0:x1]
-            if roi.size == 0:
+            x1, y1 = min(w_img, x + w + pad), min(h_img, y + h + pad)
+            rw, rh = x1 - x0, y1 - y0
+            if rw < 4 or rh < 4:
                 continue
+            roi = arr[y0:y1, x0:x1]
             k = max(31, (max(w, h) // 2) | 1)
-            arr[y0:y1, x0:x1] = cv2.GaussianBlur(roi, (k, k), 0)
+            blurred = cv2.GaussianBlur(roi, (k, k), 0)
+
+            mask = np.zeros((rh, rw), dtype=np.float32)
+            cv2.ellipse(
+                mask,
+                (rw // 2, rh // 2),
+                (max(2, int(rw * 0.34)), max(2, int(rh * 0.36))),
+                0,
+                0,
+                360,
+                1.0,
+                -1,
+            )
+            m_sigma = max(4.0, 0.14 * min(rw, rh))
+            mask = cv2.GaussianBlur(mask, (0, 0), sigmaX=m_sigma, sigmaY=m_sigma)
+            wy = np.hanning(rh).astype(np.float32) ** 0.5
+            wx = np.hanning(rw).astype(np.float32) ** 0.5
+            mask *= wy[:, None] * wx[None, :]
+            m_max = float(mask.max())
+            if m_max > 0:
+                mask /= m_max
+            mask_3 = mask[..., None]
+            blended = roi.astype(np.float32) * (1.0 - mask_3) + blurred.astype(np.float32) * mask_3
+            arr[y0:y1, x0:x1] = np.clip(blended, 0, 255).astype(np.uint8)
             n += 1
     # Yeni dosya, EXIF olmadan
     Image.fromarray(cv2.cvtColor(arr, cv2.COLOR_BGR2RGB)).save(dst, "JPEG", quality=88)

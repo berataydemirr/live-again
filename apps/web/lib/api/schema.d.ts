@@ -590,7 +590,7 @@ export interface components {
       /**
        * Likeness
        * @description Fotoğraflardaki yüzler bulanıklaştırılmadan referans olarak kullanılabilir.
-       * @default false
+       * @default true
        */
       likeness: boolean
       /**
@@ -1281,7 +1281,7 @@ export interface components {
       /**
        * @default {
        *       "audio": false,
-       *       "likeness": false,
+       *       "likeness": true,
        *       "research": true
        *     }
        */
@@ -1314,7 +1314,7 @@ export interface components {
       /**
        * @default {
        *       "audio": false,
-       *       "likeness": false,
+       *       "likeness": true,
        *       "research": true
        *     }
        */
