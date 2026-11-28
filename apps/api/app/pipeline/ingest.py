@@ -105,11 +105,12 @@ async def add_file(
     person: Person | None,
     audio_mode: AudioMode = "auto",
     speaker: Speaker = "narrator",
+    caption: str = "",
     *,
     input_id: str | None = None,
 ) -> MemoryInput:
     if kind == "image":
-        return await image_input.ingest_image(memory_id, filename, data, person)
+        return await image_input.ingest_image(memory_id, filename, data, person, caption=caption)
 
     if kind == "audio" and (not person or (audio_mode != "local" and not person.consent.audio)):
         raise ConsentError("Yerel dökümü seçin veya ses gönderimine onay verin.")

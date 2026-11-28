@@ -1282,6 +1282,11 @@
             ],
             "title": "Speaker",
             "default": "narrator"
+          },
+          "caption": {
+            "type": "string",
+            "title": "Caption",
+            "default": ""
           }
         },
         "type": "object",
@@ -1300,6 +1305,20 @@
             },
             "type": "array",
             "title": "Files"
+          },
+          "captions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captions"
           },
           "caption": {
             "type": "string",

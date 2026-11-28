@@ -447,10 +447,12 @@ export default function Page() {
                     key={`img-${mem.id}`}
                     likenessAllowed={!!person?.consent.likeness}
                     busy={job("girdi") === "running"}
-                    onSubmit={async (files, caption, role) => {
+                    onSubmit={async (items, role) => {
                       const fd = new FormData()
-                      files.forEach((f) => fd.append("files", f))
-                      fd.append("caption", caption)
+                      items.forEach((item) => {
+                        fd.append("files", item.file)
+                        fd.append("captions", item.caption)
+                      })
                       fd.append("image_role", role)
                       const updated = await post<Memory>(
                         `/api/memories/${mem.id}/inputs/images`,
@@ -822,6 +824,11 @@ export default function Page() {
                                     alt=""
                                     className="h-12 w-16 rounded object-cover"
                                   />
+                                  {ref.caption_local && (
+                                    <div className="max-w-16 truncate px-0.5 pt-0.5 text-[10px] text-muted-foreground">
+                                      {ref.caption_local}
+                                    </div>
+                                  )}
                                 </button>
                               )
                             })}

@@ -474,11 +474,18 @@ export interface components {
        * @enum {string}
        */
       speaker: "narrator" | "facilitator"
+      /**
+       * Caption
+       * @default
+       */
+      caption: string
     }
     /** Body_add_images_api_memories__mid__inputs_images_post */
     Body_add_images_api_memories__mid__inputs_images_post: {
       /** Files */
       files: string[]
+      /** Captions */
+      captions?: string[] | null
       /**
        * Caption
        * @default

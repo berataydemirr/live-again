@@ -7,6 +7,11 @@ import { Input } from "@workspace/ui/components/input"
 
 export type ImageRole = "atmosphere" | "place" | "person" | "object"
 
+export type StagedImageUpload = {
+  file: File
+  caption: string
+}
+
 const MAX_FILES = 6
 const MAX_BYTES = 15 * 1024 * 1024
 const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|bmp|tiff?)$/i
@@ -22,6 +27,7 @@ type StagedFile = {
   id: string
   file: File
   previewUrl: string
+  caption: string
 }
 
 function formatBytes(bytes: number): string {
@@ -41,11 +47,10 @@ export function ImageInputs({
 }: {
   likenessAllowed: boolean
   busy: boolean
-  onSubmit: (files: File[], caption: string, role: ImageRole) => Promise<void>
+  onSubmit: (items: StagedImageUpload[], role: ImageRole) => Promise<void>
 }) {
   const [staged, setStaged] = useState<StagedFile[]>([])
   const [role, setRole] = useState<ImageRole>("atmosphere")
-  const [caption, setCaption] = useState("")
   const [dragging, setDragging] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState("")
@@ -85,6 +90,7 @@ export function ImageInputs({
         id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2, 7)}`,
         file,
         previewUrl: URL.createObjectURL(file),
+        caption: "",
       })
     }
 
@@ -102,6 +108,13 @@ export function ImageInputs({
     })
   }
 
+  function updateCaption(id: string, caption: string) {
+    setError("")
+    setStaged((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, caption } : item))
+    )
+  }
+
   function removeStaged(id: string) {
     setStaged((prev) => {
       const target = prev.find((item) => item.id === id)
@@ -110,21 +123,25 @@ export function ImageInputs({
     })
   }
 
+  const missingCaptions = staged.some((s) => !s.caption.trim())
+
   async function submit() {
     if (!staged.length || busy || sending) return
+    if (missingCaptions) {
+      setError('Her fotoğraf için kısa bir açıklama yazın (ör. "Arkadaşım Mehmet").')
+      return
+    }
     setError("")
     setSending(true)
     try {
       await onSubmit(
-        staged.map((s) => s.file),
-        caption.trim(),
+        staged.map((s) => ({ file: s.file, caption: s.caption.trim() })),
         role
       )
       setStaged((prev) => {
         prev.forEach((s) => URL.revokeObjectURL(s.previewUrl))
         return []
       })
-      setCaption("")
       if (inputRef.current) inputRef.current.value = ""
     } catch (e) {
       setError(e instanceof Error ? e.message : "Fotoğraflar yüklenemedi")
@@ -183,66 +200,70 @@ export function ImageInputs({
       </div>
 
       {staged.length > 0 && (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
           {staged.map((s) => (
             <div
               key={s.id}
-              className="relative flex flex-col gap-1 overflow-hidden rounded-md border bg-background p-1.5"
+              className="relative flex flex-col gap-1.5 overflow-hidden rounded-md border bg-background p-2"
             >
               <img
                 src={s.previewUrl}
                 alt={s.file.name}
-                className="aspect-square w-full rounded object-cover"
+                className="aspect-video w-full rounded object-cover"
               />
               <button
                 type="button"
                 aria-label={`${s.file.name} kaldır`}
                 disabled={disabled}
                 onClick={() => removeStaged(s.id)}
-                className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-xs font-semibold shadow hover:bg-destructive hover:text-destructive-foreground"
+                className="absolute top-3 right-3 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-xs font-semibold shadow hover:bg-destructive hover:text-destructive-foreground"
               >
                 ×
               </button>
-              <div className="truncate text-[11px] font-medium" title={s.file.name}>
-                {s.file.name}
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="truncate font-medium" title={s.file.name}>
+                  {s.file.name}
+                </span>
+                <span className="shrink-0 text-[10px] text-muted-foreground">
+                  {formatBytes(s.file.size)}
+                </span>
               </div>
-              <div className="text-[10px] text-muted-foreground">
-                {formatBytes(s.file.size)}
-              </div>
+              <Input
+                value={s.caption}
+                disabled={disabled}
+                aria-label={`${s.file.name} açıklaması`}
+                onChange={(e) => updateCaption(s.id, e.target.value)}
+                placeholder='Açıklama (zorunlu): ör. "Arkadaşım Mehmet"'
+                className={
+                  s.caption.trim() ? "h-8 text-xs" : "h-8 border-amber-500/60 text-xs"
+                }
+              />
             </div>
           ))}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs text-muted-foreground">Fotoğraf rolü:</span>
-        {(Object.entries(IMAGE_ROLE_LABELS) as [ImageRole, string][]).map(
-          ([key, label]) => (
-            <Button
-              key={key}
-              type="button"
-              size="sm"
-              variant={role === key ? "secondary" : "ghost"}
-              disabled={disabled}
-              onClick={() => setRole(key)}
-            >
-              {label}
-            </Button>
-          )
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          value={caption}
-          disabled={disabled}
-          onChange={(e) => setCaption(e.target.value)}
-          placeholder="Fotoğraf notu (isteğe bağlı): ör. 1982 yazı, evin balkonu…"
-          className="min-w-56 flex-1"
-        />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs text-muted-foreground">Fotoğraf rolü:</span>
+          {(Object.entries(IMAGE_ROLE_LABELS) as [ImageRole, string][]).map(
+            ([key, label]) => (
+              <Button
+                key={key}
+                type="button"
+                size="sm"
+                variant={role === key ? "secondary" : "ghost"}
+                disabled={disabled}
+                onClick={() => setRole(key)}
+              >
+                {label}
+              </Button>
+            )
+          )}
+        </div>
         <Button
           type="button"
-          disabled={disabled || staged.length === 0}
+          disabled={disabled || staged.length === 0 || missingCaptions}
           onClick={submit}
         >
           {sending
@@ -250,6 +271,12 @@ export function ImageInputs({
             : `Fotoğrafları ekle${staged.length > 0 ? ` (${staged.length})` : ""}`}
         </Button>
       </div>
+
+      {staged.length > 0 && missingCaptions && (
+        <p className="text-xs text-amber-600 dark:text-amber-400">
+          Her fotoğraf için kısa bir açıklama yazın (ör. &quot;Arkadaşım Mehmet&quot;).
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <Badge variant="outline">

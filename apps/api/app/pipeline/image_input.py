@@ -88,7 +88,45 @@ def validate_image_bytes(data: bytes, filename: str = "image") -> tuple[int, int
         ) from exc
 
 
-def validate_image_batch(files: list[tuple[str, bytes]]) -> list[tuple[int, int, str]]:
+def validate_image_caption(caption: str, filename: str = "image") -> str:
+    """Validate that a non-empty description is provided for an image input."""
+    clean = caption.strip()
+    if not clean:
+        raise ImageValidationError(
+            f"Her fotoğraf için kısa bir açıklama gerekli ({filename}), ör. 'Arkadaşım Mehmet'.",
+            status_code=400,
+        )
+    return clean
+
+
+def resolve_batch_captions(
+    files: list[tuple[str, bytes]],
+    captions: list[str] | None,
+    fallback_caption: str = "",
+) -> list[str]:
+    """Resolve and validate per-file captions for a batch upload."""
+    if captions is not None and len(captions) > 0:
+        if len(captions) != len(files):
+            raise ImageValidationError(
+                "Her fotoğraf için bir açıklama girilmelidir.",
+                status_code=400,
+            )
+        return [
+            validate_image_caption(cap, name)
+            for (name, _), cap in zip(files, captions, strict=True)
+        ]
+    if fallback_caption.strip():
+        return [validate_image_caption(fallback_caption, name) for name, _ in files]
+    raise ImageValidationError(
+        "Her fotoğraf için kısa bir açıklama gerekli (ör. 'Arkadaşım Mehmet').",
+        status_code=400,
+    )
+
+
+def validate_image_batch(
+    files: list[tuple[str, bytes]],
+    captions: list[str] | None = None,
+) -> list[tuple[int, int, str]]:
     """Validate a batch of `(filename, bytes)` uploads before starting any background job."""
     if not files:
         raise ImageValidationError("En az bir fotoğraf seçin.", status_code=400)
@@ -97,7 +135,16 @@ def validate_image_batch(files: list[tuple[str, bytes]]) -> list[tuple[int, int,
             f"Tek seferde en fazla {MAX_IMAGE_BATCH} fotoğraf yüklenebilir.",
             status_code=400,
         )
-    return [validate_image_bytes(data, name) for name, data in files]
+    dims = [validate_image_bytes(data, name) for name, data in files]
+    if captions is not None:
+        if len(captions) != len(files):
+            raise ImageValidationError(
+                "Her fotoğraf için bir açıklama girilmelidir.",
+                status_code=400,
+            )
+        for (name, _), cap in zip(files, captions, strict=True):
+            validate_image_caption(cap, name)
+    return dims
 
 
 def build_vision_prompt(role: ImageRole, caption_redacted: str = "") -> str:
@@ -135,6 +182,7 @@ async def ingest_image(
 ) -> MemoryInput:
     """Validate, locally sanitize, analyze via vision model, redact, and persist a single image."""
     validate_image_bytes(data, filename)
+    clean_caption = validate_image_caption(caption, filename)
 
     d = store.media_dir(memory_id)
     d.mkdir(parents=True, exist_ok=True)
@@ -154,9 +202,8 @@ async def ingest_image(
             safe, memory_id, "Temizlenmiş fotoğraf arşivi"
         ) or store.media_url(safe)
 
-        clean_caption = caption.strip()
-        cap_r = redact(clean_caption, person) if clean_caption else None
-        cap_redacted = cap_r.text if cap_r else ""
+        cap_r = redact(clean_caption, person)
+        cap_redacted = cap_r.text
 
         fal_url = await client.upload(safe)
         vision_out = await look(
@@ -169,10 +216,7 @@ async def ingest_image(
             [safe.name],
         )
 
-        if clean_caption:
-            local_combined = f"Aile notu: {clean_caption}\n{vision_out}"
-        else:
-            local_combined = vision_out
+        local_combined = f"Aile notu: {clean_caption}\n{vision_out}"
 
         r = redact(local_combined, person)
         note = f"EXIF silindi, {faces} yüz bulanıklaştırıldı" if blur else "EXIF silindi"
@@ -214,19 +258,21 @@ async def ingest_images(
     files: list[tuple[str, bytes]],
     person: Person | None,
     *,
+    captions: list[str] | None = None,
     caption: str = "",
     image_role: ImageRole = "atmosphere",
 ) -> list[MemoryInput]:
-    """Validate and sequentially ingest a batch of images."""
-    validate_image_batch(files)
+    """Validate and sequentially ingest a batch of images with per-image descriptions."""
+    resolved_captions = resolve_batch_captions(files, captions, caption)
+    validate_image_batch(files, resolved_captions)
     items: list[MemoryInput] = []
-    for filename, data in files:
+    for (filename, data), cap in zip(files, resolved_captions, strict=True):
         item = await ingest_image(
             memory_id,
             filename,
             data,
             person,
-            caption=caption,
+            caption=cap,
             image_role=image_role,
         )
         items.append(item)
@@ -265,6 +311,18 @@ def resolve_reference_images(
     return [video_ref] if video_ref else []
 
 
+def _ref_summary(refs: list[MemoryInput]) -> str:
+    notes = []
+    for idx, r in enumerate(refs, start=1):
+        role = r.image_role or "atmosphere"
+        cap = r.caption_redacted.strip()
+        if cap:
+            notes.append(f"Ref {idx} ({role}: {cap})")
+        else:
+            notes.append(f"Ref {idx} ({role})")
+    return "; ".join(notes)
+
+
 def build_draft_ref_prompt(refs: list[MemoryInput], base_prompt: str) -> str:
     """Build a role-aware prompt for generating a reference-guided draft."""
     roles = [_ROLE_EN.get(r.image_role or "atmosphere", _ROLE_EN["atmosphere"]) for r in refs]
@@ -272,8 +330,11 @@ def build_draft_ref_prompt(refs: list[MemoryInput], base_prompt: str) -> str:
     any_blurred = any(r.image_meta is None or r.image_meta.blur_applied for r in refs)
     face_note = " Keep faces soft and non-photorealistic." if any_blurred else ""
     focus = "; ".join(unique_roles)
+    summary = _ref_summary(refs)
+    desc_part = f" Reference labels: {summary}." if summary else ""
     return (
-        f"Use the reference photo(s) only for {focus}.{face_note} Create a new scene: {base_prompt}"
+        f"Use the reference photo(s) only for {focus}.{desc_part}{face_note} "
+        f"Create a new scene: {base_prompt}"
     )[:3500]
 
 
@@ -282,9 +343,11 @@ def build_refine_ref_suffix(refs: list[MemoryInput]) -> str:
     roles = [_ROLE_EN.get(r.image_role or "atmosphere", _ROLE_EN["atmosphere"]) for r in refs]
     unique_roles = list(dict.fromkeys(roles))
     focus = "; ".join(unique_roles)
+    summary = _ref_summary(refs)
+    desc_part = f" ({summary})" if summary else ""
     return (
         f" Image 1 is the current scene to edit; Images 2..{len(refs) + 1} are family reference "
-        f"photo(s) for {focus}. Apply only the requested change while keeping unaffected parts of Image 1 intact."
+        f"photo(s) for {focus}{desc_part}. Apply only the requested change while keeping unaffected parts of Image 1 intact."
     )
 
 

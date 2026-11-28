@@ -71,7 +71,31 @@ def test_validate_image_bytes_rejects_unsupported_format(monkeypatch: pytest.Mon
     assert exc.value.status_code == 415
 
 
-def test_validate_image_batch_limits() -> None:
+def test_validate_image_caption_and_batch_limits() -> None:
+    assert image_input.validate_image_caption("  Arkadaşım Mehmet  ", "a.jpg") == "Arkadaşım Mehmet"
+
+    with pytest.raises(image_input.ImageValidationError) as blank_cap:
+        image_input.validate_image_caption("   ", "a.jpg")
+    assert blank_cap.value.status_code == 400
+
+    files = [("a.jpg", _make_image_bytes()), ("b.jpg", _make_image_bytes())]
+    assert image_input.resolve_batch_captions(files, ["Arkadaşım Mehmet", "Sahil"], "") == [
+        "Arkadaşım Mehmet",
+        "Sahil",
+    ]
+    assert image_input.resolve_batch_captions(files, None, "Ortak not") == [
+        "Ortak not",
+        "Ortak not",
+    ]
+
+    with pytest.raises(image_input.ImageValidationError) as missing_cap:
+        image_input.resolve_batch_captions(files, None, "")
+    assert missing_cap.value.status_code == 400
+
+    with pytest.raises(image_input.ImageValidationError) as mismatch_cap:
+        image_input.resolve_batch_captions(files, ["Tek"], "")
+    assert mismatch_cap.value.status_code == 400
+
     with pytest.raises(image_input.ImageValidationError) as empty_exc:
         image_input.validate_image_batch([])
     assert empty_exc.value.status_code == 400
@@ -134,6 +158,7 @@ async def test_ingest_image_privacy_caption_and_live_consent(
         "eski2.jpg",
         _make_image_bytes("JPEG", (200, 100)),
         p,
+        caption="Arkadaşım",
         image_role="person",
     )
     assert item2.image_meta is not None and item2.image_meta.blur_applied is False
@@ -150,7 +175,9 @@ async def test_ingest_image_cleans_files_on_failure(
     monkeypatch.setattr(image_input, "look", AsyncMock(side_effect=RuntimeError("vision down")))
 
     with pytest.raises(RuntimeError, match="vision down"):
-        await image_input.ingest_image("m1", "fail.jpg", _make_image_bytes(), p)
+        await image_input.ingest_image(
+            "m1", "fail.jpg", _make_image_bytes(), p, caption="Balkon fotoğrafı"
+        )
 
     assert not list(store.media_dir("m1").iterdir())
     saved = store.get_memory("m1")
@@ -171,10 +198,13 @@ async def test_ingest_images_batch_and_delete_input(
         "m1",
         [("one.jpg", _make_image_bytes()), ("two.png", _make_image_bytes("PNG"))],
         p,
-        caption="Yaz tatili",
+        captions=["Arkadaşım Mehmet", "Kadıköy balkon"],
         image_role="atmosphere",
     )
     assert len(items) == 2
+    assert items[0].caption_local == "Arkadaşım Mehmet"
+    assert "Mehmet" not in items[0].caption_redacted
+    assert items[1].caption_local == "Kadıköy balkon"
     saved = store.get_memory("m1")
     assert saved and len(saved.inputs) == 2
 
@@ -213,12 +243,14 @@ async def test_drafts_and_refine_reference_selection(
             kind="image",
             safe_file=store.media_url(ref1),
             image_role="place",
+            caption_redacted="Kadıköy iskelesi",
         ),
         MemoryInput(
             id="in2",
             kind="image",
             safe_file=store.media_url(ref2),
             image_role="object",
+            caption_redacted="Kahverengi çanta",
         ),
     ]
     m.images = [
@@ -230,6 +262,9 @@ async def test_drafts_and_refine_reference_selection(
         )
     ]
     store.save_memory(m)
+
+    assert_clean(image_input.build_draft_ref_prompt(m.inputs, "1982 seafront"), p)
+    assert_clean(image_input.build_refine_ref_suffix(m.inputs), p)
 
     calls: list[tuple[str, dict]] = []
 
@@ -260,13 +295,14 @@ async def test_drafts_and_refine_reference_selection(
     )
     assert len(calls) == 1
 
-    # 2. drafts with ref_input_ids=["in2"] passes only ref2
+    # 2. drafts with ref_input_ids=["in2"] passes only ref2 and includes its label
     calls.clear()
     await visuals.drafts(
         "m1", 0, "ruya", 2, p, check_anachronisms=False, with_ambient=False, ref_input_ids=["in2"]
     )
     assert len(calls) == 2
     assert calls[1][1]["image_urls"] == ["https://fal.invalid/temiz_r2.jpg"]
+    assert "Kahverengi çanta" in calls[1][1]["prompt"]
 
     # 3. refine with ref_input_ids=None sends only src image
     calls.clear()
@@ -275,7 +311,7 @@ async def test_drafts_and_refine_reference_selection(
     )
     assert calls[0][1]["image_urls"] == ["https://fal.invalid/root.jpg"]
 
-    # 4. refine with ref_input_ids=["in1", "in2"] sends [src, ref1, ref2]
+    # 4. refine with ref_input_ids=["in1", "in2"] sends [src, ref1, ref2] + labels
     calls.clear()
     await visuals.refine(
         "m1",
@@ -292,6 +328,7 @@ async def test_drafts_and_refine_reference_selection(
         "https://fal.invalid/temiz_r2.jpg",
     ]
     assert "Images 2..3" in calls[0][1]["prompt"]
+    assert "Kadıköy iskelesi" in calls[0][1]["prompt"]
 
 
 def test_routes_images_and_delete(
@@ -302,21 +339,44 @@ def test_routes_images_and_delete(
         image_input.client, "upload", AsyncMock(return_value="https://fal.invalid/x.jpg")
     )
     monkeypatch.setattr(image_input, "look", AsyncMock(return_value="1980'ler balkon."))
-    # Keep job runner synchronous/deterministic via TestClient background task completion
     with TestClient(app) as tc:
         bad = tc.post(
             "/api/memories/m1/inputs/images",
             files=[("files", ("bad.jpg", b"not-an-image", "image/jpeg"))],
-            data={"caption": "not", "image_role": "place"},
+            data={"captions": "not", "image_role": "place"},
         )
         assert bad.status_code == 400
+
+        missing_cap_batch = tc.post(
+            "/api/memories/m1/inputs/images",
+            files=[("files", ("a.jpg", _make_image_bytes("JPEG"), "image/jpeg"))],
+            data={"image_role": "place"},
+        )
+        assert missing_cap_batch.status_code == 400
+
+        mismatch_cap_batch = tc.post(
+            "/api/memories/m1/inputs/images",
+            files=[
+                ("files", ("a.jpg", _make_image_bytes("JPEG"), "image/jpeg")),
+                ("files", ("b.png", _make_image_bytes("PNG"), "image/png")),
+            ],
+            data={"captions": ["Tek açıklama"], "image_role": "place"},
+        )
+        assert mismatch_cap_batch.status_code == 400
 
         bad_single = tc.post(
             "/api/memories/m1/inputs/file",
             files={"file": ("bad.jpg", b"not-an-image", "image/jpeg")},
-            data={"kind": "image"},
+            data={"kind": "image", "caption": "Arkadaşım Mehmet"},
         )
         assert bad_single.status_code == 400
+
+        missing_cap_single = tc.post(
+            "/api/memories/m1/inputs/file",
+            files={"file": ("a.jpg", _make_image_bytes("JPEG"), "image/jpeg")},
+            data={"kind": "image"},
+        )
+        assert missing_cap_single.status_code == 400
 
         ok = tc.post(
             "/api/memories/m1/inputs/images",
@@ -324,7 +384,10 @@ def test_routes_images_and_delete(
                 ("files", ("a.jpg", _make_image_bytes("JPEG"), "image/jpeg")),
                 ("files", ("b.png", _make_image_bytes("PNG"), "image/png")),
             ],
-            data={"caption": "Balkon", "image_role": "place"},
+            data={
+                "captions": ["Arkadaşım Mehmet", "Kadıköy balkon"],
+                "image_role": "person",
+            },
         )
         assert ok.status_code == 200
 
@@ -338,6 +401,9 @@ def test_routes_images_and_delete(
         assert mem_res.status_code == 200
         inputs = mem_res.json()["inputs"]
         assert len(inputs) == 2
+        assert inputs[0]["caption_local"] == "Arkadaşım Mehmet"
+        assert "Mehmet" not in inputs[0]["caption_redacted"]
+        assert inputs[1]["caption_local"] == "Kadıköy balkon"
 
         del_res = tc.delete(f"/api/memories/m1/inputs/{inputs[0]['id']}")
         assert del_res.status_code == 200

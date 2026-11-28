@@ -127,6 +127,7 @@ async def add_file(
     file: Annotated[UploadFile, File()],
     audio_mode: Annotated[AudioMode, Form()] = "auto",
     speaker: Annotated[Speaker, Form()] = "narrator",
+    caption: Annotated[str, Form()] = "",
 ) -> Memory:
     m = _memory(mid)
     if kind not in ("image", "audio", "video"):
@@ -141,10 +142,13 @@ async def add_file(
     if kind == "image":
         try:
             image_input.validate_image_bytes(data, name)
+            image_input.validate_image_caption(caption, name)
         except image_input.ImageValidationError as exc:
             raise HTTPException(exc.status_code, str(exc)) from exc
     return await _start(
-        mid, "girdi", lambda: ingest.add_file(mid, kind, name, data, person, audio_mode, speaker)
+        mid,
+        "girdi",
+        lambda: ingest.add_file(mid, kind, name, data, person, audio_mode, speaker, caption),
     )
 
 
@@ -214,6 +218,7 @@ async def finish_upload(
 async def add_images(
     mid: str,
     files: Annotated[list[UploadFile], File()],
+    captions: Annotated[list[str] | None, Form()] = None,
     caption: Annotated[str, Form()] = "",
     image_role: Annotated[ImageRole, Form()] = "atmosphere",
 ) -> Memory:
@@ -223,14 +228,15 @@ async def add_images(
         (f.filename or f"foto_{idx + 1}.jpg", await f.read()) for idx, f in enumerate(files)
     ]
     try:
-        image_input.validate_image_batch(payloads)
+        resolved_captions = image_input.resolve_batch_captions(payloads, captions, caption)
+        image_input.validate_image_batch(payloads, resolved_captions)
     except image_input.ImageValidationError as exc:
         raise HTTPException(exc.status_code, str(exc)) from exc
     return await _start(
         mid,
         "girdi",
         lambda: image_input.ingest_images(
-            mid, payloads, person, caption=caption, image_role=image_role
+            mid, payloads, person, captions=resolved_captions, image_role=image_role
         ),
     )
 
