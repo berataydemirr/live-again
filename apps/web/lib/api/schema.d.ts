@@ -248,6 +248,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/memories/{mid}/tree": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get Memory Tree */
+    get: operations["get_memory_tree_api_memories__mid__tree_get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/memories/{mid}/refine": {
     parameters: {
       query?: never
@@ -1062,6 +1079,16 @@ export interface components {
        */
       note: string
     }
+    /** MemoryTreeResponse */
+    MemoryTreeResponse: {
+      /** Memory Id */
+      memory_id: string
+      /**
+       * Moments
+       * @default []
+       */
+      moments: components["schemas"]["MomentTree"][]
+    }
     /** ModelInfo */
     ModelInfo: {
       /** Role */
@@ -1091,6 +1118,43 @@ export interface components {
        * @default
        */
       motion_en: string
+    }
+    /** MomentTree */
+    MomentTree: {
+      /** Moment */
+      moment: number
+      /** Selected Id */
+      selected_id?: string | null
+      /**
+       * Active Path Ids
+       * @default []
+       */
+      active_path_ids: string[]
+      /**
+       * Active Path
+       * @default []
+       */
+      active_path: components["schemas"]["GenImage"][]
+      /**
+       * Pending Round Id
+       * @default
+       */
+      pending_round_id: string
+      /**
+       * Pending Choice Ids
+       * @default []
+       */
+      pending_choice_ids: string[]
+      /**
+       * Roots
+       * @default []
+       */
+      roots: components["schemas"]["TreeNode"][]
+      /**
+       * Node Count
+       * @default 0
+       */
+      node_count: number
     }
     /** Person */
     Person: {
@@ -1182,8 +1246,16 @@ export interface components {
     }
     /** RefineRequest */
     RefineRequest: {
-      /** Image Id */
-      image_id: string
+      /**
+       * Image Id
+       * @description Target image node ID. When omitted, continues from the selected branch for `moment`.
+       */
+      image_id?: string | null
+      /**
+       * Moment
+       * @default 0
+       */
+      moment: number
       /** Feedback */
       feedback: string
       /** Blur Level */
@@ -1287,6 +1359,25 @@ export interface components {
     TextInput: {
       /** Text */
       text: string
+    }
+    /** TreeNode */
+    TreeNode: {
+      image: components["schemas"]["GenImage"]
+      /**
+       * Is Selected
+       * @default false
+       */
+      is_selected: boolean
+      /**
+       * On Active Path
+       * @default false
+       */
+      on_active_path: boolean
+      /**
+       * Children
+       * @default []
+       */
+      children: components["schemas"]["TreeNode"][]
     }
     /** ValidationError */
     ValidationError: {
@@ -1854,6 +1945,39 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["Memory"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  get_memory_tree_api_memories__mid__tree_get: {
+    parameters: {
+      query?: {
+        moment?: number | null
+      }
+      header?: never
+      path: {
+        mid: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["MemoryTreeResponse"]
         }
       }
       /** @description Validation Error */

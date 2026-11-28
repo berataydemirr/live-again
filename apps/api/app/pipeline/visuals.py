@@ -9,7 +9,7 @@ import asyncio
 from app.core import objectstore, store
 from app.integrations.fal import client
 from app.integrations.fal.registry import AMBIENT, DRAFT, REFINE, VIDEO, VIDEO_SECONDS, estimate
-from app.pipeline import ambient, anachronism, branching, dream, image_input, prompts
+from app.pipeline import ambient, anachronism, branching, dream, image_input, prompts, tree
 from app.privacy.text import redact
 from app.schemas.models import BlurLevel, GenImage, GenVideo, Memory, MemoryCard, Person, RefineMode
 
@@ -219,7 +219,7 @@ async def drafts(
 
 async def refine(
     memory_id: str,
-    image_id: str,
+    image_id: str | None,
     feedback: str,
     person: Person | None,
     check_anachronisms: bool = True,
@@ -228,15 +228,23 @@ async def refine(
     count: int | None = None,
     with_ambient: bool = True,
     ref_input_ids: list[str] | None = None,
+    moment: int = 0,
 ) -> None:
     m = _need_card(memory_id)
     assert m.card is not None
     level: BlurLevel = blur_level or m.blur_level
-    src = next((i for i in m.images if i.id == image_id), None)
-    if src is None:
-        raise ValueError("Görsel bulunamadı")
+    src = tree.resolve_target_image(m, image_id, moment)
     r = redact(feedback, person)
-    plans = await branching.plan_branches(memory_id, r.text, m.card, person, mode=mode, count=count)
+    lineage_ctx = tree.branch_context(m, src.id, person)
+    plans = await branching.plan_branches(
+        memory_id,
+        r.text,
+        m.card,
+        person,
+        mode=mode,
+        count=count,
+        lineage_context=lineage_ctx,
+    )
     url = src.remote_url or await client.upload(await objectstore.ensure_local(src.url))
     refs = image_input.resolve_reference_images(m, ref_input_ids, default_all_images=False)
     ref_urls = [
