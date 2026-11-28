@@ -161,6 +161,11 @@ class Film(BaseModel):
     music_url: str = ""
 
 
+class VoiceClip(BaseModel):
+    url: str = Field(description="Sesin yerel medya adresi")
+    duration_ms: int
+
+
 class Egress(BaseModel):
     at: str
     endpoint: str
@@ -188,6 +193,7 @@ class Memory(BaseModel):
     selected: dict[int, str] = Field(default={}, description="moment index -> seçili görsel id")
     videos: list[GenVideo] = []
     film: Film = Film()
+    speech_clips: dict[str, VoiceClip] = Field(default_factory=dict)
     egress: list[Egress] = []
     tokens: dict[str, str] = Field(
         default={}, description="Maske jetonu -> gerçek değer. Sadece yerelde."

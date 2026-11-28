@@ -697,6 +697,63 @@
         }
       }
     },
+    "/api/memories/{mid}/speech": {
+      "post": {
+        "summary": "Card Speech",
+        "description": "Anlat\u0131m\u0131 veya s\u0131f\u0131rdan numaralanan bir takip sorusunu seslendirir.",
+        "operationId": "card_speech_api_memories__mid__speech_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          },
+          {
+            "name": "question_index",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Question Index"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceClip"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -1149,6 +1206,13 @@
               "narration_url": "",
               "music_url": ""
             }
+          },
+          "speech_clips": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/VoiceClip"
+            },
+            "type": "object",
+            "title": "Speech Clips"
           },
           "egress": {
             "items": {
@@ -1838,6 +1902,25 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VoiceClip": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Sesin yerel medya adresi"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "title": "Duration Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "duration_ms"
+        ],
+        "title": "VoiceClip"
       }
     }
   }

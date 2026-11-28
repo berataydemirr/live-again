@@ -21,7 +21,7 @@ FLUX.2 Flash      aile      Nano Banana 2.1     H3 Max Turbo     anlatıcı + d�
 ```
 
 1. **Sohbet:** Aile üyesi anıyı dinler ve girer. Kart, bir sonraki sohbette sorulacak duyusal soruları önerir ("O gün hava nasıldı?").
-2. **Anı kartı:** Parçalar tek sahnede birleşir: yer, yıl, kişiler, ışık, sesler, kokular, 1-3 an.
+2. **Anı kartı:** Parçalar tek sahnede birleşir: yer, yıl, kişiler, ışık, sesler, kokular, 1-3 an. Film hazırlanmadan önce anlatımı ve her takip sorusunu Türkçe dinleyebilirsiniz. Oluşturulan ses anıyla birlikte yerelde saklanır ve tekrar dinlendiğinde yeniden üretilmez.
 3. **Araştırma:** Yer ve dönem Wikipedia'dan araştırılır. Giyim, araç, mimari gibi dönem detayları görsele girer.
 4. **Taslak → düzeltme:** Önce 4 ucuz taslak üretilir. Aile büyüğü birini seçer ve "babamın ceketi lacivertti" gibi düzeltmeler ister. Düzeltme aynı kompozisyon üzerinde yapılır.
 5. **Film:** Seçilen kareler yavaş hareketle canlanır, ortam sesi eklenir. Sakin bir anlatıcı ve döneme uygun müzikle kısa bir film çıkar.
