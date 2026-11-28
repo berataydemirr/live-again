@@ -46,6 +46,17 @@ PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
         "[ADRES]",
     ),
     ("adres", re.compile(r"\b(?:No|Daire|D)\s*[:.]?\s*\d+(?:/\d+)?\b"), "[ADRES]"),
+    # Uygulama sağlık bilgisi istemez; kullanıcı yazarsa dışarı gitmesin (özel nitelikli veri)
+    (
+        "sağlık bilgisi",
+        re.compile(
+            rf"\b(?:alzheimer|demans|bunama|parkinson|kanser|tümör|felç|epilepsi|"
+            rf"şizofreni|depresyon|diyabet|şeker hastalığı|kemoterapi|diyaliz|"
+            rf"tanı(?:sı)? (?:kondu|aldı)|teşhis(?:i)? (?:kondu|aldı))[{TR_LOWER}]*",
+            re.I,
+        ),
+        "[SAĞLIK]",
+    ),
 ]
 
 DATE = re.compile(r"\b\d{1,2}[./-]\d{1,2}[./-](\d{4})\b")

@@ -17,7 +17,7 @@ from app.privacy.text import redact
 from app.schemas.models import MemoryInput, Person
 
 VISION_SYSTEM = (
-    "Bir anı terapisi asistanısın. Fotoğraflardan sadece dönem ve ortam ipuçlarını çıkarırsın. "
+    "Bir ailenin anı albümüne yardım eden asistansın. Fotoğraflardan sadece dönem ve ortam ipuçlarını çıkarırsın. "
     "Yüzleri tanımlamaya, kişinin kim olduğunu söylemeye çalışmazsın."
 )
 VISION_PROMPT = (

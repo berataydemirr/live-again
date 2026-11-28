@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Live Again API",
-    "description": "An\u0131 terapisi i\u00e7in r\u00fcyams\u0131 sentetik an\u0131lar. Hasta verisi yerelde kal\u0131r.",
+    "description": "Aileler i\u00e7in an\u0131 hat\u0131rlama: anlat\u0131lan an\u0131lardan r\u00fcyams\u0131 g\u00f6rseller ve film. Ki\u015fisel veriler yerelde kal\u0131r.",
     "version": "0.1.0"
   },
   "paths": {

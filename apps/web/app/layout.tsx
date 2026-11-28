@@ -10,7 +10,7 @@ const fontMono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" })
 
 export const metadata: Metadata = {
   title: "Live Again",
-  description: "Anı terapisi için rüyamsı sentetik anılar",
+  description: "Aileler için anı hatırlama uygulaması",
 }
 
 export default function RootLayout({

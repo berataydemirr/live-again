@@ -1,6 +1,6 @@
 # Live Again
 
-fal.ai hackathon projesi (Dev track). Demans için anı terapisi: kişinin anlattığı bir anıyı rüyamsı görsellere ve kısa bir filme çevirir. Hasta verisi yerelde kalır, dışarıya sadece maskelenmiş içerik gider. Genel bakış için [`README.md`](README.md).
+fal.ai hackathon projesi (Dev track). Aileler için anı hatırlama uygulaması: bir aile büyüğünün anlattığı anıyı rüyamsı görsellere ve kısa bir filme çevirir. Aile kayıtları yerelde kalır, dışarıya sadece maskelenmiş içerik gider. Genel bakış için [`README.md`](README.md).
 
 Stack: Next.js 16 (React 19, Tailwind 4, shadcn), FastAPI (Python 3.11+, `uv`) ve fal.ai. Veritabanı yok: kayıtlar `apps/api/data/` altında JSON olarak tutulur.
 
@@ -37,13 +37,16 @@ Repo kökünden çalıştırılır. PowerShell'de ve CI'da (bash) çalışmalıd
 4. **Anahtarlar.** `FAL_KEY` yalnızca `apps/api/.env` içinde durur. `NEXT_PUBLIC_*` değişkenlerine, web uygulamasına ya da commit'e girmez.
 5. **Model ID'leri** sadece `integrations/fal/registry.py` içinde yazılır. Uydurma ID kullanılmaz; fal kataloğundan doğrulanır.
 6. **fal çıktıları hemen indirilir** (`client.persist`). fal adresleri kalıcı değildir.
-7. **Görsel dili.** Görseller rüyamsı kalır: yumuşak odak, belirsiz yüz. Fotoğraf gerçekliği hedeflenmez. Üretilen görsel belge gibi sunulmaz.
+7. **Görsel dili.** Görseller rüyamsı kalır: yumuşak odak, belirsiz yüz. Fotoğraf gerçekliği hedeflenmez. Üretilen her görsel ve film arayüzde "Sentetik anı" etiketiyle gösterilir.
 8. **Pydantic sözleşmedir.** Route ya da şema değişince `npm run contract` çalıştırılır ve üretilen dosyalar aynı commit'e girer.
 9. **Windows önce.** PowerShell uyumlu komutlar, LF satır sonu, symlink yok.
 10. **Git düzeni.** `.env*` (`.env.example` hariç) ve `apps/api/data/` commit edilmez. Force-push yok, küçük PR'lar, conventional commit (`feat:`, `fix:`, `chore:`, `docs:`).
+11. **Sağlık ürünü değiliz.** Kodda, arayüzde ve metinlerde tanı, hastalık, terapi ya da tedavi iddiası olmaz. Kullanıcıdan sağlık bilgisi (tanı, ilaç, evre) istenmez ve saklanmaz. Gerekçe: [`docs/mevzuat.md`](docs/mevzuat.md).
 
 ## Docs
 
 - [`docs/architecture.md`](docs/architecture.md): akış, işler, hata durumları.
 - [`docs/kvkk.md`](docs/kvkk.md): neyin maskelendiği, neyin dışarı gittiği, bilinen boşluklar.
 - [`docs/fal-models.md`](docs/fal-models.md): rol başına model, fiyat, neden.
+- [`docs/mevzuat.md`](docs/mevzuat.md): aile pivotu kararı; KVKK, tıbbi cihaz ve kurumsal satışın neden kapsam dışı bırakıldığı.
+- [`docs/aydinlatma-ve-riza.md`](docs/aydinlatma-ve-riza.md): aydınlatma metni ve açık rıza formu taslağı.

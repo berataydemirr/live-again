@@ -12,7 +12,7 @@ from typing import Any
 
 from app.schemas.models import Source
 
-UA = "live-again/0.1 (reminiscence research prototype)"
+UA = "live-again/0.1 (family memory app prototype)"
 
 
 def _get(lang: str, params: dict[str, Any]) -> dict[str, Any]:

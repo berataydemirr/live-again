@@ -1,6 +1,6 @@
 # KVKK ve veri akışı
 
-İlke: hasta verisi bu makinede kalır. Dışarıya, yani fal.ai'a ve Wikipedia'ya yalnızca maskelenmiş metin ve temizlenmiş görsel gider.
+İlke: aile kayıtları bu cihazda kalır. Dışarıya, yani fal.ai'a ve Wikipedia'ya yalnızca maskelenmiş metin ve temizlenmiş görsel gider.
 
 > **Deploy senaryosu:** Yerelde/geliştirmede her şey yerel diskte durur. Demo deploy'unda (FastAPI Cloud) API makinesi geçicidir; kişi ve anı kayıtları replika restart'ında silinir, üretilen medya ise aşağıdaki R2 bölümünde anlatıldığı gibi Cloudflare R2'ye arşivlenir. Deploy'a yalnızca **sentetik/uydurma** veri girilir; gerçek hasta verisi girilmez.
 
@@ -27,6 +27,7 @@ Bu dosya hiçbir zaman gönderilmez; maskeleme sözlüğü olarak kullanılır.
 | Plaka | 34 ABC 123 | `[PLAKA]` |
 | Tam tarih | 03.04.1948 | `1948 yılı` |
 | Doğum yılı | 1948 | 5 yıla yuvarlanır: `1945 civarı` |
+| Sağlık bilgisi | Alzheimer, demans, kanser, "teşhis kondu" | `[SAĞLIK]` |
 
 Jetonlar `memory.tokens` içinde yerelde saklanır. Arayüz gerçek isimleri sadece ekranda geri açar.
 
