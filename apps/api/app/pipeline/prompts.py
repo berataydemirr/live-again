@@ -146,12 +146,25 @@ def refine_prompt(feedback: str, style: str, year: int | None, place: str = "") 
     )
 
 
-def motion_prompt(card: MemoryCard, moment: int) -> str:
+def motion_prompt(
+    card: MemoryCard,
+    moment: int,
+    *,
+    lineage_context: str = "",
+    motion_hint: str = "",
+) -> str:
     m = card.moments[moment] if card.moments else None
     base = m.motion_en if m and m.motion_en else "gentle natural movement in the scene"
+    extra: list[str] = []
+    if lineage_context.strip():
+        extra.append(f"Branch context: {lineage_context.strip()}.")
+    if motion_hint.strip():
+        extra.append(f"Motion direction: {motion_hint.strip()}.")
+    suffix = (" " + " ".join(extra)) if extra else ""
     return detoken(
-        f"First-person POV through the viewer's own eyes: {base}. Very slow dreamlike motion, "
-        "the camera drifts softly forward, camera never turns to reveal the viewer, light shimmers "
-        "and breathes, soft haze, the image stays soft-focused and nostalgic like a fading memory. "
-        "No sudden movement, no new people, no text."
-    )
+        f"First-person POV through the viewer's own eyes: {base}. Continuous slow fluid dreamlike "
+        "motion, gentle floating drift and soft optical parallax, light shimmers and breathes through "
+        "warm atmospheric haze, subtle natural flow in water, foliage and fabric with delicate motion "
+        "blur. Faces remain soft and indistinct throughout; image stays hazy and nostalgic like a "
+        f"fading memory. No sudden cuts, camera never turns to reveal the viewer, no new people, no text.{suffix}"
+    )[:2000]

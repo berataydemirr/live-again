@@ -62,6 +62,7 @@ export default function Page() {
   const [refineMode, setRefineMode] = useState<"auto" | "single" | "divergent">(
     "auto"
   )
+  const [motionHint, setMotionHint] = useState("")
   const [selectedRefIds, setSelectedRefIds] = useState<string[]>([])
   const [useRefsInRefine, setUseRefsInRefine] = useState(false)
   const lastMemIdRef = useRef<string | undefined>(undefined)
@@ -817,6 +818,23 @@ export default function Page() {
                           ? "Üretiliyor…"
                           : "4 taslak üret"}
                       </Button>
+                      <Button
+                        variant="outline"
+                        disabled={job("video") === "running"}
+                        onClick={() =>
+                          act("videos/direct", {
+                            moment,
+                            style,
+                            blur_level: blurLevel,
+                            motion_hint: motionHint,
+                            ref_input_ids: selectedRefIds,
+                          })
+                        }
+                      >
+                        {job("video") === "running"
+                          ? "Video üretiliyor…"
+                          : "Doğrudan video üret"}
+                      </Button>
                     </div>
                     {(() => {
                       const imageRefs = mem.inputs.filter(
@@ -1020,6 +1038,11 @@ export default function Page() {
                             </Button>
                           )}
                         </div>
+                        <Input
+                          value={motionHint}
+                          onChange={(e) => setMotionHint(e.target.value)}
+                          placeholder="Video hareket notu (isteğe bağlı): ör. rüzgar yaprakları sallasın…"
+                        />
                         <div className="flex flex-wrap gap-2">
                           <Button
                             variant="outline"
@@ -1058,7 +1081,12 @@ export default function Page() {
                           <Button
                             disabled={job("video") === "running"}
                             onClick={() =>
-                              act("animate", { image_id: effectivePicked })
+                              act("animate", {
+                                image_id: effectivePicked,
+                                moment,
+                                motion_hint: motionHint,
+                                blur_level: blurLevel,
+                              })
                             }
                           >
                             {job("video") === "running"
@@ -1118,16 +1146,35 @@ export default function Page() {
 
               {card && (
                 <Card>
-                  <CardHeader className="flex flex-row items-center justify-between">
+                  <CardHeader className="flex flex-row items-center justify-between gap-2">
                     <StepTitle n={4}>Anı filmi</StepTitle>
-                    <Button
-                      disabled={!mem.videos.length || job("film") === "running"}
-                      onClick={() => act("film")}
-                    >
-                      {job("film") === "running"
-                        ? "Birleştiriliyor…"
-                        : "Filmi oluştur"}
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="outline"
+                        disabled={!mem.inputs.length || job("video") === "running"}
+                        onClick={() =>
+                          act("videos/direct", {
+                            moment,
+                            style,
+                            blur_level: blurLevel,
+                            motion_hint: motionHint,
+                            ref_input_ids: selectedRefIds,
+                          })
+                        }
+                      >
+                        {job("video") === "running"
+                          ? "Video üretiliyor…"
+                          : "Doğrudan video üret"}
+                      </Button>
+                      <Button
+                        disabled={!mem.videos.length || job("film") === "running"}
+                        onClick={() => act("film")}
+                      >
+                        {job("film") === "running"
+                          ? "Birleştiriliyor…"
+                          : "Filmi oluştur"}
+                      </Button>
+                    </div>
                   </CardHeader>
                   <CardContent className="flex flex-col gap-3 text-sm">
                     {mem.film?.url && (
@@ -1143,14 +1190,18 @@ export default function Page() {
                     )}
                     <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
                       {mem.videos.map((v) => (
-                        <div key={v.id} className="relative">
+                        <div key={v.id} className="relative flex flex-col gap-1">
                           <video
                             src={media(v.url)}
                             controls
-                            muted
                             className="w-full rounded-md"
                           />
                           <SyntheticBadge />
+                          {v.source === "direct" && (
+                            <Badge variant="secondary" className="w-fit text-[10px]">
+                              Doğrudan
+                            </Badge>
+                          )}
                         </div>
                       ))}
                     </div>

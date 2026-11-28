@@ -8,10 +8,10 @@ import asyncio
 
 from app.core import objectstore, store
 from app.integrations.fal import client
-from app.integrations.fal.registry import AMBIENT, DRAFT, REFINE, VIDEO, VIDEO_SECONDS, estimate
-from app.pipeline import ambient, anachronism, branching, dream, image_input, prompts, tree
+from app.integrations.fal.registry import DRAFT, REFINE, estimate
+from app.pipeline import ambient, anachronism, branching, dream, image_input, prompts, tree, video
 from app.privacy.text import redact
-from app.schemas.models import BlurLevel, GenImage, GenVideo, Memory, MemoryCard, Person, RefineMode
+from app.schemas.models import BlurLevel, GenImage, Memory, MemoryCard, Person, RefineMode
 
 
 async def _keep(
@@ -384,56 +384,22 @@ async def refine(
         mm.tokens.update({k: v for k, v in r.tokens.items() if k not in mm.tokens})
 
 
-async def animate(memory_id: str, image_id: str, person: Person | None) -> None:
-    m = _need_card(memory_id)
-    assert m.card is not None
-    src = next((i for i in m.images if i.id == image_id), None)
-    if src is None:
-        raise ValueError("Görsel bulunamadı")
-    # Video filtreli kareden üretilir ki hareket de rüya dokusunda kalsın
-    url = await client.upload(await objectstore.ensure_local(src.url))
-    res = await client.call(
+async def animate(
+    memory_id: str,
+    image_id: str | None,
+    person: Person | None,
+    *,
+    moment: int = 0,
+    motion_hint: str = "",
+    blur_level: BlurLevel | None = None,
+    with_ambient: bool = True,
+) -> None:
+    await video.animate_from_tree(
         memory_id,
-        VIDEO,
-        {
-            "prompt": prompts.motion_prompt(m.card, src.moment),
-            "image_url": url,
-            "duration": VIDEO_SECONDS,
-            "resolution": "768P",
-            "prompt_expansion_mode": "disabled",
-        },
-        f"Canlandırma (an {src.moment + 1})",
-        estimate("video"),
+        image_id,
         person,
+        moment=moment,
+        motion_hint=motion_hint,
+        blur_level=blur_level,
+        with_ambient=with_ambient,
     )
-    video_url = res["video"]["url"]
-
-    # Ortam sesi: videoya bakarak senkron ses üretir (dalga, martı, kalabalık...)
-    if m.card.ambient_en:
-        try:
-            amb = await client.call(
-                memory_id,
-                AMBIENT,
-                {
-                    "video_url": video_url,
-                    "prompt": m.card.ambient_en + ", soft, distant, nostalgic",
-                    "negative_prompt": "music, speech, voices, loud",
-                    "duration": VIDEO_SECONDS + 1,
-                },
-                "Ortam sesi",
-                estimate("ambient"),
-                person,
-            )
-            video_url = amb["video"]["url"]
-        except Exception:  # ses yoksa da video kullanılabilir
-            pass
-
-    vid = store.new_id()
-    raw_local = await client.persist(video_url, memory_id, f"video_{vid}_ham")
-    raw_path = await objectstore.ensure_local(raw_local)
-    out_path = raw_path.with_name(f"video_{vid}.mp4")
-    await asyncio.to_thread(dream.soften_video, raw_path, out_path, m.style, m.blur_level)
-    uploaded = await objectstore.upload(out_path, memory_id, "Yumuşatılmış video arşivi")
-    local = uploaded or store.media_url(out_path)
-    async with store.mutate(memory_id) as mm:
-        mm.videos.append(GenVideo(id=vid, image_id=image_id, url=local, remote_url=video_url))

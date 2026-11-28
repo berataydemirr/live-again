@@ -10,14 +10,27 @@ from fastapi.responses import StreamingResponse
 from app.core import objectstore, store
 from app.core.config import get_settings
 from app.integrations.fal.registry import ALL
-from app.pipeline import ambient, film, image_input, ingest, jobs, memory, speech, tree, visuals
+from app.pipeline import (
+    ambient,
+    film,
+    image_input,
+    ingest,
+    jobs,
+    memory,
+    speech,
+    tree,
+    video,
+    visuals,
+)
 from app.pipeline.dream import BLUR_LABELS
 from app.pipeline.prompts import STYLE_LABELS
 from app.privacy.text import redact, restore
 from app.schemas.models import (
     AmbientRequest,
+    AnimateRequest,
     AudioMode,
     Config,
+    DirectVideoRequest,
     DraftRequest,
     ImageRole,
     Memory,
@@ -329,10 +342,48 @@ async def select(mid: str, moment: int, body: SelectRequest) -> Memory:
 
 
 @router.post("/memories/{mid}/animate")
-async def animate(mid: str, body: SelectRequest) -> Memory:
+async def animate(mid: str, body: AnimateRequest) -> Memory:
     m = _memory(mid)
     person = store.get_person(m.person_id)
-    return await _start(mid, "video", lambda: visuals.animate(mid, body.image_id, person))
+    try:
+        target = tree.resolve_target_image(m, body.image_id, body.moment)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return await _start(
+        mid,
+        "video",
+        lambda: video.animate_from_tree(
+            mid,
+            target.id,
+            person,
+            moment=body.moment,
+            motion_hint=body.motion_hint,
+            blur_level=body.blur_level,
+            with_ambient=body.with_ambient,
+        ),
+    )
+
+
+@router.post("/memories/{mid}/videos/direct")
+async def generate_direct_video(mid: str, body: DirectVideoRequest) -> Memory:
+    m = _memory(mid)
+    if m.card is None and not m.inputs:
+        raise HTTPException(400, "Önce en az bir girdi ekleyin")
+    person = store.get_person(m.person_id)
+    return await _start(
+        mid,
+        "video",
+        lambda: video.generate_direct_video(
+            mid,
+            person,
+            moment=body.moment,
+            style=body.style,
+            blur_level=body.blur_level,
+            motion_hint=body.motion_hint,
+            ref_input_ids=body.ref_input_ids,
+            with_ambient=body.with_ambient,
+        ),
+    )
 
 
 @router.post("/memories/{mid}/film")

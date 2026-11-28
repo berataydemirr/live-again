@@ -973,7 +973,56 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SelectRequest"
+                "$ref": "#/components/schemas/AnimateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories/{mid}/videos/direct": {
+      "post": {
+        "summary": "Generate Direct Video",
+        "operationId": "generate_direct_video_api_memories__mid__videos_direct_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectVideoRequest"
               }
             }
           }
@@ -1310,6 +1359,57 @@
         ],
         "title": "AmbientSound"
       },
+      "AnimateRequest": {
+        "properties": {
+          "image_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Id",
+            "description": "Target image node ID. When omitted, animates the selected branch for `moment`."
+          },
+          "moment": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Moment",
+            "default": 0
+          },
+          "motion_hint": {
+            "type": "string",
+            "title": "Motion Hint",
+            "description": "Optional motion/atmosphere direction.",
+            "default": ""
+          },
+          "blur_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "light",
+                  "medium",
+                  "heavy"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blur Level"
+          },
+          "with_ambient": {
+            "type": "boolean",
+            "title": "With Ambient",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "AnimateRequest"
+      },
       "Body_add_file_api_memories__mid__inputs_file_post": {
         "properties": {
           "kind": {
@@ -1468,6 +1568,64 @@
         },
         "type": "object",
         "title": "Consent"
+      },
+      "DirectVideoRequest": {
+        "properties": {
+          "moment": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Moment",
+            "default": 0
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "ruya",
+              "analog",
+              "suluboya"
+            ],
+            "title": "Style",
+            "default": "ruya"
+          },
+          "blur_level": {
+            "type": "string",
+            "enum": [
+              "light",
+              "medium",
+              "heavy"
+            ],
+            "title": "Blur Level",
+            "default": "medium"
+          },
+          "motion_hint": {
+            "type": "string",
+            "title": "Motion Hint",
+            "description": "Optional motion/atmosphere direction.",
+            "default": ""
+          },
+          "ref_input_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Input Ids",
+            "description": "Selected reference image input IDs. None = default image inputs."
+          },
+          "with_ambient": {
+            "type": "boolean",
+            "title": "With Ambient",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "DirectVideoRequest"
       },
       "DraftRequest": {
         "properties": {
@@ -1707,6 +1865,30 @@
           "image_id": {
             "type": "string",
             "title": "Image Id"
+          },
+          "moment": {
+            "type": "integer",
+            "title": "Moment",
+            "default": 0
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "tree",
+              "direct"
+            ],
+            "title": "Source",
+            "default": "tree"
+          },
+          "ambient_id": {
+            "type": "string",
+            "title": "Ambient Id",
+            "default": ""
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "default": ""
           },
           "url": {
             "type": "string",
