@@ -231,6 +231,40 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/memories/{mid}/prompt-strength": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get Prompt Strength */
+    get: operations["get_prompt_strength_api_memories__mid__prompt_strength_get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/memories/{mid}/prompt-strength/answer": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Answer Prompt Strength */
+    post: operations["answer_prompt_strength_api_memories__mid__prompt_strength_answer_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/memories/{mid}/drafts": {
     parameters: {
       query?: never
@@ -1009,6 +1043,13 @@ export interface components {
         [key: string]: string
       }
       /**
+       * Prompt Answers
+       * @description Prompt gücü sorularına verilen cevaplar.
+       */
+      prompt_answers?: {
+        [key: string]: string
+      }
+      /**
        * Cost Usd
        * @default 0
        */
@@ -1352,6 +1393,94 @@ export interface components {
        * @default
        */
       look: string
+    }
+    /** PromptAnswerRequest */
+    PromptAnswerRequest: {
+      /** Question Key */
+      question_key: string
+      /** Option Id */
+      option_id: string
+    }
+    /** PromptOption */
+    PromptOption: {
+      /** Id */
+      id: string
+      /** Label */
+      label: string
+    }
+    /** PromptQuestion */
+    PromptQuestion: {
+      /** Key */
+      key: string
+      /** Label Tr */
+      label_tr: string
+      /** Question Tr */
+      question_tr: string
+      /** Impact */
+      impact: number
+      /** Options */
+      options: components["schemas"]["PromptOption"][]
+      /**
+       * Unsure Id
+       * @default unsure
+       */
+      unsure_id: string
+      /**
+       * Unsure Label
+       * @default Emin değilim
+       */
+      unsure_label: string
+    }
+    /** PromptStrengthItem */
+    PromptStrengthItem: {
+      /** Key */
+      key: string
+      /** Label Tr */
+      label_tr: string
+      /** Score */
+      score: number
+      /** Max Score */
+      max_score: number
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "present" | "answered" | "unsure" | "missing"
+    }
+    /** PromptStrengthResponse */
+    PromptStrengthResponse: {
+      /** Memory Id */
+      memory_id: string
+      /** Score */
+      score: number
+      /**
+       * Target Score
+       * @default 70
+       */
+      target_score: number
+      /** Ready */
+      ready: boolean
+      /**
+       * Answered Count
+       * @default 0
+       */
+      answered_count: number
+      /**
+       * Max Questions
+       * @default 4
+       */
+      max_questions: number
+      /**
+       * Breakdown
+       * @default []
+       */
+      breakdown: components["schemas"]["PromptStrengthItem"][]
+      next_question?: components["schemas"]["PromptQuestion"] | null
+      /**
+       * Remaining Questions
+       * @default []
+       */
+      remaining_questions: components["schemas"]["PromptQuestion"][]
     }
     /** RedactPreview */
     RedactPreview: {
@@ -2028,6 +2157,72 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["Memory"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  get_prompt_strength_api_memories__mid__prompt_strength_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        mid: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["PromptStrengthResponse"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  answer_prompt_strength_api_memories__mid__prompt_strength_answer_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        mid: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PromptAnswerRequest"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["PromptStrengthResponse"]
         }
       }
       /** @description Validation Error */
