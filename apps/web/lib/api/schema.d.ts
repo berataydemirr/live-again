@@ -274,6 +274,18 @@ export interface components {
       kind: string
       /** File */
       file: string
+      /**
+       * Audio Mode
+       * @default auto
+       * @enum {string}
+       */
+      audio_mode: "auto" | "local"
+      /**
+       * Speaker
+       * @default narrator
+       * @enum {string}
+       */
+      speaker: "narrator" | "facilitator"
     }
     /** Config */
     Config: {
@@ -654,6 +666,8 @@ export interface components {
        * @enum {string}
        */
       kind: "text" | "image" | "audio" | "video"
+      /** Speaker */
+      speaker?: ("narrator" | "facilitator") | null
       /**
        * Redacted Text
        * @description Dışarıya giden, maskelenmiş metin.

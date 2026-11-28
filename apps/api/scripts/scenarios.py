@@ -8,7 +8,7 @@ Kullanım (apps/api içinde):
     uv run python -m scripts.scenarios --only istanbul --max-usd 1
 
 Her koşu ayrı bir klasöre yazılır: data/runs/<zaman>/ (rapor: report.html).
-Gerçek hasta verisi kullanılmaz; senaryolar kurgusaldır.
+Gerçek kişi verisi kullanılmaz; senaryolar kurgusaldır.
 """
 
 import argparse

@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+Speaker = Literal["narrator", "facilitator"]
+AudioMode = Literal["auto", "local"]
 InputKind = Literal["text", "image", "audio", "video"]
 Style = Literal["ruya", "analog", "suluboya"]
 JobStatus = Literal["idle", "running", "done", "error"]
@@ -56,6 +58,7 @@ class Finding(BaseModel):
 class MemoryInput(BaseModel):
     id: str
     kind: InputKind
+    speaker: Speaker | None = None
     redacted_text: str = Field(default="", description="Dışarıya giden, maskelenmiş metin.")
     local_text: str = Field(
         default="", description="Maskeler geri açılmış hali; sadece yerelde gösterilir."

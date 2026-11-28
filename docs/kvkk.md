@@ -1,8 +1,8 @@
 # KVKK ve veri akışı
 
-İlke: aile kayıtları bu cihazda kalır. Dışarıya, yani fal.ai'a ve Wikipedia'ya yalnızca maskelenmiş metin ve temizlenmiş görsel gider.
+İlke: aile kayıtları bu cihazda kalır. Dışarıya, yani fal.ai'a ve Wikipedia'ya maskelenmiş metin, temizlenmiş görsel ve açık ses gönderim onayıyla temizlenmiş ses gider.
 
-> **Deploy senaryosu:** Yerelde/geliştirmede her şey yerel diskte durur. Demo deploy'unda (FastAPI Cloud) API makinesi geçicidir; kişi ve anı kayıtları replika restart'ında silinir, üretilen medya ise aşağıdaki R2 bölümünde anlatıldığı gibi Cloudflare R2'ye arşivlenir. Deploy'a yalnızca **sentetik/uydurma** veri girilir; gerçek hasta verisi girilmez.
+> **Deploy senaryosu:** Yerelde/geliştirmede her şey yerel diskte durur. Demo deploy'unda (FastAPI Cloud) API makinesi geçicidir; kişi ve anı kayıtları replika restart'ında silinir, üretilen medya ise aşağıdaki R2 bölümünde anlatıldığı gibi Cloudflare R2'ye arşivlenir. Deploy'a yalnızca **sentetik/uydurma** veri girilir; gerçek kişi verisi girilmez.
 
 ## Kişi kasası
 
@@ -42,7 +42,7 @@ Yerel YuNet modeli küçük, profilden ve kısmen örtülü yüzler için kullan
 
 - **Fotoğraf:** yeniden kodlanır, böylece EXIF (GPS, cihaz, tarih) gider. Kenar uzunluğu en fazla 1280 piksele indirilir. Yüzler OpenCV ile yerelde bulunup bulanıklaştırılır. Görsel modeline yalnızca dönem ipuçlarını (giyim, mekân, renk) okuması söylenir.
 - **Video:** yüklenmez. Üç kare ve ses izi yerelde ayrılır (paketli ffmpeg). Kareler fotoğraf gibi, ses de ses kaydı gibi işlenir.
-- **Ses:** onay yoksa reddedilir. Onay varsa meta verisi silinmiş, mono, 16 kHz bir kopya yazıya dökülür ve döküm maskelenir.
+- **Ses:** Kayıt başlatılıp durdurulur veya bir ses dosyası seçilir. “Yazıya dök” seçildiğinde ffmpeg meta verisini siler, gürültüyü azaltır ve seviyeyi dengeler. Çıktı mono 16 kHz PCM sestir. Yerel Whisper seçilirse ses cihazda kalır. Bulut seçeneği temizlenmiş sesi fal’a yüklemeden önce kayıtlı ses gönderim onayını kontrol eder. Her iki yolda da döküm yerelde maskelenir. Soruyu soran aile üyesinin kaydı anı kartına dahil edilmez.
 
 ## Dışarı giden her şey
 
@@ -70,7 +70,7 @@ Anahtar şeması `media/<memory_id>/<dosya adı>`dır. Her yükleme kural #2 ger
 ## Bilinen boşluklar
 
 - Yerel Türkçe kişi adı modeli kasada bulunmayan adları da tarar. Küçük harfle yazılmış, sıradan sözcük olarak da kullanılan adları kaçırabilir. Model kurulmamışsa kural tabanlı maskeleme çalışır. [Test sonuçları ve kurulum](maskeleme-testleri.md)
-- Ses onayı verildiğinde ham ses fal'a gider. Tam yerel çözüm için yerel Whisper gerekir.
+- Temizleme, sesteki kimlik bilgilerini veya ses izini anonimleştirmez. Bulut dökümüne izin verildiğinde sağlayıcı konuşmayı duyabilir.
 - Haar cascade küçük ya da profil yüzleri kaçırabilir.
 - Deploy'da kayıtlar replika diskinde durur ve restart'ta silinir; R2'de medya kalır ama kaydı olmayan yetim dosyalar birikir (temizlik politikası kapsam dışı).
 - Yerel kayıtlar şifresiz durur. Disk şifrelemesi ya da dosya düzeyinde şifreleme eklenmeli.

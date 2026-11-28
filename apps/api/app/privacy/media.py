@@ -104,7 +104,7 @@ def _ffmpeg(*args: str) -> None:
 
 
 def clean_audio(src: Path, dst: Path) -> bool:
-    """Ses izini meta verisiz mono mp3 olarak yazar. Ses yoksa False."""
+    """Ses izini meta verisiz mono PCM WAV olarak yazar. Ses yoksa False."""
     try:
         _ffmpeg(
             "-i",
@@ -116,10 +116,12 @@ def clean_audio(src: Path, dst: Path) -> bool:
             "1",
             "-ar",
             "16000",
-            "-b:a",
-            "64k",
+            "-af",
+            "afftdn=nf=-25,loudnorm=I=-18:TP=-1.5:LRA=11",
+            "-c:a",
+            "pcm_s16le",
             str(dst),
         )
     except subprocess.CalledProcessError:
         return False
-    return dst.exists() and dst.stat().st_size > 1000
+    return dst.exists() and dst.stat().st_size > 78

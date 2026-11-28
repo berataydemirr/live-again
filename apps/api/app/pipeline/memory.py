@@ -66,7 +66,11 @@ def _check_card(value: object, person: Person | None, path: str = "kart") -> Non
 async def build_card(memory_id: str, person: Person | None) -> MemoryCard:
     m = store.get_memory(memory_id)
     assert m is not None
-    fragments = "\n".join(f"- ({i.kind}) {i.redacted_text}" for i in m.inputs if i.redacted_text)
+    fragments = "\n".join(
+        f"- ({i.kind}) {i.redacted_text}"
+        for i in m.inputs
+        if i.redacted_text and i.speaker != "facilitator"
+    )
     if not fragments:
         raise ValueError("Önce en az bir girdi ekleyin")
     prompt = (

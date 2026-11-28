@@ -732,6 +732,24 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File"
+          },
+          "audio_mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "local"
+            ],
+            "title": "Audio Mode",
+            "default": "auto"
+          },
+          "speaker": {
+            "type": "string",
+            "enum": [
+              "narrator",
+              "facilitator"
+            ],
+            "title": "Speaker",
+            "default": "narrator"
           }
         },
         "type": "object",
@@ -1328,6 +1346,21 @@
               "video"
             ],
             "title": "Kind"
+          },
+          "speaker": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "narrator",
+                  "facilitator"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaker"
           },
           "redacted_text": {
             "type": "string",

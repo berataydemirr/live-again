@@ -33,7 +33,7 @@ Repo kökünden çalıştırılır. PowerShell'de ve CI'da (bash) çalışmalıd
 
 1. **Kişisel veri dışarı çıkmaz.** fal'a ya da web'e giden her metin `privacy.text.redact` ile maskelenir. `client.call`, `assert_clean` ile son kez tarar; bu kontrol kaldırılmaz ya da atlanmaz. Dışarı yalnızca `privacy.media` ile temizlenmiş dosya yüklenir. Video asla yüklenmez.
 2. **Her dış çağrı kayıt altındadır.** Yeni bir dış servis eklenirse çağrı `memory.egress` listesine yazılır ve arayüzde görünür.
-3. **Onay.** Ses kaydı yalnızca `consent.audio` açıksa işlenir. Yüzler yalnızca `consent.likeness` açıksa bulanıklaştırılmaz. Web araştırması `consent.research` ile kapatılabilir.
+3. **Onay.** Ses yalnızca `consent.audio` açıksa fal’a gönderilir. Açıkça seçilen yerel Whisper dökümü cihazda çalışır. Yüzler yalnızca `consent.likeness` açıksa bulanıklaştırılmaz. Web araştırması `consent.research` ile kapatılabilir.
 4. **Anahtarlar.** `FAL_KEY` yalnızca `apps/api/.env` içinde durur. `NEXT_PUBLIC_*` değişkenlerine, web uygulamasına ya da commit'e girmez.
 5. **Model ID'leri** sadece `integrations/fal/registry.py` içinde yazılır. Uydurma ID kullanılmaz; fal kataloğundan doğrulanır.
 6. **fal çıktıları hemen indirilir** (`client.persist`). fal adresleri kalıcı değildir.

@@ -9,6 +9,8 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    whisper_cli: str = "whisper-cli"
+    whisper_model: str = ""
     fal_key: str = ""
     data_dir: Path = Path("data")
     privacy_model_dir: Path | None = None

@@ -43,7 +43,7 @@ def image_sharpness(path: Path) -> float:
 
 
 AUDIT_SYSTEM = (
-    "Görsel denetçisisin. Bir anı terapisi görselini dönem doğruluğu ve gizlilik açısından "
+    "Görsel denetçisisin. Bir aile anı albümü görselini dönem doğruluğu ve gizlilik açısından "
     "değerlendirirsin. Sadece geçerli JSON döndür."
 )
 
