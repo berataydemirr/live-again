@@ -94,6 +94,8 @@ async def research(memory_id: str, person: Person | None) -> Research:
             )
         sources = await wikipedia.research(queries)
     corpus = "\n\n".join(f"[{s.title}] {s.extract}" for s in sources)[:7000]
+    # Kaynakta yakınlarla aynı adı taşıyan biri geçebilir (ör. "Hüsnü"); göndermeden maskele
+    corpus = redact(corpus, person).text
     prompt = (
         f"Anı: {card.scene} Yer: {card.place}. Dönem: {card.era_label or card.era_year}.\n"
         f"Kaynaklar:\n{corpus or '(kaynak bulunamadı, genel dönem bilgisini kullan ve bunu belirt)'}\n\n"

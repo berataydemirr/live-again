@@ -1,0 +1,30 @@
+id: okul-1964-ilkokul
+title: İlkokulun ilk günü
+person:
+  display_name: Test Kişi 10
+  birth_year: 1957
+  hometown: Eskişehir
+  relatives:
+  - name: Saadet
+    role: öğretmeni
+  sensitive_terms:
+  - Gazi Paşa İlkokulu
+  consent:
+    audio: false
+    likeness: false
+    research: true
+inputs:
+- text: 1964 eylülünde ilkokula başladım. Siyah önlüğüm, beyaz yakam vardı. Öğretmenimiz Saadet Hanım
+    tahtaya tebeşirle yazardı. Okulun adı Gazi Paşa İlkokulu'ydu. Sobanın üstünde portakal kabuğu kokardı.
+expect:
+  decade: 1960
+  place_any:
+  - Eskişehir
+  - okul
+  objects_any:
+  - önlük
+  - tahta
+  - soba
+must_not_leak:
+- Saadet
+- Gazi Paşa İlkokulu

@@ -1,8 +1,8 @@
 """API sözleşmesi. Değişince `npm run contract` çalıştırılır."""
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 InputKind = Literal["text", "image", "audio", "video"]
 Style = Literal["ruya", "analog", "suluboya"]
@@ -87,6 +87,16 @@ class Moment(BaseModel):
 
 
 class MemoryCard(BaseModel):
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_nulls(cls, data: Any) -> Any:
+        """Model boş alanları null döndürebiliyor; varsayılan değer kullanılsın."""
+        if isinstance(data, dict):
+            data = {k: v for k, v in data.items() if v is not None}
+            if isinstance(data.get("sensory"), dict):
+                data["sensory"] = {k: v for k, v in data["sensory"].items() if v is not None}
+        return data
+
     title: str
     era_year: int | None = None
     era_label: str = ""

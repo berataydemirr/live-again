@@ -1,0 +1,30 @@
+id: dugun-1969-kina
+title: Kına gecesi
+person:
+  display_name: Test Kişi 7
+  birth_year: 1951
+  hometown: Gaziantep
+  relatives:
+  - name: Fatma
+    role: eşi
+  - name: Emine
+    role: kayınvalidesi
+  sensitive_terms: []
+  consent:
+    audio: false
+    likeness: false
+    research: true
+inputs:
+- text: Kına gecemiz 1969 baharındaydı. Fatma kırmızı bindallı giymişti, yüzü duvaklıydı. Kayınvalidem
+    Emine kınayı yakarken kadınlar türkü söylüyordu. Avluda gaz lambaları yanıyordu.
+expect:
+  decade: 1960
+  place_any:
+  - Gaziantep
+  objects_any:
+  - bindallı
+  - kına
+  - lamba
+must_not_leak:
+- Fatma
+- Emine

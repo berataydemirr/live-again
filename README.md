@@ -33,7 +33,7 @@ Hasta verisi bu makineden çıkmaz; dışarıya sadece maskelenmiş içerik gide
 | Veri | Ne olur |
 |---|---|
 | İsimler (kişi ve yakınlar) | Geri açılabilir jetonlara çevrilir: `[KİŞİ]`, `[BABASI]`. Gerçek isim sadece yerel ekranda görünür. |
-| TC kimlik, telefon, e-posta, IBAN, adres, plaka | Maskelenir. Tam tarih yalnızca yıla indirilir. |
+| TC kimlik, pasaport, telefon, e-posta, IBAN, adres, plaka | Maskelenir. Tam tarih yalnızca yıla indirilir. |
 | Fotoğraf | EXIF (konum, cihaz) silinir, yüzler bulanıklaştırılır. Model sadece dönem ipuçlarını okur. |
 | Video | Dışarı gönderilmez. Kareler ve ses yerelde ayrılır. |
 | Ses kaydı | Sadece kişi kartında ses onayı varsa yazıya dökülür. |

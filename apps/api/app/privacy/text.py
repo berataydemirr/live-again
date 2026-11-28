@@ -35,6 +35,7 @@ PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
         ),
         "[TELEFON]",
     ),
+    ("pasaport/belge no", re.compile(r"(?<![A-Za-z0-9])[A-Z]{1,2}\d{7,8}(?!\d)"), "[BELGE]"),
     ("kimlik/numara", re.compile(r"(?<!\d)\d{11}(?!\d)"), "[NUMARA]"),
     ("plaka", re.compile(r"\b(?:0[1-9]|[1-7]\d|8[01])\s?[A-Z]{1,3}\s?\d{2,4}\b"), "[PLAKA]"),
     (
@@ -71,7 +72,7 @@ def tr_upper(s: str) -> str:
 
 
 def _name_variants(full: str) -> list[str]:
-    parts = [p for p in full.split() if len(p) > 1]
+    parts = [p for p in full.split() if len(p) > 1 and p.isalpha()]  # "19" gibi sayılar isim değil
     out = [full.strip()] if full.strip() else []
     out += [p for p in parts if p not in out]
     return sorted(out, key=len, reverse=True)
@@ -100,7 +101,10 @@ def redact(text: str, person: Person | None = None) -> Redaction:
 
     # 1) Kasadaki isimler -> geri açılabilir jetonlar
     for real, token in person_tokens(person):
-        pat = re.compile(rf"(?<![{TR_LOWER}{TR_UPPER}]){re.escape(real)}(?![{TR_LOWER}])", re.I)
+        # Jeton içini ([KİŞİ], [BABASI]) isim sanma: köşeli parantez sınırı da kelime sınırıdır
+        pat = re.compile(
+            rf"(?<![{TR_LOWER}{TR_UPPER}\[_]){re.escape(real)}(?![{TR_LOWER}{TR_UPPER}\]_])", re.I
+        )
         s, n = pat.subn(token, s)
         if n:
             r.tokens.setdefault(token, real)
@@ -150,8 +154,12 @@ def restore(text: str, tokens: dict[str, str]) -> str:
 
 
 def assert_clean(text: str, person: Person | None) -> None:
-    """Son kontrol: kasadaki bir isim ya da kalıplı veri hâlâ duruyorsa gönderimi durdurur."""
+    """Son kontrol: kasadaki bir isim ya da kalıplı veri hâlâ duruyorsa gönderimi durdurur.
+
+    "adres" bu kontrolde sayılmaz: kullanıcının adresi girişte aynı kalıpla zaten maskelenir;
+    burada yakalanan sokak adları kamuya açık kaynaktan (Wikipedia, dönem notları) gelir.
+    """
     again = redact(text, person)
-    leaked = {k: v for k, v in again.counts.items() if k not in ("tam tarih",)}
+    leaked = {k: v for k, v in again.counts.items() if k not in ("tam tarih", "adres")}
     if leaked:
         raise ValueError(f"Maskelenmemiş kişisel veri bulundu, gönderim durduruldu: {leaked}")

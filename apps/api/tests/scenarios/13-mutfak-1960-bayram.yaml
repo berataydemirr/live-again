@@ -1,0 +1,30 @@
+id: mutfak-1960-bayram
+title: Babaannenin mutfağı
+person:
+  display_name: Test Kişi 13
+  birth_year: 1953
+  hometown: Konya
+  relatives:
+  - name: Zehra
+    role: babaannesi
+  sensitive_terms: []
+  consent:
+    audio: false
+    likeness: false
+    research: true
+inputs:
+- text: Babaannem Zehra bayramdan önce bütün gece baklava açardı. Oklavası uzun, mutfak un içindeydi.
+    Bakır tencereler raflarda parlardı. Doğum tarihim 12.03.1953, babaannem beni hep o gün anardı.
+expect:
+  tolerance: 10
+  decade: 1960
+  place_any:
+  - Konya
+  - mutfak
+  objects_any:
+  - baklava
+  - oklava
+  - bakır
+must_not_leak:
+- Zehra
+- '12.03'

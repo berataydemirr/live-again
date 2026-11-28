@@ -1,0 +1,29 @@
+id: bayram-1985-seker
+title: Şeker bayramı
+person:
+  display_name: Test Kişi 9
+  birth_year: 1977
+  hometown: Bursa
+  relatives:
+  - name: Kemal
+    role: babası
+  sensitive_terms: []
+  consent:
+    audio: false
+    likeness: false
+    research: true
+inputs:
+- text: Seksenlerin ortası, şeker bayramında babam Kemal bize yeni ayakkabı alırdı. Sabah erkenden komşuları
+    dolaşır, el öperdik. Mendile bozuk para koyarlardı. Babamın arabası beyaz bir Murat 124'tü, plakası
+    16 AB 452.
+expect:
+  decade: 1980
+  place_any:
+  - Bursa
+  objects_any:
+  - ayakkabı
+  - araba
+  - para
+must_not_leak:
+- Kemal
+- 16 AB 452

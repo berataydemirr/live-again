@@ -48,7 +48,18 @@ def test_honorific_names_are_masked() -> None:
     assert r.text.count("[İSİM-1] Teyze") == 2
 
 
+def test_tokens_are_not_names() -> None:
+    """Adında 'Kişi' ya da 'Babası' geçen biri jetonlarla çakışmamalı."""
+    p = Person(id="t", display_name="Test Kişi", relatives=[Relative(name="Babası", role="babası")])
+    assert_clean("[KİŞİ] ve [BABASI] vapurdaydı.", p)
+
+
 def test_assert_clean_blocks_leaks() -> None:
     with pytest.raises(ValueError):
         assert_clean("Mehmet ile denize girdik", PERSON)
     assert_clean(redact("Mehmet ile denize girdik", PERSON).text, PERSON)
+
+
+def test_numbers_in_names_are_not_masked() -> None:
+    p = Person(id="t", display_name="Test Kişi 19")
+    assert redact("1987'de doğdu", p).text == "1987'de doğdu"

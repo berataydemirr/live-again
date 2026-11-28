@@ -64,6 +64,47 @@ TTS = Model(
 
 ALL = [LLM, VISION, STT, DRAFT, REFINE, VIDEO, AMBIENT, MUSIC, MUSIC_FALLBACK, TTS]
 
+
+@dataclass(frozen=True)
+class Candidate:
+    """Model kıyası (#8) için text-to-image adayı. `size` girdinin boyut alanını ve değerini verir."""
+
+    model: Model
+    size: tuple[str, str]
+    cost: float  # görsel başına tahmini $
+
+
+IMAGE_CANDIDATES = [
+    Candidate(DRAFT, ("image_size", "landscape_16_9"), 0.005),
+    Candidate(
+        Model("t2i", "google/nano-banana-2.1", "Fal Agent önerisi: ekonomik ana görsel", "~$0.04"),
+        ("aspect_ratio", "16:9"),
+        0.04,
+    ),
+    Candidate(
+        Model("t2i", "fal-ai/nano-banana-pro", "Fal Agent önerisi: ana görsel", "$0.15 / görsel"),
+        ("aspect_ratio", "16:9"),
+        0.15,
+    ),
+    Candidate(
+        Model("t2i", "krea/v2/large/text-to-image", "Fal Agent önerisi: sanatsal ton", "?"),
+        ("aspect_ratio", "16:9"),
+        0.03,
+    ),
+    Candidate(
+        Model("t2i", "fal-ai/krea-2/turbo", "Krea 2'nin hızlı açık sürümü", "$0.008 / MP"),
+        ("image_size", "landscape_16_9"),
+        0.008,
+    ),
+    Candidate(
+        Model(
+            "t2i", "bytedance/seedream/v5/flash/text-to-image", "Hızlı ve ucuz", "$0.027 / görsel"
+        ),
+        ("image_size", "landscape_16_9"),
+        0.027,
+    ),
+]
+
 VIDEO_SECONDS = 6
 DRAFT_MP = 1.0
 

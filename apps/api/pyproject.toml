@@ -21,6 +21,7 @@ dev = [
     "pytest>=8,<9",
     "pytest-asyncio",
     "pyright",
+    "pyyaml",
 ]
 
 [tool.fastapi]
@@ -42,6 +43,6 @@ pythonpath = ["."]
 
 [tool.pyright]
 typeCheckingMode = "standard"
-include = ["app", "tests"]
+include = ["app", "tests", "scripts"]
 venvPath = "."
 venv = ".venv"

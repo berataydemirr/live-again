@@ -23,6 +23,7 @@ Bu dosya hiçbir zaman gönderilmez; maskeleme sözlüğü olarak kullanılır.
 | Telefon, e-posta, IBAN | 0532 123 45 67 | `[TELEFON]` ... |
 | Adres | Bahariye Caddesi No: 12 | `[ADRES] [ADRES]` |
 | Plaka | 34 ABC 123 | `[PLAKA]` |
+| Pasaport / belge no | U1234567 | `[BELGE]` |
 | Tam tarih | 03.04.1948 | `1948 yılı` |
 | Doğum yılı | 1948 | 5 yıla yuvarlanır: `1945 civarı` |
 

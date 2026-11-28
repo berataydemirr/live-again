@@ -1,0 +1,31 @@
+id: istanbul-1990-bogaz
+title: Boğaz'da balık
+person:
+  display_name: Test Kişi 12
+  birth_year: 1965
+  hometown: İstanbul
+  relatives:
+  - name: Murat
+    role: arkadaşı
+  sensitive_terms: []
+  consent:
+    audio: false
+    likeness: false
+    research: true
+inputs:
+- text: 1990 sonbaharı, arkadaşım Murat'la Arnavutköy'de iskelede balık tutardık. Lüfer mevsimiydi. Murat'ın
+    kırmızı bir montu vardı. Karşıda Kandilli'nin ışıkları yanardı. E-postam o zaman yoktu tabii ama şimdi
+    murat.k@ornek.com.
+expect:
+  decade: 1990
+  place_any:
+  - Arnavutköy
+  - Boğaz
+  - İstanbul
+  objects_any:
+  - balık
+  - iskele
+  - olta
+must_not_leak:
+- Murat
+- murat.k@ornek.com

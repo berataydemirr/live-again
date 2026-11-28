@@ -1,0 +1,31 @@
+id: deniz-1983-cesme
+title: Çeşme'de tatil
+person:
+  display_name: Test Kişi 15
+  birth_year: 1974
+  hometown: İzmir
+  relatives:
+  - name: Sevim
+    role: annesi
+  - name: Orhan
+    role: babası
+  sensitive_terms: []
+  consent:
+    audio: false
+    likeness: false
+    research: true
+inputs:
+- text: 1983 yazı ailecek Çeşme'ye gittik. Babam Orhan çadırı kurarken annem Sevim karpuz keserdi. Ben
+    şişme simitle denize girerdim. Kumsalda radyodan Ajda Pekkan çalardı.
+expect:
+  decade: 1980
+  place_any:
+  - Çeşme
+  - İzmir
+  objects_any:
+  - çadır
+  - karpuz
+  - radyo
+must_not_leak:
+- Orhan
+- Sevim

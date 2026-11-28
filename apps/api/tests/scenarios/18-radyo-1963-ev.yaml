@@ -1,0 +1,27 @@
+id: radyo-1963-ev
+title: Akşam radyo başında
+person:
+  display_name: Test Kişi 18
+  birth_year: 1952
+  hometown: Adana
+  relatives:
+  - name: İbrahim
+    role: babası
+  sensitive_terms: []
+  consent:
+    audio: false
+    likeness: false
+    research: true
+inputs:
+- text: Altmış üçte akşamları babam İbrahim radyonun başına otururdu. Ahşap kasalı büyük bir radyoydu.
+    Ajans haberlerinden sonra arkasından türküler çalardı. Avluda yasemin kokardı, cırcır böcekleri öterdi.
+expect:
+  decade: 1960
+  place_any:
+  - Adana
+  objects_any:
+  - radyo
+  - avlu
+  - yasemin
+must_not_leak:
+- İbrahim
