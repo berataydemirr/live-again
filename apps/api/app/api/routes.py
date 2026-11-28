@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 from app.core import objectstore, store
 from app.core.config import get_settings
 from app.integrations.fal.registry import ALL
-from app.pipeline import ambient, film, image_input, ingest, jobs, memory, speech, visuals
+from app.pipeline import ambient, film, image_input, ingest, jobs, memory, speech, tree, visuals
 from app.pipeline.dream import BLUR_LABELS
 from app.pipeline.prompts import STYLE_LABELS
 from app.privacy.text import redact, restore
@@ -23,6 +23,7 @@ from app.schemas.models import (
     Memory,
     MemoryCreate,
     MemoryInput,
+    MemoryTreeResponse,
     ModelInfo,
     Person,
     PersonIn,
@@ -281,22 +282,35 @@ async def drafts(mid: str, body: DraftRequest) -> Memory:
     )
 
 
+@router.get("/memories/{mid}/tree")
+def get_memory_tree(
+    mid: str,
+    moment: Annotated[int | None, Query(ge=0)] = None,
+) -> MemoryTreeResponse:
+    return tree.build_memory_tree(_memory(mid), moment=moment)
+
+
 @router.post("/memories/{mid}/refine")
 async def refine(mid: str, body: RefineRequest) -> Memory:
     m = _memory(mid)
     person = store.get_person(m.person_id)
+    try:
+        target = tree.resolve_target_image(m, body.image_id, body.moment)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     return await _start(
         mid,
         "duzeltme",
         lambda: visuals.refine(
             mid,
-            body.image_id,
+            target.id,
             body.feedback,
             person,
             blur_level=body.blur_level,
             mode=body.mode,
             count=body.count,
             ref_input_ids=body.ref_input_ids,
+            moment=body.moment,
         ),
     )
 
@@ -304,6 +318,12 @@ async def refine(mid: str, body: RefineRequest) -> Memory:
 @router.post("/memories/{mid}/select/{moment}")
 async def select(mid: str, moment: int, body: SelectRequest) -> Memory:
     async with store.mutate(mid) as m:
+        try:
+            tree.validate_selection(m, moment, body.image_id)
+        except KeyError as exc:
+            raise HTTPException(404, "Görsel bulunamadı") from exc
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
         m.selected[moment] = body.image_id
     return _memory(mid)
 

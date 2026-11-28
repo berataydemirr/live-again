@@ -790,6 +790,62 @@
         }
       }
     },
+    "/api/memories/{mid}/tree": {
+      "get": {
+        "summary": "Get Memory Tree",
+        "operationId": "get_memory_tree_api_memories__mid__tree_get",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          },
+          {
+            "name": "moment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Moment"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryTreeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/memories/{mid}/refine": {
       "post": {
         "summary": "Refine",
@@ -2259,6 +2315,27 @@
         ],
         "title": "MemoryInput"
       },
+      "MemoryTreeResponse": {
+        "properties": {
+          "memory_id": {
+            "type": "string",
+            "title": "Memory Id"
+          },
+          "moments": {
+            "items": {
+              "$ref": "#/components/schemas/MomentTree"
+            },
+            "type": "array",
+            "title": "Moments",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "memory_id"
+        ],
+        "title": "MemoryTreeResponse"
+      },
       "ModelInfo": {
         "properties": {
           "role": {
@@ -2312,6 +2389,72 @@
           "visual_en"
         ],
         "title": "Moment"
+      },
+      "MomentTree": {
+        "properties": {
+          "moment": {
+            "type": "integer",
+            "title": "Moment"
+          },
+          "selected_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Id"
+          },
+          "active_path_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Active Path Ids",
+            "default": []
+          },
+          "active_path": {
+            "items": {
+              "$ref": "#/components/schemas/GenImage"
+            },
+            "type": "array",
+            "title": "Active Path",
+            "default": []
+          },
+          "pending_round_id": {
+            "type": "string",
+            "title": "Pending Round Id",
+            "default": ""
+          },
+          "pending_choice_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pending Choice Ids",
+            "default": []
+          },
+          "roots": {
+            "items": {
+              "$ref": "#/components/schemas/TreeNode"
+            },
+            "type": "array",
+            "title": "Roots",
+            "default": []
+          },
+          "node_count": {
+            "type": "integer",
+            "title": "Node Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "moment"
+        ],
+        "title": "MomentTree"
       },
       "Person": {
         "properties": {
@@ -2492,8 +2635,22 @@
       "RefineRequest": {
         "properties": {
           "image_id": {
-            "type": "string",
-            "title": "Image Id"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Id",
+            "description": "Target image node ID. When omitted, continues from the selected branch for `moment`."
+          },
+          "moment": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Moment",
+            "default": 0
           },
           "feedback": {
             "type": "string",
@@ -2556,7 +2713,6 @@
         },
         "type": "object",
         "required": [
-          "image_id",
           "feedback"
         ],
         "title": "RefineRequest"
@@ -2692,6 +2848,36 @@
           "text"
         ],
         "title": "TextInput"
+      },
+      "TreeNode": {
+        "properties": {
+          "image": {
+            "$ref": "#/components/schemas/GenImage"
+          },
+          "is_selected": {
+            "type": "boolean",
+            "title": "Is Selected",
+            "default": false
+          },
+          "on_active_path": {
+            "type": "boolean",
+            "title": "On Active Path",
+            "default": false
+          },
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/TreeNode"
+            },
+            "type": "array",
+            "title": "Children",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "image"
+        ],
+        "title": "TreeNode"
       },
       "ValidationError": {
         "properties": {

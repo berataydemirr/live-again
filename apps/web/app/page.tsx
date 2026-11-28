@@ -184,9 +184,13 @@ export default function Page() {
     ? images.filter((i) => i.kind === "refine" && i.round_id === latestRoundId)
     : []
   const selectedId = mem?.selected?.[moment]
+  const effectivePicked =
+    (picked && images.some((i) => i.id === picked) ? picked : undefined) ??
+    (selectedId && images.some((i) => i.id === selectedId)
+      ? selectedId
+      : undefined)
   const activeImg =
-    images.find((i) => i.id === (picked ?? selectedId)) ??
-    images[images.length - 1]
+    images.find((i) => i.id === effectivePicked) ?? images[images.length - 1]
   const activeSound =
     mem?.ambient_sounds?.find((s) => s.id === activeImg?.ambient_id) ??
     mem?.ambient_sounds?.[mem.ambient_sounds.length - 1]
@@ -197,6 +201,14 @@ export default function Page() {
       : []
 
   const imageIds = new Set(images.map((i) => i.id))
+  const byId = new Map(images.map((i) => [i.id, i]))
+  const activePathIds = new Set<string>()
+  let cursorId: string | undefined = effectivePicked ?? selectedId
+  while (cursorId && !activePathIds.has(cursorId)) {
+    activePathIds.add(cursorId)
+    const parentId = byId.get(cursorId)?.parent_id ?? undefined
+    cursorId = parentId && imageIds.has(parentId) ? parentId : undefined
+  }
   const byParent = new Map<string, typeof images>()
   for (const img of images) {
     const pKey =
@@ -941,7 +953,7 @@ export default function Page() {
                         <button
                           key={img.id}
                           onClick={() => setPicked(img.id)}
-                          className={`relative overflow-hidden rounded-md border-2 text-left ${picked === img.id ? "border-primary" : mem.selected?.[moment] === img.id ? "border-primary/40" : "border-transparent"}`}
+                          className={`relative overflow-hidden rounded-md border-2 text-left ${effectivePicked === img.id ? "border-primary" : mem.selected?.[moment] === img.id ? "border-primary/40" : "border-transparent"}`}
                         >
                           <img
                             src={media(img.url)}
@@ -962,7 +974,7 @@ export default function Page() {
                         </button>
                       ))}
                     </div>
-                    {picked && (
+                    {effectivePicked && (
                       <div className="flex flex-col gap-2">
                         <Textarea
                           rows={2}
@@ -1016,7 +1028,8 @@ export default function Page() {
                             }
                             onClick={() => {
                               act("refine", {
-                                image_id: picked,
+                                image_id: effectivePicked,
+                                moment,
                                 feedback,
                                 blur_level: blurLevel,
                                 mode: refineMode,
@@ -1024,6 +1037,7 @@ export default function Page() {
                                   ? selectedRefIds
                                   : [],
                               })
+                              setPicked(undefined)
                               setFeedback("")
                             }}
                           >
@@ -1034,14 +1048,18 @@ export default function Page() {
                           <Button
                             variant="outline"
                             onClick={() =>
-                              act(`select/${moment}`, { image_id: picked })
+                              act(`select/${moment}`, {
+                                image_id: effectivePicked,
+                              })
                             }
                           >
                             Bu anı için seç
                           </Button>
                           <Button
                             disabled={job("video") === "running"}
-                            onClick={() => act("animate", { image_id: picked })}
+                            onClick={() =>
+                              act("animate", { image_id: effectivePicked })
+                            }
                           >
                             {job("video") === "running"
                               ? "Canlanıyor… (~1 dk)"
@@ -1063,7 +1081,13 @@ export default function Page() {
                               onClick={() => setPicked(img.id)}
                               style={{ paddingLeft: `${level * 14 + 6}px` }}
                               className={`flex items-center gap-2 rounded py-1 pr-2 text-left hover:bg-muted ${
-                                picked === img.id ? "bg-muted font-medium" : ""
+                                effectivePicked === img.id
+                                  ? "bg-muted font-medium"
+                                  : ""
+                              } ${
+                                activePathIds.has(img.id)
+                                  ? "border-l-2 border-primary"
+                                  : ""
                               }`}
                             >
                               <span>
@@ -1076,8 +1100,12 @@ export default function Page() {
                                   · “{img.feedback}”
                                 </span>
                               )}
-                              {selectedId === img.id && (
+                              {selectedId === img.id ? (
                                 <Badge variant="secondary">Seçili</Badge>
+                              ) : (
+                                activePathIds.has(img.id) && (
+                                  <Badge variant="outline">Aktif yol</Badge>
+                                )
                               )}
                             </button>
                           ))}

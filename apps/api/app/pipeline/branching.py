@@ -50,6 +50,7 @@ async def plan_branches(
     person: Person | None,
     mode: RefineMode = "auto",
     count: int | None = None,
+    lineage_context: str = "",
 ) -> list[BranchPlan]:
     """Decide whether to run 1 concrete edit or 2-3 divergent visual hypotheses."""
     clean = feedback.strip()
@@ -78,9 +79,15 @@ async def plan_branches(
             "2 veya 3 (en az 2, en fazla 3) birbirinden görsel olarak belirgin hipotez üret."
         )
 
+    lineage_line = (
+        f"Önceki seçilen dal geçmişi: {lineage_context.strip()}\n"
+        if lineage_context.strip()
+        else ""
+    )
     prompt = (
         f"Sahne özeti: {card.scene}\n"
         f"Dönem ve yer: {card.era_label or card.era_year} · {card.place}\n"
+        f"{lineage_line}"
         f"Kişinin geri bildirimi: «{clean}»\n"
         f"Kural: {count_rule}\n"
         'Sadece JSON döndür: {"branches": [{"label": "2-4 kelimelik kısa Türkçe etiket", '

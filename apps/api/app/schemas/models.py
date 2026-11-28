@@ -276,7 +276,11 @@ class DraftRequest(BaseModel):
 
 
 class RefineRequest(BaseModel):
-    image_id: str
+    image_id: str | None = Field(
+        default=None,
+        description="Target image node ID. When omitted, continues from the selected branch for `moment`.",
+    )
+    moment: int = Field(default=0, ge=0)
     feedback: str
     blur_level: BlurLevel | None = None
     mode: RefineMode = "auto"
@@ -285,6 +289,32 @@ class RefineRequest(BaseModel):
         default=None,
         description="Selected image input IDs to pass as visual references. None = default behavior.",
     )
+
+
+class TreeNode(BaseModel):
+    image: GenImage
+    is_selected: bool = False
+    on_active_path: bool = False
+    children: list["TreeNode"] = []
+
+
+TreeNode.model_rebuild()
+
+
+class MomentTree(BaseModel):
+    moment: int
+    selected_id: str | None = None
+    active_path_ids: list[str] = []
+    active_path: list[GenImage] = []
+    pending_round_id: str = ""
+    pending_choice_ids: list[str] = []
+    roots: list[TreeNode] = []
+    node_count: int = 0
+
+
+class MemoryTreeResponse(BaseModel):
+    memory_id: str
+    moments: list[MomentTree] = []
 
 
 class SelectRequest(BaseModel):
