@@ -125,3 +125,7 @@ Karar sahibi #6. Bu tablo ölçümlere dayalı öneridir.
 ## Örnek maliyet (test anısı)
 
 Kart ve araştırma ($0.03), 4 taslak ($0.16), 1 düzeltme ($0.04), 1 kısa video ve ortam sesi ($0.26), anlatım ve müzik ($0.16): toplam yaklaşık **$0.65–$0.80** (yeniden deneme dahil).
+
+### Uzun görüşmede süre ve maliyet
+
+30 dakikalık bir kayıt yaklaşık 60 parçaya ayrılır. Yerel Whisper ile STT servis maliyeti sıfırdır. Bulut dökümünde kesin tutar sağlayıcının faturaladığı işlem süresine bağlıdır. Depodaki 30 saniyelik işlem varsayımıyla 60 bulut STT çağrısı yaklaşık 2,00 USD eder. Bu bir bütçe tahminidir. Sekizer parçalık özetler için yaklaşık sekiz, birleştirme için bir LLM çağrısı yapılır. Kayıt defterindeki çağrı başına yaklaşık 0,01 USD ile dokuz çağrı yaklaşık 0,09 USD eder. Dosya temizleme, döküm ve özetleme süresi donanıma ve sağlayıcıya bağlıdır. Her girdide ölçülen işlem süresi saklanır.

@@ -404,6 +404,207 @@
         }
       }
     },
+    "/api/memories/{mid}/uploads/{upload}": {
+      "get": {
+        "summary": "Upload Offset",
+        "operationId": "upload_offset_api_memories__mid__uploads__upload__get",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          },
+          {
+            "name": "upload",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Upload"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "title": "Response Upload Offset Api Memories  Mid  Uploads  Upload  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Upload Chunk",
+        "operationId": "upload_chunk_api_memories__mid__uploads__upload__post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          },
+          {
+            "name": "upload",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Upload"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Offset"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_chunk_api_memories__mid__uploads__upload__post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "title": "Response Upload Chunk Api Memories  Mid  Uploads  Upload  Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories/{mid}/uploads/{upload}/finish": {
+      "post": {
+        "summary": "Finish Upload",
+        "operationId": "finish_upload_api_memories__mid__uploads__upload__finish_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          },
+          {
+            "name": "upload",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Upload"
+            }
+          },
+          {
+            "name": "digest",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Digest"
+            }
+          },
+          {
+            "name": "speaker",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "narrator",
+                "facilitator"
+              ],
+              "type": "string",
+              "title": "Speaker"
+            }
+          },
+          {
+            "name": "audio_mode",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "auto",
+                "local"
+              ],
+              "type": "string",
+              "title": "Audio Mode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/memories/{mid}/card": {
       "post": {
         "summary": "Build Card",
@@ -854,6 +1055,20 @@
         ],
         "title": "Body_add_file_api_memories__mid__inputs_file_post"
       },
+      "Body_upload_chunk_api_memories__mid__uploads__upload__post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_chunk_api_memories__mid__uploads__upload__post"
+      },
       "Config": {
         "properties": {
           "styles": {
@@ -1164,6 +1379,68 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "InterviewCandidate": {
+        "properties": {
+          "memory_id": {
+            "type": "string",
+            "title": "Memory Id",
+            "default": ""
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "segments": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Segments"
+          },
+          "contradictions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Contradictions",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "summary",
+          "segments"
+        ],
+        "title": "InterviewCandidate"
+      },
+      "InterviewSegment": {
+        "properties": {
+          "start": {
+            "type": "number",
+            "title": "Start"
+          },
+          "end": {
+            "type": "number",
+            "title": "End"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "text"
+        ],
+        "title": "InterviewSegment"
       },
       "Job": {
         "properties": {
@@ -1478,6 +1755,27 @@
       },
       "MemoryInput": {
         "properties": {
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewSegment"
+            },
+            "type": "array",
+            "title": "Segments",
+            "default": []
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewCandidate"
+            },
+            "type": "array",
+            "title": "Candidates",
+            "default": []
+          },
+          "processing_seconds": {
+            "type": "number",
+            "title": "Processing Seconds",
+            "default": 0
+          },
           "id": {
             "type": "string",
             "title": "Id"

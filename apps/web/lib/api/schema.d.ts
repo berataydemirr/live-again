@@ -145,6 +145,41 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/memories/{mid}/uploads/{upload}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Upload Offset */
+    get: operations["upload_offset_api_memories__mid__uploads__upload__get"]
+    put?: never
+    /** Upload Chunk */
+    post: operations["upload_chunk_api_memories__mid__uploads__upload__post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/memories/{mid}/uploads/{upload}/finish": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Finish Upload */
+    post: operations["finish_upload_api_memories__mid__uploads__upload__finish_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/memories/{mid}/card": {
     parameters: {
       query?: never
@@ -326,6 +361,11 @@ export interface components {
        * @enum {string}
        */
       speaker: "narrator" | "facilitator"
+    }
+    /** Body_upload_chunk_api_memories__mid__uploads__upload__post */
+    Body_upload_chunk_api_memories__mid__uploads__upload__post: {
+      /** File */
+      file: string
     }
     /** Config */
     Config: {
@@ -529,6 +569,34 @@ export interface components {
     HTTPValidationError: {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][]
+    }
+    /** InterviewCandidate */
+    InterviewCandidate: {
+      /**
+       * Memory Id
+       * @default
+       */
+      memory_id: string
+      /** Title */
+      title: string
+      /** Summary */
+      summary: string
+      /** Segments */
+      segments: number[]
+      /**
+       * Contradictions
+       * @default []
+       */
+      contradictions: string[]
+    }
+    /** InterviewSegment */
+    InterviewSegment: {
+      /** Start */
+      start: number
+      /** End */
+      end: number
+      /** Text */
+      text: string
     }
     /** Job */
     Job: {
@@ -737,6 +805,21 @@ export interface components {
     }
     /** MemoryInput */
     MemoryInput: {
+      /**
+       * Segments
+       * @default []
+       */
+      segments: components["schemas"]["InterviewSegment"][]
+      /**
+       * Candidates
+       * @default []
+       */
+      candidates: components["schemas"]["InterviewCandidate"][]
+      /**
+       * Processing Seconds
+       * @default 0
+       */
+      processing_seconds: number
       /** Id */
       id: string
       /**
@@ -1319,6 +1402,112 @@ export interface operations {
         "multipart/form-data": components["schemas"]["Body_add_file_api_memories__mid__inputs_file_post"]
       }
     }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["Memory"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  upload_offset_api_memories__mid__uploads__upload__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        mid: string
+        upload: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": number
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  upload_chunk_api_memories__mid__uploads__upload__post: {
+    parameters: {
+      query: {
+        offset: number
+      }
+      header?: never
+      path: {
+        mid: string
+        upload: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_upload_chunk_api_memories__mid__uploads__upload__post"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": number
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  finish_upload_api_memories__mid__uploads__upload__finish_post: {
+    parameters: {
+      query: {
+        digest: string
+        speaker: "narrator" | "facilitator"
+        audio_mode: "auto" | "local"
+      }
+      header?: never
+      path: {
+        mid: string
+        upload: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
     responses: {
       /** @description Successful Response */
       200: {

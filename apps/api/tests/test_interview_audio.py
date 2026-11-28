@@ -73,3 +73,62 @@ async def test_local_failure_never_falls_back(interview, monkeypatch):
         await ingest.add_file("m", "audio", "input.wav", data, p, "local")
     upload.assert_not_awaited()
     assert not list(store.media_dir("m").iterdir())
+
+
+async def test_twenty_minute_interview_creates_separate_cards(interview, tmp_path, monkeypatch):
+    import json
+
+    from app.pipeline import interview as segmentation
+
+    person, _ = interview
+    source = tmp_path / "uzun.wav"
+    stories = ["Vapur iskelesinde bekledik.", "Düğünde dans ettik.", "Askerde nöbet tuttuk."]
+    with wave.open(str(source), "wb") as audio:
+        audio.setparams((1, 2, 16000, 0, "NONE", ""))
+        for _ in range(1200):
+            audio.writeframes(bytes(32000))
+
+    def transcribe(part):
+        start = int(part.stem.split("_")[1]) / 16000
+        return stories[int(start // 100) % 3]
+
+    async def model(mid, prompt, system, purpose, person):
+        if purpose == "Görüşme bölümü özeti":
+            return prompt
+        cards = []
+        for story in stories:
+            ids = [int(line.split(":")[0]) for line in prompt.splitlines() if story in line]
+            assert len(ids) > 1
+            cards.append(dict(title=story, summary=story, segments=ids, contradictions=[]))
+        return json.dumps({"cards": cards})
+
+    monkeypatch.setattr(local_whisper, "transcribe", transcribe)
+    monkeypatch.setattr(segmentation, "ask", model)
+    item = await ingest.add_file("m", "audio", "uzun.wav", source.read_bytes(), person, "local")
+    assert item.segments[0].start == 0 and item.segments[-1].end == 1200
+    assert all(a.end == b.start for a, b in zip(item.segments, item.segments[1:], strict=False))
+    assert {c.title for c in item.candidates} == set(stories)
+    for candidate in item.candidates:
+        child = store.get_memory(candidate.memory_id)
+        assert child and child.card and child.card.scene == candidate.summary
+
+
+def test_upload_resumes_without_appending_duplicate_bytes(interview):
+    from uuid import uuid4
+
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    with TestClient(app) as client:
+        path = f"/api/memories/m/uploads/{uuid4()}"
+        assert client.get(path).json() == 0
+        part = {"file": ("part", b"abc")}
+        assert client.post(path + "?offset=0", files=part).json() == 3
+        assert client.post(path + "?offset=0", files=part).status_code == 409
+        assert client.get(path).json() == 3
+        assert client.post(path + "?offset=3", files=part).json() == 6
+        params = {"digest": "wrong", "speaker": "narrator", "audio_mode": "auto"}
+        assert client.post(path + "/finish", params=params).status_code == 403
+        params["audio_mode"] = "local"
+        assert client.post(path + "/finish", params=params).status_code == 409

@@ -7,17 +7,27 @@ video  -> kareleri ve sesi yerelde ayır -> kareler foto gibi, ses ses gibi; vid
 """
 
 import asyncio
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import NAMESPACE_URL, uuid5
 
 from app.core import objectstore, store
 from app.integrations.fal import client
 from app.integrations.fal.registry import STT, estimate
-from app.pipeline import local_whisper
+from app.pipeline import interview, local_whisper
 from app.pipeline.llm import look
 from app.privacy import media
 from app.privacy.text import redact
-from app.schemas.models import AudioMode, MemoryInput, Person, Speaker
+from app.schemas.models import (
+    AudioMode,
+    InterviewSegment,
+    Memory,
+    MemoryCard,
+    MemoryInput,
+    Person,
+    Speaker,
+)
 
 VISION_SYSTEM = (
     "Bir ailenin anı albümüne yardım eden asistansın. Fotoğraflardan sadece dönem ve ortam ipuçlarını çıkarırsın. "
@@ -95,13 +105,15 @@ async def add_file(
     person: Person | None,
     audio_mode: AudioMode = "auto",
     speaker: Speaker = "narrator",
+    *,
+    input_id: str | None = None,
 ) -> MemoryInput:
     if kind == "audio" and (not person or (audio_mode != "local" and not person.consent.audio)):
         raise ConsentError("Yerel dökümü seçin veya ses gönderimine onay verin.")
 
     d = store.media_dir(memory_id)
     d.mkdir(parents=True, exist_ok=True)
-    iid = store.new_id()
+    iid = input_id or store.new_id()
     src = d / f"girdi_{iid}{Path(filename).suffix.lower() or '.bin'}"
     if kind != "audio":
         src.write_bytes(data)
@@ -127,7 +139,25 @@ async def add_file(
             clean = Path(tmp) / "konusma.wav"
             if not await asyncio.to_thread(media.clean_audio, original, clean):
                 raise ValueError("Ses okunamadı")
-            raw = await _transcribe(memory_id, clean, person, audio_mode)
+            started = time.monotonic()
+            transcripts = []
+            for start, end, part in interview.split_audio(clean):
+                try:
+                    words = await _transcribe(memory_id, part, person, audio_mode)
+                except ValueError as exc:
+                    if str(exc) == "Kayıtta konuşma algılanmadı." and part != clean:
+                        continue
+                    raise
+                transcripts.append(words)
+                item.segments.append(
+                    InterviewSegment(start=start, end=end, text=redact(words, person).text)
+                )
+            if not transcripts:
+                raise ValueError("Kayıtta konuşma algılanmadı.")
+            raw = "\n".join(transcripts)
+            if len(item.segments) > 1 and speaker == "narrator":
+                item.candidates = await interview.candidates(memory_id, item.segments, person)
+            item.processing_seconds = time.monotonic() - started
         src.write_bytes(data)
         item.speaker = speaker
         notes.append("Gürültü azaltıldı ve ses seviyesi dengelendi")
@@ -166,6 +196,27 @@ async def add_file(
     item.findings = r.findings
     item.note = "; ".join(notes)
     async with store.mutate(memory_id) as m:
+        for index, candidate in enumerate(item.candidates):
+            child_id = uuid5(NAMESPACE_URL, f"{memory_id}/{iid}/{index}").hex
+            candidate.memory_id = child_id
+            if not store.get_memory(child_id):
+                store.save_memory(
+                    Memory(
+                        id=child_id,
+                        person_id=m.person_id,
+                        created_at=store.now(),
+                        title=candidate.title,
+                        inputs=[
+                            MemoryInput(
+                                id=store.new_id(),
+                                kind="text",
+                                local_text=candidate.summary,
+                                redacted_text=candidate.summary,
+                            )
+                        ],
+                        card=MemoryCard(title=candidate.title, scene=candidate.summary),
+                    )
+                )
         m.inputs.append(item)
         _merge_tokens(m.tokens, r.tokens)
     return item

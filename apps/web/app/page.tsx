@@ -24,6 +24,7 @@ import {
   type PersonIn,
   post,
   restore,
+  uploadInterview,
 } from "@/lib/api/client"
 
 const EMPTY_PERSON: PersonIn = {
@@ -405,14 +406,11 @@ export default function Page() {
                     cloudAllowed={!!person?.consent.audio}
                     busy={job("girdi") === "running"}
                     onSubmit={async (file, speaker, local) => {
-                      const fd = new FormData()
-                      fd.append("kind", "audio")
-                      fd.append("file", file)
-                      fd.append("speaker", speaker)
-                      fd.append("audio_mode", local ? "local" : "auto")
-                      const updated = await post<Memory>(
-                        `/api/memories/${mem.id}/inputs/file`,
-                        fd
+                      const updated = await uploadInterview(
+                        mem.id,
+                        file,
+                        speaker,
+                        local
                       )
                       setMem((current) =>
                         current?.id === updated.id ? updated : current
@@ -445,7 +443,64 @@ export default function Page() {
                             className="mb-2 max-h-32 rounded"
                           />
                         )}
-                        <p className="whitespace-pre-wrap">{i.local_text}</p>
+                        {!!i.segments?.length && i.file ? (
+                          <div>
+                            <audio
+                              controls
+                              preload="none"
+                              src={media(i.file)}
+                              aria-label="Görüşme kaydı"
+                            />
+                            {i.segments.map((s) => (
+                              <button
+                                key={s.start}
+                                className="block text-left underline"
+                                onClick={(event) => {
+                                  const player =
+                                    event.currentTarget.parentElement?.querySelector(
+                                      "audio"
+                                    )
+                                  if (player) {
+                                    player.currentTime = s.start
+                                    void player.play().catch(() => {})
+                                  }
+                                }}
+                              >
+                                {Math.floor(s.start / 60)}:
+                                {String(Math.floor(s.start % 60)).padStart(
+                                  2,
+                                  "0"
+                                )}{" "}
+                                · {s.text}
+                              </button>
+                            ))}
+                            {i.processing_seconds ? (
+                              <p>
+                                İşlem süresi ·{" "}
+                                {Math.round(i.processing_seconds)} sn
+                              </p>
+                            ) : null}
+                            {i.candidates?.map((c, index) => (
+                              <article key={index}>
+                                <button
+                                  className="underline"
+                                  onClick={() =>
+                                    c.memory_id &&
+                                    void run(() => refresh(c.memory_id!))
+                                  }
+                                >
+                                  {c.title}
+                                </button>
+                                <p>{c.summary}</p>
+                                {c.contradictions?.map((v, n) => (
+                                  <p key={n}>Kontrol edilecek ayrıntı · {v}</p>
+                                ))}
+                              </article>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="whitespace-pre-wrap">{i.local_text}</p>
+                        )}
                       </div>
                       <div>
                         <div className="mb-1 text-xs text-muted-foreground">
