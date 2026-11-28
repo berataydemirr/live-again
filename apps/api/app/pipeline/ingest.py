@@ -160,6 +160,9 @@ async def add_file(
 
     elif kind == "video":
         frames = media.extract_frames(src, d, 3)
+        if not frames:
+            src.unlink(missing_ok=True)
+            raise ValueError("Video okunamadı veya geçerli kare bulunamadı.")
         safe_frames = []
         faces = 0
         first_url = ""
@@ -178,8 +181,11 @@ async def add_file(
         if person and (person.consent.audio or audio_mode == "local"):
             clean = d / f"temiz_{iid}.wav"
             if await asyncio.to_thread(media.clean_audio, src, clean):
-                raw = await _transcribe(memory_id, clean, person, audio_mode)
-                local.append("Videodaki konuşma: " + raw)
+                try:
+                    raw = await _transcribe(memory_id, clean, person, audio_mode)
+                    local.append("Videodaki konuşma: " + raw)
+                except (ValueError, ConsentError):
+                    notes.append("Videoda konuşma algılanmadı")
         else:
             notes.append("Ses onayı yok, videodaki konuşma işlenmedi")
 

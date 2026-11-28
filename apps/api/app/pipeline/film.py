@@ -51,7 +51,8 @@ def _mix(
         args += ["-i", music]
 
     durs = [_duration(v) for v in videos]
-    video_total = sum(durs) - FADE * (n - 1)
+    fade = min(FADE, min(durs) * 0.4) if n > 1 else 0.0
+    video_total = sum(durs) - fade * (n - 1)
     # Anlatım videodan uzunsa son kare yavaşça bekletilir
     total = max(video_total, nar_sec + 1.2 + 1.5)
     f: list[str] = []
@@ -63,16 +64,20 @@ def _mix(
     # görüntü: çözülerek geçiş
     last, offset = "v0", 0.0
     for i in range(1, n):
-        offset += durs[i - 1] - FADE
-        f.append(f"[{last}][v{i}]xfade=transition=fade:duration={FADE}:offset={offset:.2f}[x{i}]")
+        offset += durs[i - 1] - fade
+        f.append(
+            f"[{last}][v{i}]xfade=transition=fade:duration={fade:.2f}:offset={max(0.0, offset):.2f}[x{i}]"
+        )
         last = f"x{i}"
     hold = (
         f"tpad=stop_mode=clone:stop_duration={total - video_total:.2f},"
         if total > video_total
         else ""
     )
+    fade_in = min(1.0, total * 0.3)
+    fade_out = min(1.5, total * 0.3)
     f.append(
-        f"[{last}]{hold}fade=t=in:st=0:d=1,fade=t=out:st={max(0, total - 1.5):.2f}:d=1.5[vout]"
+        f"[{last}]{hold}fade=t=in:st=0:d={fade_in:.2f},fade=t=out:st={max(0.0, total - fade_out):.2f}:d={fade_out:.2f}[vout]"
     )
 
     # ses: ortam sesleri (videodan), anlatım, müzik
@@ -82,7 +87,7 @@ def _mix(
     starts = []
     for d in durs:
         starts.append(t)
-        t += d - FADE
+        t += d - fade
     for i in amb:
         ms = int(starts[i] * 1000)
         f.append(f"[{i}:a]volume=0.55,adelay={ms}|{ms}[a{i}]")

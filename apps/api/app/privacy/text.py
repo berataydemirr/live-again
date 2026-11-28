@@ -132,6 +132,27 @@ def tr_upper(s: str) -> str:
     return s.replace("i", "İ").replace("ı", "I").upper()
 
 
+def tr_lower(s: str) -> str:
+    return s.replace("İ", "i").replace("I", "ı").lower()
+
+
+def _tr_ci_pattern(text: str) -> str:
+    """Türkçe İ/i ve I/ı eşleşmesini eksiksiz sağlayan regex deseni üretir."""
+    out: list[str] = []
+    for ch in text:
+        if ch in ("i", "İ"):
+            out.append("[iİ]")
+        elif ch in ("ı", "I"):
+            out.append("[ıI]")
+        elif ch.isalpha():
+            lo = tr_lower(ch)
+            up = tr_upper(ch)
+            out.append(f"[{re.escape(lo)}{re.escape(up)}]" if lo != up else re.escape(ch))
+        else:
+            out.append(re.escape(ch))
+    return "".join(out)
+
+
 def _name_variants(full: str) -> list[str]:
     parts = [p for p in full.split() if len(p) > 1 and p.isalpha()]  # "19" gibi sayılar isim değil
     out = [full.strip()] if full.strip() else []
@@ -185,10 +206,9 @@ def redact(text: str, person: Person | None = None) -> Redaction:
     source = re.sub(r"\[[^\[\]\n]+\]", _protect_token, text)
     candidates: list[Mask] = []
     for real, token in pairs:
-        # Dökümde özel adla ek arasındaki kesme işareti düşebilir.
+        # Dökümde özel adla ek arasındaki kesme işareti düşebilir; Türkçe İ/i ve I/ı korunur.
         pat = re.compile(
-            rf"(?<![{TR_LOWER}{TR_UPPER}]){re.escape(real)}(?={CASE_ENDING}?(?![{TR_LOWER}{TR_UPPER}]))",
-            re.I,
+            rf"(?<![{TR_LOWER}{TR_UPPER}]){_tr_ci_pattern(real)}(?={CASE_ENDING}?(?![{TR_LOWER}{TR_UPPER}]))",
         )
         candidates.extend(Mask(*m.span(), "isim (kasa)", token, real) for m in pat.finditer(source))
 

@@ -14,10 +14,18 @@ PRIVACY_RULE = (
 
 
 def parse_json(text: str) -> dict[str, Any]:
-    m = re.search(r"\{.*\}", text, re.S)
-    if not m:
-        raise ValueError("Model JSON döndürmedi")
-    return json.loads(m.group(0))
+    cleaned = re.sub(r"```(?:json)?\s*|\s*```", "", text).strip()
+    decoder = json.JSONDecoder()
+    idx = 0
+    while (pos := cleaned.find("{", idx)) != -1:
+        try:
+            obj, _ = decoder.raw_decode(cleaned, pos)
+            if isinstance(obj, dict):
+                return obj
+        except json.JSONDecodeError:
+            pass
+        idx = pos + 1
+    raise ValueError("Model JSON döndürmedi")
 
 
 async def ask(

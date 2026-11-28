@@ -62,7 +62,13 @@ def _faces(image: np.ndarray) -> list[tuple[int, int, int, int]]:
 
 def sanitize_image(src: Path, dst: Path, blur_faces: bool = True) -> int:
     """Temiz kopyayı `dst`'ye yazar, bulanıklaştırılan yüz sayısını döndürür."""
-    img = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
+    opened = ImageOps.exif_transpose(Image.open(src))
+    if opened.mode in ("RGBA", "LA") or "transparency" in opened.info:
+        rgba = opened.convert("RGBA")
+        bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        img = Image.alpha_composite(bg, rgba).convert("RGB")
+    else:
+        img = opened.convert("RGB")
     img.thumbnail((MAX_SIDE, MAX_SIDE))
     arr = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
     n = 0
@@ -109,16 +115,29 @@ def sanitize_image(src: Path, dst: Path, blur_faces: bool = True) -> int:
 
 def extract_frames(video: Path, out_dir: Path, count: int = 3) -> list[Path]:
     cap = cv2.VideoCapture(str(video))
-    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
+    if not cap.isOpened():
+        return []
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 0
     paths: list[Path] = []
-    for i in range(count):
-        cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * (i + 0.5) / count))
-        ok, frame = cap.read()
-        if not ok:
-            continue
-        p = out_dir / f"{video.stem}_kare{i + 1}.jpg"
-        cv2.imwrite(str(p), frame)
-        paths.append(p)
+    if total > 0:
+        for i in range(count):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * (i + 0.5) / count))
+            ok, frame = cap.read()
+            if not ok:
+                continue
+            p = out_dir / f"{video.stem}_kare{i + 1}.jpg"
+            cv2.imwrite(str(p), frame)
+            paths.append(p)
+    # Seek başarısızsa (ör. WebM/VFR) baştan ardışık okuyarak kare çıkar
+    if not paths:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        for i in range(count):
+            ok, frame = cap.read()
+            if not ok:
+                break
+            p = out_dir / f"{video.stem}_kare{i + 1}.jpg"
+            cv2.imwrite(str(p), frame)
+            paths.append(p)
     cap.release()
     return paths
 

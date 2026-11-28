@@ -12,7 +12,7 @@ from app.pipeline import era
 from app.pipeline.era_glossary import lookup_era_profile, nearest_decade
 from app.pipeline.llm import ask, parse_json
 from app.privacy.text import assert_clean, redact
-from app.schemas.models import Egress, MemoryCard, Person, Research
+from app.schemas.models import Egress, MemoryCard, Moment, Person, Research
 
 CARD_SYSTEM = (
     "Aile büyüklerinin anlattığı anıları dinleyen sıcak bir anı derleyicisi ve görsel yönetmensin. "
@@ -67,6 +67,16 @@ def _check_card(value: object, person: Person | None, path: str = "kart") -> Non
             _check_card(child, person, f"{path}[{i}]")
 
 
+def _coerce_card_dict(raw: dict[str, object]) -> dict[str, object]:
+    """LLM çıktısındaki None alanları ve metin olarak dönen sayıları temizler."""
+    cleaned = {k: v for k, v in raw.items() if v is not None}
+    ey = cleaned.get("era_year")
+    if isinstance(ey, str):
+        digits = ey.strip()
+        cleaned["era_year"] = int(digits) if digits.isdigit() else None
+    return cleaned
+
+
 async def build_card(memory_id: str, person: Person | None) -> MemoryCard:
     m = store.get_memory(memory_id)
     assert m is not None
@@ -88,8 +98,16 @@ async def build_card(memory_id: str, person: Person | None) -> MemoryCard:
         f"Şema:\n{CARD_SCHEMA}"
     )
     out = await ask(memory_id, prompt, CARD_SYSTEM, "Anı kartı çıkarma", person)
-    card = MemoryCard.model_validate(parse_json(out))
+    card = MemoryCard.model_validate(_coerce_card_dict(parse_json(out)))
     card.moments = card.moments[:3]
+    if not card.moments:
+        card.moments = [
+            Moment(
+                caption=card.title or "Anı sahnesi",
+                visual_en=card.scene or "nostalgic family memory scene",
+                motion_en="gentle natural movement",
+            )
+        ]
     if card.era_year is None:
         inferred_year, inferred_label = era.infer_era_year(
             fragments, person.birth_year if person else None

@@ -607,7 +607,7 @@ def _soften_video_locked(
             ok, bgr = cap.read()
             if not ok:
                 break
-            if scale < 1.0:
+            if bgr.shape[1] != w or bgr.shape[0] != h:
                 bgr = cv2.resize(bgr, (w, h), interpolation=cv2.INTER_AREA)
             if index % DETECT_EVERY == 0:
                 gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
