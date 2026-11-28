@@ -22,7 +22,7 @@ def memory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Memory:
     card = MemoryCard(
         title="Vapur",
         narration="Ece martıları izledi.",
-        follow_up_questions=["Ece kimi gördü?", "Deniz nasıldı?"],
+        follow_up_questions=["Ece kimi gördü?", "Ortam nasıldı?"],
     )
     return store.save_memory(
         Memory(id=store.new_id(), person_id=person.id, created_at=store.now(), card=card)
@@ -94,7 +94,8 @@ async def test_question_edits_and_missing_local_files(
     store.media_path(edited).unlink()
     recovered = (await api.post(path)).json()["url"]
     assert store.media_path(recovered).is_file()
-    assert sent == ["Deniz nasıldı?", "Hava nasıldı?", "Hava nasıldı?"]
+    # "Deniz" gibi aynı zamanda isim olan kelimeler yerel NER kuruluyken maskelenebilir
+    assert sent == ["Ortam nasıldı?", "Hava nasıldı?", "Hava nasıldı?"]
 
 
 async def test_invalid_selection_sends_nothing(
