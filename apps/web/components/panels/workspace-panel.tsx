@@ -50,8 +50,6 @@ export function WorkspacePanel({
   onPick,
   feedback,
   onFeedbackChange,
-  refineMode,
-  onRefineModeChange,
   selectedRefIds,
   onToggleRefId,
   useRefsInRefine,
@@ -87,8 +85,6 @@ export function WorkspacePanel({
   onPick: (id?: string) => void
   feedback: string
   onFeedbackChange: (val: string) => void
-  refineMode: "auto" | "single" | "divergent"
-  onRefineModeChange: (val: "auto" | "single" | "divergent") => void
   selectedRefIds: string[]
   onToggleRefId: (id: string) => void
   useRefsInRefine: boolean
@@ -543,7 +539,13 @@ export function WorkspacePanel({
                   <span className="text-xs font-medium">
                     Hangisi hatıranıza daha yakın?
                   </span>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div
+                    className={`grid gap-2 ${
+                      pendingChoices.length === 3
+                        ? "grid-cols-3"
+                        : "grid-cols-2"
+                    }`}
+                  >
                     {pendingChoices.map((img) => (
                       <div
                         key={img.id}
@@ -562,13 +564,16 @@ export function WorkspacePanel({
                         <Button
                           size="sm"
                           variant="secondary"
-                          className="h-7 rounded-full text-xs"
+                          className="h-7 rounded-full px-2 text-[11px]"
+                          title={img.branch_label || "Bunu seç"}
                           onClick={() => {
                             onPick(img.id)
                             void onSelectImage(img.id, img.moment)
                           }}
                         >
-                          {img.branch_label || "Bunu seç"}
+                          <span className="truncate">
+                            {img.branch_label || "Bunu seç"}
+                          </span>
                         </Button>
                       </div>
                     ))}
@@ -657,26 +662,8 @@ export function WorkspacePanel({
                     className="bg-white/85 text-xs"
                   />
 
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onRefineModeChange(
-                          refineMode === "divergent" ? "single" : "divergent"
-                        )
-                      }
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                        refineMode === "divergent"
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-foreground/[0.06] text-foreground/75 hover:bg-foreground/[0.1]"
-                      }`}
-                    >
-                      {refineMode === "divergent"
-                        ? "2 alternatif üret ✓"
-                        : "2 alternatif üret"}
-                    </button>
-
-                    {imageRefs.length > 0 && (
+                  {imageRefs.length > 0 && (
+                    <div className="flex justify-end">
                       <Button
                         type="button"
                         size="sm"
@@ -689,8 +676,8 @@ export function WorkspacePanel({
                           ? `Ref (${selectedRefIds.length})`
                           : "+ Ref"}
                       </Button>
-                    )}
-                  </div>
+                    </div>
+                  )}
 
                   <Button
                     size="sm"

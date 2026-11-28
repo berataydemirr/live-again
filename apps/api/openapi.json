@@ -3177,7 +3177,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 4.0,
+                "maximum": 3.0,
                 "minimum": 1.0
               },
               {

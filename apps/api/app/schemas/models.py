@@ -302,7 +302,7 @@ class RefineRequest(BaseModel):
     feedback: str
     blur_level: BlurLevel | None = None
     mode: RefineMode = "auto"
-    count: int | None = Field(default=None, ge=1, le=4)
+    count: int | None = Field(default=None, ge=1, le=3)
     ref_input_ids: list[str] | None = Field(
         default=None,
         description="Selected image input IDs to pass as visual references. None = default behavior.",
