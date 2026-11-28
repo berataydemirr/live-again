@@ -56,8 +56,6 @@ export function WorkspacePanel({
   onToggleRefId,
   useRefsInRefine,
   onToggleUseRefsInRefine,
-  videoMode,
-  onVideoModeChange,
   onAddText,
   onUploadVideo,
   onUploadImages,
@@ -109,8 +107,6 @@ export function WorkspacePanel({
   onRefine: (imageId: string, imgMoment: number) => Promise<void>
   onSelectImage: (imageId: string, imgMoment: number) => Promise<void>
   onAnimate: (imageId: string, imgMoment: number) => Promise<void>
-  videoMode: "short" | "story30"
-  onVideoModeChange: (mode: "short" | "story30") => void
   onMakeAmbient: () => Promise<void>
   ambientMuted?: boolean
   ambientPlaying?: boolean
@@ -605,6 +601,7 @@ export function WorkspacePanel({
                   {activeSound && onToggleAmbient && (
                     <button
                       type="button"
+                      data-ambient-toggle=""
                       onClick={onToggleAmbient}
                       className="flex w-full items-center gap-1.5 rounded-full bg-foreground/[0.06] px-3 py-1.5 text-[11px] font-medium text-foreground/80 transition-colors hover:bg-foreground/[0.1]"
                       title={activeSound.description_tr || "Ortam sesi"}
@@ -639,27 +636,6 @@ export function WorkspacePanel({
                         Bu an için seç
                       </Button>
                     )}
-                    <div className="flex rounded-full bg-foreground/[0.06] p-0.5">
-                      {(
-                        [
-                          ["short", "6 sn"],
-                          ["story30", "28 sn"],
-                        ] as const
-                      ).map(([vm, vLabel]) => (
-                        <button
-                          key={vm}
-                          type="button"
-                          onClick={() => onVideoModeChange(vm)}
-                          className={`rounded-full px-2 py-1 text-[11px] font-medium transition-colors ${
-                            videoMode === vm
-                              ? "bg-primary text-primary-foreground shadow-2xs"
-                              : "text-foreground/70 hover:text-foreground"
-                          }`}
-                        >
-                          {vLabel}
-                        </button>
-                      ))}
-                    </div>
                     <Button
                       size="sm"
                       disabled={job("video") === "running"}
@@ -774,7 +750,6 @@ export function WorkspacePanel({
                   <video
                     src={media(v.url)}
                     controls
-                    muted
                     className="aspect-video w-full object-cover"
                   />
                   <span className="pointer-events-none absolute top-1.5 left-1.5 rounded bg-black/55 px-1.5 py-0.5 text-[9px] text-white">

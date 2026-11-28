@@ -51,7 +51,7 @@ _MILESTONE_OFFSETS: list[tuple[re.Pattern[str], int, str]] = [
 _STREET_RE = re.compile(
     r"\b[A-Za-zÇĞİÖŞÜçğıöşü0-9'-]+\s+"
     r"(?:Mahallesi|Mah\.|Sokağı|Sokaği|Sokak|Sok\.|Sk\.|Caddesi|Cadde|Cad\.|Bulvarı|Bulvari|Blv\.|"
-    r"Apartmanı|Apartmani|Apt\.|Sitesi)\b",
+    r"Apartmanı|Apartmani|Apt\.|Sitesi)(?=$|[\s,;:.!?)\]])",
     re.I,
 )
 _DOOR_RE = re.compile(r"\b(?:No|Daire|Kat|Blok|D)\s*[:.]?\s*\d+(?:/\d+)?\b", re.I)
@@ -179,12 +179,13 @@ def era_negatives(
             items.extend(["no smartphones", "no flat-screen TVs", "no modern electric cars"])
 
         profile, _, _, extra_nyb = lookup_era_profile(place, year)
+        items = [*extra_negatives, *extra_nyb, *items]
         if profile:
             items.extend(profile.negative_items)
             items.extend(profile.not_yet_built)
-        items.extend(extra_nyb)
 
-    items.extend(extra_negatives)
+    if is_indoor and extra_negatives:
+        items = [*extra_negatives, *items]
 
     deduped: list[str] = []
     seen: set[str] = set()

@@ -49,7 +49,7 @@ async def ask(
         estimate("llm"),
         person,
     )
-    return res.get("output", "")
+    return str(res.get("output") or "")
 
 
 async def look(
@@ -76,4 +76,4 @@ async def look(
         person,
         files,
     )
-    return res.get("output", "")
+    return str(res.get("output") or "")

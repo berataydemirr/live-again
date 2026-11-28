@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
@@ -555,6 +557,8 @@ _ISTANBUL_MARKERS = (
     "bakirkoy",
     "adalar",
     "büyükada",
+    "istiklal",
+    "salacak",
 )
 _ANKARA_MARKERS = ("ankara", "kızılay", "kizilay", "ulus", "çankaya", "cankaya", "bahçelievler")
 _IZMIR_MARKERS = ("izmir", "i̇zmir", "konak", "kordon", "alsancak", "karşıyaka", "karsiyaka")
@@ -572,7 +576,7 @@ _DISTRICT_KEYS = {
 
 
 def _norm_tr(text: str) -> str:
-    return text.replace("İ", "i").replace("I", "ı").lower()
+    return unicodedata.normalize("NFC", text).replace("İ", "i").replace("I", "ı").lower()
 
 
 def detect_city_key(place: str) -> str:
@@ -915,44 +919,51 @@ SETTING_ATLAS: dict[tuple[str, int], SettingPack] = {
 
 # Indoor home triggers are evaluated BEFORE village_rural so "köy evinde soba başında"
 # maps to indoor_home rather than outdoor village_rural.
-_SETTING_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+_SETTING_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "indoor_home",
-        (
-            "soba",
-            "salon",
-            "mutfak",
-            "odada",
-            "odamda",
-            "odasında",
-            "oda ",
-            "evde",
-            "evimiz",
-            "evin içi",
-            "köy evi",
-            "apartman dairesi",
-            "sedir",
-            "yatak odası",
-            "sofra başında",
-            "oturma odası",
+        re.compile(
+            r"\b(?:soba\w*|salon\w*|mutfa[kğ]\w*|odada|odamda|odasında|oda|evde|evimiz\w*|"
+            r"evin\s+içi\w*|köy\s+evi\w*|apartman\s+dairesi\w*|sedir\w*|yatak\s+odası\w*|"
+            r"sofra\s+başında|oturma\s+odası\w*)\b"
         ),
     ),
     (
         "coastal_pier",
-        ("iskele", "vapur", "feribot", "liman", "rıhtım", "boğaz kenarı", "sahil kenarı"),
+        re.compile(
+            r"\b(?:iskele\w*|vapur\w*|feribot\w*|liman\w*|rıhtım\w*|boğaz\s+kenarı\w*|sahil\s+kenarı\w*)\b"
+        ),
     ),
     (
         "teahouse_cafe",
-        ("çay bahçesi", "kahvehane", "kıraathane", "pastane", "lokanta", "çay ocağı"),
+        re.compile(
+            r"\b(?:çay\s+bahçesi\w*|kahvehane\w*|kıraathane\w*|pastane\w*|lokanta\w*|çay\s+ocağı\w*)\b"
+        ),
     ),
-    ("train_station", ("tren gar", "gar ", "istasyon", "tren", "peron")),
-    ("school_campus", ("okul", "ilkokul", "ortaokul", "lise", "üniversite", "kampüs", "sınıf")),
-    ("village_rural", ("köy", "tarla", "harman", "avlu", "yayla", "bağ", "kasaba")),
+    (
+        "train_station",
+        re.compile(r"\b(?:tren\s+gar\w*|gar|istasyon\w*|tren\w*|peron\w*)\b"),
+    ),
+    (
+        "school_campus",
+        re.compile(
+            r"\b(?:okul\w*|ilkokul\w*|ortaokul\w*|lise\w*|üniversite\w*|kampüs\w*|sınıf\w*)\b"
+        ),
+    ),
+    (
+        "village_rural",
+        re.compile(r"\b(?:köy\w*|tarla\w*|harman\w*|avlu\w*|yayla\w*|bağ|bağda|bağı|kasaba\w*)\b"),
+    ),
     (
         "street_bazaar",
-        ("çarşı", "pazar", "bakkal", "manav", "pasaj", "dükkan", "meydan", "cadde", "sokak"),
+        re.compile(
+            r"\b(?:çarşı\w*|pazar\w*|bakkal\w*|manav\w*|pasaj\w*|dükkan\w*|meydan\w*|cadde\w*|soka[kğ]\w*)\b"
+        ),
     ),
-    ("park_garden", ("park", "çimlerde", "çimler", "koru", "piknik", "bahçede")),
+    (
+        "park_garden",
+        re.compile(r"\b(?:park\w*|çimlerde|çimler\w*|koru\w*|piknik\w*|bahçede)\b"),
+    ),
 )
 
 
@@ -961,8 +972,8 @@ def detect_setting_key(text: str) -> str | None:
     if not text:
         return None
     low = _norm_tr(text)
-    for key, markers in _SETTING_RULES:
-        if any(m in low for m in markers):
+    for key, pat in _SETTING_PATTERNS:
+        if pat.search(low):
             return key
     return None
 

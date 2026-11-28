@@ -107,10 +107,10 @@ async def plan_branches(
         for idx, item in enumerate(raw_branches):
             if not isinstance(item, dict):
                 continue
-            edit_tr = str(item.get("edit_tr", "")).strip()
+            edit_tr = str(item.get("edit_tr") or "").strip()
             if not edit_tr:
                 continue
-            label = str(item.get("label", "")).strip() or f"Seçenek {idx + 1}"
+            label = str(item.get("label") or "").strip() or f"Seçenek {idx + 1}"
             plans.append(BranchPlan(label=label, edit_tr=edit_tr))
         limit = count if count is not None else 2
         plans = plans[:limit]

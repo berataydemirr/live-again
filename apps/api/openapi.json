@@ -1757,6 +1757,7 @@
           },
           "moment": {
             "type": "integer",
+            "minimum": 0.0,
             "title": "Moment",
             "default": 0
           },

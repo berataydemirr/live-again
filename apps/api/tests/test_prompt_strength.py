@@ -144,4 +144,3 @@ def test_prompt_strength_routes_and_error_handling(
     assert ok.status_code == 200
     assert ok.json()["score"] == 25
     assert ok.json()["next_question"]["key"] == "setting"
-

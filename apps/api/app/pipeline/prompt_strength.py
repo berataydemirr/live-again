@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import re
+
 from app.core import store
+from app.pipeline import era
 from app.pipeline.era_glossary import detect_setting_key
 from app.pipeline.prompts import _is_self_role
-from app.privacy.text import assert_clean
+from app.privacy.text import assert_clean, redact
 from app.schemas.models import (
     Memory,
     MemoryCard,
@@ -220,10 +223,20 @@ def evaluate(m: Memory, person: Person | None) -> PromptStrengthResponse:
     for key, label_tr, max_score in _DIMENSIONS:
         if key in m.prompt_answers:
             ans = m.prompt_answers[key]
-            if ans == UNSURE_ID:
+            if ans == UNSURE_ID and not _is_present(key, card):
                 breakdown.append(
                     PromptStrengthItem(
                         key=key, label_tr=label_tr, score=0, max_score=max_score, status="unsure"
+                    )
+                )
+            elif ans == UNSURE_ID:
+                breakdown.append(
+                    PromptStrengthItem(
+                        key=key,
+                        label_tr=label_tr,
+                        score=max_score,
+                        max_score=max_score,
+                        status="present",
                     )
                 )
             else:
@@ -297,9 +310,14 @@ def _apply_option_to_card(
         card.era_label = f"{decade}'lar"
     elif key == "setting":
         if not card.place.strip():
-            card.place = person.hometown.strip() if person and person.hometown else "Türkiye"
+            safe_hometown = (
+                era.sanitize_place(redact(person.hometown, person).text)
+                if person and person.hometown
+                else ""
+            )
+            card.place = safe_hometown or "Türkiye"
         if option_id == "setting_indoor":
-            if "ev" not in card.scene.lower() and "oda" not in card.scene.lower():
+            if not re.search(r"\b(?:ev\w*|oda\w*)\b", card.scene.lower()):
                 card.scene = f"{card.scene.rstrip('. ')}; ev içinde, oda ortamında.".strip("; ")
             _append_visual_en(card, "inside a warm period Turkish home interior")
         elif option_id == "setting_outdoor":

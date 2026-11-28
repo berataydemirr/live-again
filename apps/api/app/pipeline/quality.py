@@ -25,20 +25,26 @@ def face_sharpness(path: Path) -> list[float]:
         return []
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     gray = cv2.medianBlur(gray, 3)  # film greni netlik sayılmasın
+    h_img, w_img = gray.shape[:2]
     out: list[float] = []
-    for x, y, w, h in _faces(gray):
-        if w < gray.shape[1] * 0.04:  # küçük tespitler çoğunlukla yanlış alarm (martı, doku)
+    for x, y, w, h in _faces(img):
+        if w < w_img * 0.04:  # küçük tespitler çoğunlukla yanlış alarm (martı, doku)
             continue
-        face = cv2.resize(gray[y : y + h, x : x + w], (128, 128))
+        x0, y0 = max(0, x), max(0, y)
+        x1, y1 = min(w_img, x + w), min(h_img, y + h)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        face = cv2.resize(gray[y0:y1, x0:x1], (128, 128))
         out.append(round(float(cv2.Laplacian(face, cv2.CV_64F).var()), 1))
     return out
 
 
 def image_sharpness(path: Path) -> float:
     img = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
-    if img is None:
+    if img is None or img.shape[1] <= 0:
         return 0.0
-    small = cv2.resize(img, (512, int(512 * img.shape[0] / img.shape[1])))
+    small_h = max(1, int(512 * img.shape[0] / img.shape[1]))
+    small = cv2.resize(img, (512, small_h))
     return round(float(cv2.Laplacian(small, cv2.CV_64F).var()), 1)
 
 
@@ -63,7 +69,7 @@ async def audit_image(
     try:
         return parse_json(out)
     except (ValueError, TypeError):
-        return {"error": out[:200]}
+        return {"error": (out or "")[:200]}
 
 
 RANK_SYSTEM = (
@@ -92,14 +98,17 @@ async def rank_images(
     try:
         return parse_json(out)
     except (ValueError, TypeError):
-        return {"error": out[:200]}
+        return {"error": (out or "")[:200]}
 
 
 def frame_stats(video: Path, ref: Path | None = None, samples: int = 12) -> dict[str, Any]:
     """Video için yerel ölçüler: titreşim (ardışık kare farkı), girdiye benzerlik, yüz netliği."""
     cap = cv2.VideoCapture(str(video))
-    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
-    fps = cap.get(cv2.CAP_PROP_FPS) or 24
+    samples = max(1, samples)
+    raw_n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    n = raw_n if raw_n > 0 else 1
+    raw_fps = float(cap.get(cv2.CAP_PROP_FPS) or 24)
+    fps = raw_fps if raw_fps > 0 else 24.0
     frames = []
     for i in range(samples):
         cap.set(cv2.CAP_PROP_POS_FRAMES, int(n * i / samples))

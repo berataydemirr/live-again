@@ -92,8 +92,13 @@ async def inspect_image(
             timeout=30.0,
         )
         data = llm.parse_json(out)
-        issues = [str(x) for x in data.get("issues", []) if str(x).strip()]
-        fix_tr = str(data.get("fix_prompt_tr", "")).strip()
+        raw_issues = data.get("issues")
+        issues = (
+            [str(x) for x in raw_issues if x is not None and str(x).strip()]
+            if isinstance(raw_issues, list)
+            else []
+        )
+        fix_tr = str(data.get("fix_prompt_tr") or "").strip()
         has_issue = bool(data.get("has_anachronism", False)) and bool(fix_tr or issues)
         return AnachronismReport(
             has_anachronism=has_issue,

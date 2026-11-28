@@ -9,7 +9,7 @@ import re
 
 from app.pipeline import era
 from app.pipeline.era_glossary import lookup_era_profile, lookup_setting_pack
-from app.schemas.models import MemoryCard, Research
+from app.schemas.models import MemoryCard, Moment, Research
 
 STYLES: dict[str, str] = {
     "ruya": (
@@ -101,8 +101,16 @@ def _is_self_role(role: str) -> bool:
     return norm in _SELF_ROLES
 
 
+def _pick_moment(card: MemoryCard, moment: int) -> Moment | None:
+    if not card.moments:
+        return None
+    if 0 <= moment < len(card.moments):
+        return card.moments[moment]
+    return card.moments[-1]
+
+
 def image_prompt(card: MemoryCard, moment: int, style: str, research: Research | None) -> str:
-    m = card.moments[moment] if card.moments else None
+    m = _pick_moment(card, moment)
     people = "; ".join(
         f"{p.role}{', ' + p.age if p.age else ''}{', ' + p.look if p.look else ''}"
         for p in card.people
@@ -207,7 +215,7 @@ def motion_prompt(
     motion_hint: str = "",
     shot_override: str | None = None,
 ) -> str:
-    m = card.moments[moment] if card.moments else None
+    m = _pick_moment(card, moment)
     if shot_override and shot_override.strip():
         base = shot_override.strip()
     else:

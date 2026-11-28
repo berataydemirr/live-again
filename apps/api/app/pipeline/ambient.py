@@ -369,11 +369,12 @@ async def generate_ambient(
 
     sig = sound_signature or compute_sound_signature(m.card, source_text)
     plan = await plan_ambient(memory_id, source_text, m.card, person)
+    safe_prompt = redact(plan.ambient_en, person).text[:450]
     res = await client.call(
         memory_id,
         AMBIENT_AUDIO,
         {
-            "text": plan.ambient_en[:450],
+            "text": safe_prompt,
             "duration_seconds": float(duration),
             "loop": True,
             "prompt_influence": 0.55,

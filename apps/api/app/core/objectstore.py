@@ -10,6 +10,9 @@ R2 yapılandırılmamışsa hiçbir şey yapılmaz: her şey yerelde `/media` ü
 import asyncio
 import logging
 import mimetypes
+import os
+import tempfile
+from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -113,6 +116,22 @@ async def upload(path: Path, memory_id: str, purpose: str) -> str | None:
     return url
 
 
+_DOWNLOAD_LOCKS: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+
+
+def _atomic_write_bytes(p: Path, content: bytes) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=p.parent, prefix=f".{p.name}.", suffix=".tmp")
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        tmp_path.write_bytes(content)
+        os.replace(tmp_path, p)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
 async def ensure_local(url: str) -> Path:
     """URL için okunabilir yerel dosya döner.
 
@@ -124,11 +143,15 @@ async def ensure_local(url: str) -> Path:
         return p
     if not is_remote(url):
         raise FileNotFoundError(f"Yerel medya bulunamadı: {url}")
-    p.parent.mkdir(parents=True, exist_ok=True)
-    async with httpx.AsyncClient(timeout=120, follow_redirects=True) as c:
-        r = await c.get(url)
-        r.raise_for_status()
-        p.write_bytes(r.content)
+    async with _DOWNLOAD_LOCKS[str(p)]:
+        if p.exists():
+            return p
+        async with httpx.AsyncClient(timeout=120, follow_redirects=True) as c:
+            r = await c.get(url)
+            if getattr(r, "status_code", 200) == 404:
+                raise FileNotFoundError(f"Uzak medya bulunamadı: {url}")
+            r.raise_for_status()
+        await asyncio.to_thread(_atomic_write_bytes, p, r.content)
     return p
 
 

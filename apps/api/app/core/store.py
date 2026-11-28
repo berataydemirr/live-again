@@ -6,6 +6,8 @@ sonuç `mutate` ile diske taze okunarak yazılır; paralel işler birbirini ezme
 
 import asyncio
 import json
+import os
+import tempfile
 import uuid
 from collections import defaultdict
 from collections.abc import AsyncIterator
@@ -55,9 +57,24 @@ def media_path(url: str) -> Path:
 # ---------- kişiler ----------
 
 
+def _atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp_name, path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def save_person(p: Person) -> Person:
     text = p.model_dump_json(indent=2)
-    (_dir("persons") / f"{p.id}.json").write_text(text, encoding="utf-8")
+    _atomic_write_text(_dir("persons") / f"{p.id}.json", text)
     backup.push("persons", p.id, text)
     return p
 
@@ -83,7 +100,7 @@ def _mem_file(mid: str) -> Path:
 
 def save_memory(m: Memory) -> Memory:
     text = m.model_dump_json(indent=2)
-    _mem_file(m.id).write_text(text, encoding="utf-8")
+    _atomic_write_text(_mem_file(m.id), text)
     backup.push("memories", m.id, text)
     return m
 

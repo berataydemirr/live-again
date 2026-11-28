@@ -143,6 +143,10 @@ def build_moment_tree(m: Memory, moment: int) -> MomentTree:
         )
 
     roots = [_node(root_img) for root_img in children_by_parent.get(None, [])]
+    # Promote any orphaned cyclic nodes so roots never drops nodes counted in node_count.
+    for img in imgs:
+        if img.id not in visited:
+            roots.append(_node(img))
     return MomentTree(
         moment=moment,
         selected_id=selected_id,

@@ -134,6 +134,14 @@ class MemoryCard(BaseModel):
             data = {k: v for k, v in data.items() if v is not None}
             if isinstance(data.get("sensory"), dict):
                 data["sensory"] = {k: v for k, v in data["sensory"].items() if v is not None}
+            for list_key in ("people", "moments"):
+                if isinstance(data.get(list_key), list):
+                    data[list_key] = [
+                        {k: v for k, v in item.items() if v is not None}
+                        if isinstance(item, dict)
+                        else item
+                        for item in data[list_key]
+                    ]
         return data
 
     title: str
@@ -277,7 +285,7 @@ class TextInput(BaseModel):
 class DraftRequest(BaseModel):
     style: Style = "ruya"
     blur_level: BlurLevel = "medium"
-    moment: int = 0
+    moment: int = Field(default=0, ge=0)
     count: int = Field(default=1, ge=1, le=4)
     ref_input_ids: list[str] | None = Field(
         default=None,

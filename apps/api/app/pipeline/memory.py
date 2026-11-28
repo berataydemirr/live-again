@@ -131,11 +131,13 @@ async def build_card(memory_id: str, person: Person | None) -> MemoryCard:
             card.era_year = inferred_year
             if not card.era_label:
                 card.era_label = inferred_label
-    card.place = era.sanitize_place(card.place, person.hometown if person else None)
+    safe_hometown = redact(person.hometown, person).text if person and person.hometown else None
+    card.place = era.sanitize_place(card.place, safe_hometown)
     _check_card(card.model_dump(), person)
     async with store.mutate(memory_id) as mm:
         mm.card = card
         mm.title = card.title or mm.title
+        mm.prompt_answers = {}
     return card
 
 
@@ -216,9 +218,11 @@ async def _inspect_commons_visuals(
             timeout=25.0,
         )
         data = parse_json(out)
-        if not bool(data.get("period_match", False)):
+        pm = data.get("period_match", False)
+        matched = pm is True or (isinstance(pm, str) and pm.strip().lower() == "true")
+        if not matched:
             return ""
-        facts = str(data.get("visual_facts_en", "")).strip()
+        facts = str(data.get("visual_facts_en") or "").strip()
         return redact(facts, person).text if facts else ""
     except Exception:
         return ""
@@ -234,9 +238,12 @@ async def research(memory_id: str, person: Person | None) -> Research:
     m = store.get_memory(memory_id)
     assert m is not None and m.card is not None
     card = m.card
-    safe_place = era.sanitize_place(card.place, person.hometown if person else None)
+    safe_hometown = redact(person.hometown, person).text if person and person.hometown else None
+    safe_place = era.sanitize_place(card.place, safe_hometown)
     decade = nearest_decade(card.era_year)
-    queries = [redact(q, person).text for q in card.search_queries][:3]
+    queries = [
+        q.strip() for q in (redact(q, person).text for q in card.search_queries) if q.strip()
+    ][:3]
     if not queries and safe_place:
         era_hint = f"{decade}'lar" if decade else card.era_label
         queries = [f"{safe_place} {era_hint}".strip()]
@@ -331,8 +338,10 @@ async def research(memory_id: str, person: Person | None) -> Research:
     try:
         out = await ask(memory_id, prompt, RESEARCH_SYSTEM, "Dönem ve yer araştırması", person, 0.2)
         data = parse_json(out)
-        notes_en = data.get("era_notes_en", "") or fallback_en
-        notes_tr = data.get("era_notes_tr", "") or fallback_tr
+        raw_en = data.get("era_notes_en")
+        raw_tr = data.get("era_notes_tr")
+        notes_en = (raw_en if isinstance(raw_en, str) and raw_en.strip() else "") or fallback_en
+        notes_tr = (raw_tr if isinstance(raw_tr, str) and raw_tr.strip() else "") or fallback_tr
     except Exception:
         notes_en = fallback_en
         notes_tr = fallback_tr

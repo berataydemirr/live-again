@@ -5,6 +5,7 @@ kısa video yalnızca seçilen ve onaylanan kare için H3 Max Image to Video ile
 """
 
 import asyncio
+import logging
 
 from app.core import objectstore, store
 from app.integrations.fal import client
@@ -100,7 +101,10 @@ async def _fix_anachronisms_if_needed(
         estimate("refine"),
         person,
     )
-    img = res["images"][0]
+    imgs = res.get("images") or []
+    if not imgs:
+        return None
+    img = imgs[0]
     iid = store.new_id()
     local, raw = await _keep(img["url"], memory_id, f"duzeltme_{iid}", style, blur_level)
     return GenImage(
@@ -121,11 +125,15 @@ async def _fix_anachronisms_if_needed(
     )
 
 
+log = logging.getLogger("live-again")
+
+
 async def _safe_ambient(memory_id: str, card: MemoryCard, person: Person | None) -> str:
     try:
         sound = await ambient.ensure_ambient_for_scene(memory_id, card, person)
         return sound.id if sound else ""
-    except Exception:
+    except Exception as exc:
+        log.warning("ortam sesi üretilemedi (%s): %s", memory_id, exc)
         return ""
 
 

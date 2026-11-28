@@ -1,5 +1,7 @@
 "use client"
 
+import { useState } from "react"
+
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { Textarea } from "@workspace/ui/components/textarea"
@@ -30,6 +32,14 @@ export function PersonForm({
   onSave: () => void
   savingLabel?: string
 }) {
+  const joinedTerms = (form.sensitive_terms ?? []).join(", ")
+  const [termsDraft, setTermsDraft] = useState(joinedTerms)
+  const [lastJoined, setLastJoined] = useState(joinedTerms)
+  if (joinedTerms !== lastJoined) {
+    setLastJoined(joinedTerms)
+    setTermsDraft(joinedTerms)
+  }
+
   return (
     <div className="flex flex-col gap-2.5 rounded-2xl bg-white/55 p-3.5 text-sm">
       <Input
@@ -70,16 +80,20 @@ export function PersonForm({
           />
           <Input
             placeholder="Gizlenecek kelimeler (virgülle)"
-            value={(form.sensitive_terms ?? []).join(", ")}
-            onChange={(e) =>
+            value={termsDraft}
+            onChange={(e) => {
+              const raw = e.target.value
+              setTermsDraft(raw)
+              const parsed = raw
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean)
+              setLastJoined(parsed.join(", "))
               onChangeForm({
                 ...form,
-                sensitive_terms: e.target.value
-                  .split(",")
-                  .map((s) => s.trim())
-                  .filter(Boolean),
+                sensitive_terms: parsed,
               })
-            }
+            }}
           />
           {(["audio", "likeness", "research"] as const).map((k) => (
             <label
