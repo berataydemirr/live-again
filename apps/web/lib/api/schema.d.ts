@@ -287,6 +287,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/memories/{mid}/ambient": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Make Ambient */
+    post: operations["make_ambient_api_memories__mid__ambient_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/health": {
     parameters: {
       query?: never
@@ -308,6 +325,68 @@ export interface paths {
 export type webhooks = Record<string, never>
 export interface components {
   schemas: {
+    /** AmbientRequest */
+    AmbientRequest: {
+      /** Narration */
+      narration?: string | null
+      /**
+       * Duration
+       * @default 15
+       */
+      duration: number
+      /**
+       * Muffled
+       * @default true
+       */
+      muffled: boolean
+    }
+    /** AmbientSound */
+    AmbientSound: {
+      /** Id */
+      id: string
+      /** Url */
+      url: string
+      /**
+       * Raw Url
+       * @default
+       */
+      raw_url: string
+      /**
+       * Remote Url
+       * @default
+       */
+      remote_url: string
+      /**
+       * Prompt
+       * @default
+       */
+      prompt: string
+      /**
+       * Description Tr
+       * @default
+       */
+      description_tr: string
+      /**
+       * Layers
+       * @default []
+       */
+      layers: string[]
+      /**
+       * Duration Sec
+       * @default 15
+       */
+      duration_sec: number
+      /**
+       * Model
+       * @default
+       */
+      model: string
+      /**
+       * Sound Signature
+       * @default
+       */
+      sound_signature: string
+    }
     /** Body_add_file_api_memories__mid__inputs_file_post */
     Body_add_file_api_memories__mid__inputs_file_post: {
       /** Kind */
@@ -505,6 +584,11 @@ export interface components {
        * @default
        */
       model: string
+      /**
+       * Ambient Id
+       * @default
+       */
+      ambient_id: string
     }
     /** GenVideo */
     GenVideo: {
@@ -594,6 +678,11 @@ export interface components {
        * @default []
        */
       videos: components["schemas"]["GenVideo"][]
+      /**
+       * Ambient Sounds
+       * @default []
+       */
+      ambient_sounds: components["schemas"]["AmbientSound"][]
       /**
        * @default {
        *       "url": "",
@@ -1596,6 +1685,41 @@ export interface operations {
         }
         content: {
           "application/json": unknown
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  make_ambient_api_memories__mid__ambient_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        mid: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AmbientRequest"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["Memory"]
         }
       }
       /** @description Validation Error */

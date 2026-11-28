@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 from typing import Any
+from weakref import WeakKeyDictionary
 
 import fal_client
 import httpx
@@ -26,6 +27,16 @@ DIRECT_TIMEOUT_SECONDS = 60.0
 QUEUE_TIMEOUT_SECONDS = 300.0
 # Video ve müzik kuyrukta uzun bekleyebiliyor
 ROLE_TIMEOUT_SECONDS = {"video": 900.0, "music": 600.0, "music_fallback": 600.0}
+_SEMAPHORES: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = WeakKeyDictionary()
+
+
+def _semaphore() -> asyncio.Semaphore:
+    loop = asyncio.get_running_loop()
+    sem = _SEMAPHORES.get(loop)
+    if sem is None:
+        sem = asyncio.Semaphore(max(1, get_settings().fal_max_concurrency))
+        _SEMAPHORES[loop] = sem
+    return sem
 
 
 def _ensure_key() -> None:
@@ -80,29 +91,30 @@ async def call(
         )
         m.cost_usd = round(m.cost_usd + cost, 4)
 
-    if model.role in DIRECT_ROLES:
-        result = await asyncio.wait_for(
-            fal_client.run_async(model.endpoint, arguments=args),
-            timeout=timeout_seconds or DIRECT_TIMEOUT_SECONDS,
-        )
-    else:
-        handle = await fal_client.submit_async(model.endpoint, arguments=args)
-        try:
+    async with _semaphore():
+        if model.role in DIRECT_ROLES:
             result = await asyncio.wait_for(
-                handle.get(),
-                timeout=timeout_seconds
-                or ROLE_TIMEOUT_SECONDS.get(model.role, QUEUE_TIMEOUT_SECONDS),
+                fal_client.run_async(model.endpoint, arguments=args),
+                timeout=timeout_seconds or DIRECT_TIMEOUT_SECONDS,
             )
-        except (asyncio.CancelledError, TimeoutError) as e:
+        else:
+            handle = await fal_client.submit_async(model.endpoint, arguments=args)
             try:
-                await asyncio.shield(handle.cancel())
-            except Exception:
-                pass
-            if isinstance(e, TimeoutError):
-                raise TimeoutError(
-                    f"{model.endpoint} zaman aşımına uğradı; fal kuyruğu yoğun olabilir, yeniden deneyin."
-                ) from e
-            raise
+                result = await asyncio.wait_for(
+                    handle.get(),
+                    timeout=timeout_seconds
+                    or ROLE_TIMEOUT_SECONDS.get(model.role, QUEUE_TIMEOUT_SECONDS),
+                )
+            except (asyncio.CancelledError, TimeoutError) as e:
+                try:
+                    await asyncio.shield(handle.cancel())
+                except Exception:
+                    pass
+                if isinstance(e, TimeoutError):
+                    raise TimeoutError(
+                        f"{model.endpoint} zaman aşımına uğradı; fal kuyruğu yoğun olabilir, yeniden deneyin."
+                    ) from e
+                raise
     return dict(result)
 
 

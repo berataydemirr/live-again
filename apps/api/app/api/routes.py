@@ -6,11 +6,12 @@ from fastapi.responses import StreamingResponse
 
 from app.core import objectstore, store
 from app.integrations.fal.registry import ALL
-from app.pipeline import film, ingest, jobs, memory, speech, visuals
+from app.pipeline import ambient, film, ingest, jobs, memory, speech, visuals
 from app.pipeline.dream import BLUR_LABELS
 from app.pipeline.prompts import STYLE_LABELS
 from app.privacy.text import redact, restore
 from app.schemas.models import (
+    AmbientRequest,
     AudioMode,
     Config,
     DraftRequest,
@@ -235,3 +236,16 @@ async def r2_media(key: str) -> StreamingResponse:
     if length:
         headers["Content-Length"] = str(length)
     return StreamingResponse(body.iter_chunks(64 * 1024), media_type=content_type, headers=headers)
+
+
+@router.post("/memories/{mid}/ambient")
+async def make_ambient(mid: str, body: AmbientRequest) -> Memory:
+    m = _memory(mid)
+    person = store.get_person(m.person_id)
+    return await _start(
+        mid,
+        "ortam_sesi",
+        lambda: ambient.generate_ambient(
+            mid, person, narration=body.narration, duration=body.duration, muffled=body.muffled
+        ),
+    )

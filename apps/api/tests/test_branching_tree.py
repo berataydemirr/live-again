@@ -14,6 +14,12 @@ from app.pipeline import anachronism, branching, visuals
 from app.schemas.models import GenImage, Memory, MemoryCard, Moment
 
 
+def test_branch_system_prompt_is_kvkk_clean() -> None:
+    from app.privacy.text import assert_clean
+
+    assert_clean(branching.BRANCH_SYSTEM, None)
+
+
 def test_looks_divergent_classifier() -> None:
     assert branching.looks_divergent("kapı yeşildi") is False
     assert branching.looks_divergent("kışın soğuktu") is False
@@ -94,7 +100,9 @@ async def test_auto_mode_simple_feedback_single_edit_no_llm(
 
     monkeypatch.setattr(branching.llm, "ask", fail_if_called)
 
-    await visuals.refine("m-tree-1", "root1", "kapı yeşildi", None, check_anachronisms=False)
+    await visuals.refine(
+        "m-tree-1", "root1", "kapı yeşildi", None, check_anachronisms=False, with_ambient=False
+    )
     assert len(calls) == 1
     assert calls[0][0] == REFINE.endpoint
     assert calls[0][1]["num_images"] == 1
@@ -159,6 +167,7 @@ async def test_auto_mode_divergent_feedback_creates_parallel_tree_and_audits_all
         "akşam mıydı sabah mıydı emin değilim",
         None,
         check_anachronisms=True,
+        with_ambient=False,
     )
     assert len(calls) == 2
     assert len(audit_urls) == 2
@@ -204,6 +213,7 @@ async def test_forced_multi_variation_uses_native_num_images(
         check_anachronisms=False,
         mode="single",
         count=3,
+        with_ambient=False,
     )
     assert len(calls) == 1
     assert calls[0][1]["num_images"] == 3
@@ -251,7 +261,12 @@ async def test_nested_tree_branching_from_earlier_node(
 
     monkeypatch.setattr(branching.llm, "ask", fake_llm_ask)
     await visuals.refine(
-        "m-tree-4", "root1", "sisli miydi yağmurlu muydu", None, check_anachronisms=False
+        "m-tree-4",
+        "root1",
+        "sisli miydi yağmurlu muydu",
+        None,
+        check_anachronisms=False,
+        with_ambient=False,
     )
     first_choice = mem.images[1]
     assert first_choice.depth == 1
@@ -262,6 +277,7 @@ async def test_nested_tree_branching_from_earlier_node(
         "vapur bacası daha görünür olsun",
         None,
         check_anachronisms=False,
+        with_ambient=False,
     )
     leaf = mem.images[-1]
     assert leaf.parent_id == first_choice.id

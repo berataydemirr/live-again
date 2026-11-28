@@ -50,6 +50,12 @@ AMBIENT = Model(
     "Videoya uygun ortam sesi (dalga, martı, kalabalık)",
     "$0.001 / sn",
 )
+AMBIENT_AUDIO = Model(
+    "ambient_audio",
+    "elevenlabs/sound-effects/v3",
+    "Anı anlatımından görsel olmadan döngüsel ortam sesi üretir (ElevenLabs SFX v3)",
+    "$0.002 / sn",
+)
 MUSIC = Model(
     "music", "fal-ai/minimax-music/v2.6", "Döneme uygun enstrümantal müzik", "$0.15 / parça"
 )
@@ -63,7 +69,7 @@ TTS = Model(
     "tts", "fal-ai/minimax/speech-2.8-turbo", "Sakin Türkçe anlatıcı sesi", "$0.06 / 1000 karakter"
 )
 
-ALL = [LLM, VISION, STT, DRAFT, REFINE, VIDEO, AMBIENT, MUSIC, MUSIC_FALLBACK, TTS]
+ALL = [LLM, VISION, STT, DRAFT, REFINE, VIDEO, AMBIENT, AMBIENT_AUDIO, MUSIC, MUSIC_FALLBACK, TTS]
 
 
 @dataclass(frozen=True)
@@ -123,6 +129,8 @@ def estimate(role: str, **kw: float) -> float:
             return 0.01875 * (VIDEO_SECONDS + 0.6)
         case "ambient":
             return 0.001 * (VIDEO_SECONDS + 1)
+        case "ambient_audio":
+            return 0.002 * kw.get("seconds", 15)
         case "music":
             return 0.15
         case "music_fallback":
