@@ -275,7 +275,7 @@ class DraftRequest(BaseModel):
     style: Style = "ruya"
     blur_level: BlurLevel = "medium"
     moment: int = 0
-    count: int = Field(default=4, ge=1, le=4)
+    count: int = Field(default=1, ge=1, le=4)
     ref_input_ids: list[str] | None = Field(
         default=None,
         description="Selected image input IDs to pass as visual references. None = default behavior.",

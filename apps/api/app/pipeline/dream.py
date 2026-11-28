@@ -87,7 +87,7 @@ class DreamReport:
 # (FastAPI Cloud Hobby) paralel işler uygulamayı çökertiyordu. Ağır işler sıraya alınır ve
 # işlenen görselin uzun kenarı sınırlanır.
 MAX_SIDE = 1024
-DETECT_EVERY = 12
+DETECT_EVERY = 5
 _HEAVY = threading.Lock()
 
 _FRONTAL_CASCADES = [
@@ -143,9 +143,9 @@ def _has_skin_tone(
     if grayscale if grayscale is not None else _is_grayscale(rgb):
         return True
     ycrcb = cv2.cvtColor(roi, cv2.COLOR_RGB2YCrCb)
-    cr, cb = ycrcb[..., 1], ycrcb[..., 2]
-    skin = (cr >= 133) & (cr <= 173) & (cb >= 77) & (cb <= 127)
-    return float(skin.mean()) >= 0.16
+    y_ch, cr, cb = ycrcb[..., 0], ycrcb[..., 1], ycrcb[..., 2]
+    skin = (y_ch >= 40) & (cr >= 135) & (cr <= 173) & (cb >= 80) & (cb <= 125)
+    return float(skin.mean()) >= 0.22
 
 
 def _detect_faces(
@@ -169,38 +169,19 @@ def _detect_faces(
     ):
         found.append((int(w_img - x - w), int(y), int(w), int(h)))
     boxes = _dedupe_boxes(found)
-    if rgb is not None and not _is_grayscale(rgb):
-        boxes = [b for b in boxes if _has_skin_tone(rgb, b, grayscale=False)]
-    return boxes
-
-
-def _detect_text_regions(gray: np.ndarray) -> list[tuple[int, int, int, int]]:
-    """Detect high-contrast horizontal sign/text/plate clusters locally via multi-scale morphology."""
     h_img, w_img = gray.shape[:2]
-    total_area = h_img * w_img
-    if total_area <= 0:
-        return []
-
-    rect_k = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 3))
-    grad = cv2.morphologyEx(gray, cv2.MORPH_GRADIENT, rect_k)
-    _, thresh = cv2.threshold(grad, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-
-    boxes: list[tuple[int, int, int, int]] = []
-    min_area = total_area * 0.0004
-    max_area = total_area * 0.14
-    for kw, kh in ((19, 3), (35, 7), (45, 15)):
-        close_k = cv2.getStructuringElement(cv2.MORPH_RECT, (kw, kh))
-        closed = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, close_k)
-        contours, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        for cnt in contours:
-            x, y, bw, bh = cv2.boundingRect(cnt)
-            area = bw * bh
-            if area < min_area or area > max_area or bh < 6:
-                continue
-            if bw / bh < 1.4:
-                continue
-            boxes.append((int(x), int(y), int(bw), int(bh)))
-    return _dedupe_boxes(boxes)[:16]
+    total_area = max(1, h_img * w_img)
+    plausible: list[tuple[int, int, int, int]] = []
+    for x, y, bw, bh in boxes:
+        if bw > w_img * 0.35 or bh > h_img * 0.45 or bw * bh > total_area * 0.14:
+            continue
+        aspect = bw / max(bh, 1)
+        if not (0.65 <= aspect <= 1.55):
+            continue
+        plausible.append((x, y, bw, bh))
+    if rgb is not None and not _is_grayscale(rgb):
+        plausible = [b for b in plausible if _has_skin_tone(rgb, b, grayscale=False)]
+    return plausible
 
 
 def norm_boxes_to_pixels(
@@ -269,8 +250,11 @@ def _soften_sign_regions(
         return rgb
     out = rgb.copy()
     h_img, w_img = out.shape[:2]
+    total_area = max(1, h_img * w_img)
 
     for x, y, bw, bh in boxes:
+        if bw * bh > total_area * 0.08:
+            continue
         pad = max(8, int(0.25 * max(bw, bh)))
         x0, y0 = max(0, x - pad), max(0, y - pad)
         x1, y1 = min(w_img, x + bw + pad), min(h_img, y + bh + pad)
@@ -623,7 +607,7 @@ def _soften_video_locked(
                 ]
                 if detected:
                     carry_boxes = detected
-                    carry_ttl = DETECT_EVERY * 2
+                    carry_ttl = DETECT_EVERY
                     total_faces = max(total_faces, len(detected))
             if carry_ttl > 0:
                 carry_ttl -= 1

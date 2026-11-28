@@ -12,6 +12,8 @@ import {
   IconCloudDownload,
   IconLayoutSidebarRight,
   IconShieldLock,
+  IconVolume,
+  IconVolumeOff,
   IconX,
 } from "@tabler/icons-react"
 
@@ -32,6 +34,7 @@ import { DockThreads, type DockThreadTarget } from "@/components/sky/threads"
 import {
   api,
   type Config,
+  media,
   type Memory,
   type Person,
   type PersonIn,
@@ -72,6 +75,9 @@ export default function Page() {
     Record<string, { dx: number; dy: number }>
   >({})
   const [previewSrc, setPreviewSrc] = useState<string | null>(null)
+  const [ambientMuted, setAmbientMuted] = useState(false)
+  const [ambientPlaying, setAmbientPlaying] = useState(false)
+  const ambientAudioRef = useRef<HTMLAudioElement | null>(null)
 
   const [view, setView] = useState<ViewMode>("home")
   const [panel, setPanel] = useState<PanelKind>(null)
@@ -479,8 +485,112 @@ export default function Page() {
     ([, j]) => j.status === "running"
   )
 
+  const activeAmbientSound = useMemo(() => {
+    if (view !== "sky" || !mem) return undefined
+    const momentImgs = (mem.images ?? []).filter((i) => i.moment === moment)
+    const selectedId = mem.selected?.[moment] ?? mem.selected?.[String(moment)]
+    const activeImgId =
+      (picked && momentImgs.some((i) => i.id === picked)
+        ? picked
+        : undefined) ??
+      (selectedId && momentImgs.some((i) => i.id === selectedId)
+        ? selectedId
+        : undefined)
+    const activeImg =
+      momentImgs.find((i) => i.id === activeImgId) ??
+      momentImgs[momentImgs.length - 1]
+    return (
+      mem.ambient_sounds?.find((s) => s.id === activeImg?.ambient_id) ??
+      mem.ambient_sounds?.[mem.ambient_sounds.length - 1]
+    )
+  }, [view, mem, moment, picked])
+
+  const shouldPlayAmbient =
+    view === "sky" &&
+    Boolean(activeAmbientSound) &&
+    !ambientMuted &&
+    !(panel === "workspace" && workspaceTab === "film")
+
+  useEffect(() => {
+    const audio = ambientAudioRef.current
+    if (!audio) return
+    audio.volume = 0.55
+
+    if (!shouldPlayAmbient || !activeAmbientSound) {
+      audio.pause()
+      return
+    }
+
+    const nextSrc = media(activeAmbientSound.url)
+    if (audio.dataset.soundId !== activeAmbientSound.id) {
+      audio.src = nextSrc
+      audio.dataset.soundId = activeAmbientSound.id
+      audio.load()
+    }
+
+    let cancelled = false
+    let unlock: (() => void) | null = null
+
+    const startPlay = () => {
+      void audio
+        .play()
+        .then(() => {
+          if (!cancelled) setAmbientPlaying(true)
+        })
+        .catch(() => {
+          if (cancelled) return
+          setAmbientPlaying(false)
+          if (!unlock) {
+            unlock = () => {
+              unlock = null
+              if (!cancelled) void audio.play().catch(() => {})
+            }
+            window.addEventListener("pointerdown", unlock, { once: true })
+          }
+        })
+    }
+
+    startPlay()
+    return () => {
+      cancelled = true
+      if (unlock) window.removeEventListener("pointerdown", unlock)
+    }
+  }, [shouldPlayAmbient, activeAmbientSound])
+
+  const toggleAmbient = useCallback(() => {
+    const audio = ambientAudioRef.current
+    if (ambientMuted) {
+      setAmbientMuted(false)
+      if (audio && activeAmbientSound) {
+        const nextSrc = media(activeAmbientSound.url)
+        if (audio.dataset.soundId !== activeAmbientSound.id) {
+          audio.src = nextSrc
+          audio.dataset.soundId = activeAmbientSound.id
+          audio.load()
+        }
+        void audio.play().catch(() => {})
+      }
+      return
+    }
+    if (!ambientPlaying && audio && activeAmbientSound) {
+      void audio.play().catch(() => {})
+      return
+    }
+    setAmbientMuted(true)
+    audio?.pause()
+  }, [ambientMuted, ambientPlaying, activeAmbientSound])
+
   return (
     <main className="relative min-h-screen overflow-hidden">
+      <audio
+        ref={ambientAudioRef}
+        loop
+        playsInline
+        preload="auto"
+        onPlay={() => setAmbientPlaying(true)}
+        onPause={() => setAmbientPlaying(false)}
+        className="hidden"
+      />
       <SkyBackground camera={view === "sky" ? camera : undefined} />
 
       {/* Hata bildirimi */}
@@ -527,6 +637,25 @@ export default function Page() {
           </div>
 
           <div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-white/75 p-1 shadow-xs backdrop-blur-md">
+            {activeAmbientSound && (
+              <Button
+                size="sm"
+                variant={!ambientMuted && ambientPlaying ? "secondary" : "ghost"}
+                className="rounded-full text-xs"
+                onClick={toggleAmbient}
+                title={
+                  activeAmbientSound.description_tr ||
+                  "Dönem ortam sesini aç/kapat"
+                }
+              >
+                {ambientMuted || !ambientPlaying ? (
+                  <IconVolumeOff className="mr-1 size-3.5" />
+                ) : (
+                  <IconVolume className="mr-1 size-3.5" />
+                )}
+                Ortam
+              </Button>
+            )}
             <Button
               size="sm"
               variant="ghost"
@@ -758,6 +887,7 @@ export default function Page() {
               feedback,
               blur_level: "medium",
               mode: refineMode,
+              ...(refineMode === "divergent" ? { count: 2 } : {}),
               ref_input_ids: useRefsInRefine ? selectedRefIds : [],
             })
             setPicked(undefined)
@@ -777,6 +907,9 @@ export default function Page() {
             })
           }
           onMakeAmbient={() => act("ambient", { duration: 15, muffled: true })}
+          ambientMuted={ambientMuted}
+          ambientPlaying={ambientPlaying}
+          onToggleAmbient={toggleAmbient}
           onMakeFilm={() => act("film")}
           onPreviewImage={setPreviewSrc}
           onRefresh={() => void run(() => refresh(mem.id))}

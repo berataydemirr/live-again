@@ -11,6 +11,7 @@ import {
   IconTrash,
   IconVideo,
   IconVolume,
+  IconVolumeOff,
 } from "@tabler/icons-react"
 
 import { CardSpeech } from "@/components/card-speech"
@@ -68,6 +69,9 @@ export function WorkspacePanel({
   onSelectImage,
   onAnimate,
   onMakeAmbient,
+  ambientMuted,
+  ambientPlaying,
+  onToggleAmbient,
   onMakeFilm,
   onPreviewImage,
   onRefresh,
@@ -108,6 +112,9 @@ export function WorkspacePanel({
   videoMode: "short" | "story30"
   onVideoModeChange: (mode: "short" | "story30") => void
   onMakeAmbient: () => Promise<void>
+  ambientMuted?: boolean
+  ambientPlaying?: boolean
+  onToggleAmbient?: () => void
   onMakeFilm: () => Promise<void>
   onPreviewImage?: (src: string) => void
   onRefresh: () => void
@@ -137,9 +144,11 @@ export function WorkspacePanel({
   const latestSiblings = latestRoundId
     ? images.filter((i) => i.kind === "refine" && i.round_id === latestRoundId)
     : []
+  const latestSiblingIds = new Set(latestSiblings.map((s) => s.id))
   const pendingChoices =
     latestSiblings.length >= 2 &&
-    !latestSiblings.some((s) => s.id === selectedId)
+    !latestSiblings.some((s) => s.id === selectedId) &&
+    !images.some((i) => i.parent_id && latestSiblingIds.has(i.parent_id))
       ? latestSiblings
       : []
 
@@ -592,6 +601,26 @@ export function WorkspacePanel({
                       <IconMaximize className="size-3.5" />
                     </span>
                   </button>
+
+                  {activeSound && onToggleAmbient && (
+                    <button
+                      type="button"
+                      onClick={onToggleAmbient}
+                      className="flex w-full items-center gap-1.5 rounded-full bg-foreground/[0.06] px-3 py-1.5 text-[11px] font-medium text-foreground/80 transition-colors hover:bg-foreground/[0.1]"
+                      title={activeSound.description_tr || "Ortam sesi"}
+                    >
+                      {ambientMuted || !ambientPlaying ? (
+                        <IconVolumeOff className="size-3.5 shrink-0" />
+                      ) : (
+                        <IconVolume className="size-3.5 shrink-0" />
+                      )}
+                      <span className="truncate">
+                        {!ambientMuted && ambientPlaying
+                          ? activeSound.description_tr || "Ortam sesi açık"
+                          : "Ortam sesini aç"}
+                      </span>
+                    </button>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-1.5">
                     {selectedId === activeImg.id ? (

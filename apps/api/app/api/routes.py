@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
 
 from app.core import objectstore, store
@@ -420,16 +420,26 @@ async def card_speech(
 
 
 @router.get("/r2/{key:path}")
-async def r2_media(key: str) -> StreamingResponse:
+async def r2_media(key: str, request: Request) -> StreamingResponse:
     """R2'deki medyayı API alan adı üzerinden sunar (*.r2.dev engellenen ağlar için)."""
+    byte_range = request.headers.get("range")
     try:
-        body, content_type, length = await asyncio.to_thread(objectstore.open_object, key)
+        body, content_type, length, content_range = await asyncio.to_thread(
+            objectstore.open_object, key, byte_range
+        )
     except FileNotFoundError as e:
         raise HTTPException(404, "Medya bulunamadı") from e
-    headers = {"Cache-Control": "public, max-age=86400"}
-    if length:
+    headers = {"Cache-Control": "public, max-age=86400", "Accept-Ranges": "bytes"}
+    if length is not None:
         headers["Content-Length"] = str(length)
-    return StreamingResponse(body.iter_chunks(64 * 1024), media_type=content_type, headers=headers)
+    if content_range:
+        headers["Content-Range"] = content_range
+    return StreamingResponse(
+        body.iter_chunks(64 * 1024),
+        status_code=206 if content_range else 200,
+        media_type=content_type,
+        headers=headers,
+    )
 
 
 @router.post("/memories/{mid}/ambient")

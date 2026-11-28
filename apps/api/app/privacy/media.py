@@ -41,6 +41,44 @@ def _yunet_faces(image: np.ndarray, model: Path) -> list[tuple[int, int, int, in
     return [boxes[int(i)] for i in np.asarray(keep).flatten()]
 
 
+def _iou(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> float:
+    ax0, ay0, aw, ah = a
+    bx0, by0, bw, bh = b
+    ix0, iy0 = max(ax0, bx0), max(ay0, by0)
+    ix1, iy1 = min(ax0 + aw, bx0 + bw), min(ay0 + ah, by0 + bh)
+    if ix1 <= ix0 or iy1 <= iy0:
+        return 0.0
+    inter = (ix1 - ix0) * (iy1 - iy0)
+    return inter / max(aw * ah + bw * bh - inter, 1)
+
+
+def _dedupe(boxes: list[tuple[int, int, int, int]]) -> list[tuple[int, int, int, int]]:
+    kept: list[tuple[int, int, int, int]] = []
+    for box in sorted(boxes, key=lambda b: b[2] * b[3], reverse=True):
+        if all(_iou(box, prev) <= 0.35 for prev in kept):
+            kept.append(box)
+    return kept
+
+
+def _is_color_skin(bgr: np.ndarray, box: tuple[int, int, int, int]) -> bool:
+    h_img, w_img = bgr.shape[:2]
+    x, y, bw, bh = box
+    roi = bgr[max(0, y) : min(h_img, y + bh), max(0, x) : min(w_img, x + bw)]
+    if roi.size == 0:
+        return False
+    b_ch, g_ch, r_ch = (
+        roi[..., 0].astype(np.int16),
+        roi[..., 1].astype(np.int16),
+        roi[..., 2].astype(np.int16),
+    )
+    if float(np.maximum(np.abs(r_ch - g_ch), np.abs(r_ch - b_ch)).mean()) < 8.0:
+        return True
+    ycrcb = cv2.cvtColor(roi, cv2.COLOR_BGR2YCrCb)
+    y_ch, cr, cb = ycrcb[..., 0], ycrcb[..., 1], ycrcb[..., 2]
+    skin = (y_ch >= 40) & (cr >= 135) & (cr <= 173) & (cb >= 80) & (cb <= 125)
+    return float(skin.mean()) >= 0.20
+
+
 def _faces(image: np.ndarray) -> list[tuple[int, int, int, int]]:
     directory = get_settings().local_privacy_models
     if directory is not None:
@@ -50,14 +88,19 @@ def _faces(image: np.ndarray) -> list[tuple[int, int, int, int]]:
                 "Yerel yüz modeli eksik. setup_privacy_models.py ile kurulumu tamamlayın."
             )
         return _yunet_faces(image, model)
+    h_img, w_img = image.shape[:2]
+    total_area = max(1, h_img * w_img)
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     found: list[tuple[int, int, int, int]] = []
     for c in _cascades:
         for x, y, w, h in c.detectMultiScale(
-            gray, scaleFactor=1.1, minNeighbors=5, minSize=(24, 24)
+            gray, scaleFactor=1.1, minNeighbors=6, minSize=(28, 28)
         ):
-            found.append((int(x), int(y), int(w), int(h)))
-    return found
+            bw, bh = int(w), int(h)
+            if bw * bh > total_area * 0.45:
+                continue
+            found.append((int(x), int(y), bw, bh))
+    return [b for b in _dedupe(found) if _is_color_skin(image, b)]
 
 
 def sanitize_image(src: Path, dst: Path, blur_faces: bool = True) -> int:
