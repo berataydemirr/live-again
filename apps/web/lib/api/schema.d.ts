@@ -180,6 +180,40 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/memories/{mid}/inputs/images": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Add Images */
+    post: operations["add_images_api_memories__mid__inputs_images_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/memories/{mid}/inputs/{input_id}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /** Delete Input */
+    delete: operations["delete_input_api_memories__mid__inputs__input_id__delete"]
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/memories/{mid}/card": {
     parameters: {
       query?: never
@@ -441,6 +475,22 @@ export interface components {
        */
       speaker: "narrator" | "facilitator"
     }
+    /** Body_add_images_api_memories__mid__inputs_images_post */
+    Body_add_images_api_memories__mid__inputs_images_post: {
+      /** Files */
+      files: string[]
+      /**
+       * Caption
+       * @default
+       */
+      caption: string
+      /**
+       * Image Role
+       * @default atmosphere
+       * @enum {string}
+       */
+      image_role: "atmosphere" | "place" | "person" | "object"
+    }
     /** Body_upload_chunk_api_memories__mid__uploads__upload__post */
     Body_upload_chunk_api_memories__mid__uploads__upload__post: {
       /** File */
@@ -507,6 +557,11 @@ export interface components {
        * @default 4
        */
       count: number
+      /**
+       * Ref Input Ids
+       * @description Selected image input IDs to pass as visual references. None = default behavior.
+       */
+      ref_input_ids?: string[] | null
     }
     /** Egress */
     Egress: {
@@ -653,6 +708,40 @@ export interface components {
     HTTPValidationError: {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][]
+    }
+    /** ImageMeta */
+    ImageMeta: {
+      /**
+       * Width
+       * @default 0
+       */
+      width: number
+      /**
+       * Height
+       * @default 0
+       */
+      height: number
+      /**
+       * Faces Blurred
+       * @default 0
+       */
+      faces_blurred: number
+      /**
+       * Blur Applied
+       * @default true
+       */
+      blur_applied: boolean
+      /**
+       * Exif Stripped
+       * @default true
+       */
+      exif_stripped: boolean
+      /**
+       * Role
+       * @default atmosphere
+       * @enum {string}
+       */
+      role: "atmosphere" | "place" | "person" | "object"
     }
     /** InterviewCandidate */
     InterviewCandidate: {
@@ -941,6 +1030,21 @@ export interface components {
        */
       safe_file?: string | null
       /**
+       * Caption Redacted
+       * @description Masked user caption for the input.
+       * @default
+       */
+      caption_redacted: string
+      /**
+       * Caption Local
+       * @description Local unmasked user caption.
+       * @default
+       */
+      caption_local: string
+      /** Image Role */
+      image_role?: ("atmosphere" | "place" | "person" | "object") | null
+      image_meta?: components["schemas"]["ImageMeta"] | null
+      /**
        * Findings
        * @default []
        */
@@ -1085,6 +1189,11 @@ export interface components {
       mode: "auto" | "single" | "divergent"
       /** Count */
       count?: number | null
+      /**
+       * Ref Input Ids
+       * @description Selected image input IDs to pass as visual references. None = default behavior.
+       */
+      ref_input_ids?: string[] | null
     }
     /** Relative */
     Relative: {
@@ -1593,6 +1702,73 @@ export interface operations {
       path: {
         mid: string
         upload: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["Memory"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  add_images_api_memories__mid__inputs_images_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        mid: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_add_images_api_memories__mid__inputs_images_post"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["Memory"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  delete_input_api_memories__mid__inputs__input_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        mid: string
+        input_id: string
       }
       cookie?: never
     }

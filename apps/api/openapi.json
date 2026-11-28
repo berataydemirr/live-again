@@ -605,6 +605,103 @@
         }
       }
     },
+    "/api/memories/{mid}/inputs/images": {
+      "post": {
+        "summary": "Add Images",
+        "operationId": "add_images_api_memories__mid__inputs_images_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_images_api_memories__mid__inputs_images_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories/{mid}/inputs/{input_id}": {
+      "delete": {
+        "summary": "Delete Input",
+        "operationId": "delete_input_api_memories__mid__inputs__input_id__delete",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          },
+          {
+            "name": "input_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Input Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/memories/{mid}/card": {
       "post": {
         "summary": "Build Card",
@@ -1194,6 +1291,39 @@
         ],
         "title": "Body_add_file_api_memories__mid__inputs_file_post"
       },
+      "Body_add_images_api_memories__mid__inputs_images_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "caption": {
+            "type": "string",
+            "title": "Caption",
+            "default": ""
+          },
+          "image_role": {
+            "type": "string",
+            "enum": [
+              "atmosphere",
+              "place",
+              "person",
+              "object"
+            ],
+            "title": "Image Role",
+            "default": "atmosphere"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "Body_add_images_api_memories__mid__inputs_images_post"
+      },
       "Body_upload_chunk_api_memories__mid__uploads__upload__post": {
         "properties": {
           "file": {
@@ -1297,6 +1427,21 @@
             "minimum": 1.0,
             "title": "Count",
             "default": 4
+          },
+          "ref_input_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Input Ids",
+            "description": "Selected image input IDs to pass as visual references. None = default behavior."
           }
         },
         "type": "object",
@@ -1523,6 +1668,48 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "ImageMeta": {
+        "properties": {
+          "width": {
+            "type": "integer",
+            "title": "Width",
+            "default": 0
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height",
+            "default": 0
+          },
+          "faces_blurred": {
+            "type": "integer",
+            "title": "Faces Blurred",
+            "default": 0
+          },
+          "blur_applied": {
+            "type": "boolean",
+            "title": "Blur Applied",
+            "default": true
+          },
+          "exif_stripped": {
+            "type": "boolean",
+            "title": "Exif Stripped",
+            "default": true
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "atmosphere",
+              "place",
+              "person",
+              "object"
+            ],
+            "title": "Role",
+            "default": "atmosphere"
+          }
+        },
+        "type": "object",
+        "title": "ImageMeta"
       },
       "InterviewCandidate": {
         "properties": {
@@ -1993,6 +2180,45 @@
             "title": "Safe File",
             "description": "Y\u00fczleri bulan\u0131k, EXIF'siz kopya."
           },
+          "caption_redacted": {
+            "type": "string",
+            "title": "Caption Redacted",
+            "description": "Masked user caption for the input.",
+            "default": ""
+          },
+          "caption_local": {
+            "type": "string",
+            "title": "Caption Local",
+            "description": "Local unmasked user caption.",
+            "default": ""
+          },
+          "image_role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "atmosphere",
+                  "place",
+                  "person",
+                  "object"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Role"
+          },
+          "image_meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImageMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "findings": {
             "items": {
               "$ref": "#/components/schemas/Finding"
@@ -2292,6 +2518,21 @@
               }
             ],
             "title": "Count"
+          },
+          "ref_input_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Input Ids",
+            "description": "Selected image input IDs to pass as visual references. None = default behavior."
           }
         },
         "type": "object",

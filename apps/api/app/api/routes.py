@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 from app.core import objectstore, store
 from app.core.config import get_settings
 from app.integrations.fal.registry import ALL
-from app.pipeline import ambient, film, ingest, jobs, memory, speech, visuals
+from app.pipeline import ambient, film, image_input, ingest, jobs, memory, speech, visuals
 from app.pipeline.dream import BLUR_LABELS
 from app.pipeline.prompts import STYLE_LABELS
 from app.privacy.text import redact, restore
@@ -19,6 +19,7 @@ from app.schemas.models import (
     AudioMode,
     Config,
     DraftRequest,
+    ImageRole,
     Memory,
     MemoryCreate,
     MemoryInput,
@@ -137,6 +138,11 @@ async def add_file(
     if kind == "audio" and len(data) > AUDIO_LIMIT:
         raise HTTPException(413, "Kayıt sınırı 128 MB.")
     name = file.filename or "girdi"
+    if kind == "image":
+        try:
+            image_input.validate_image_bytes(data, name)
+        except image_input.ImageValidationError as exc:
+            raise HTTPException(exc.status_code, str(exc)) from exc
     return await _start(
         mid, "girdi", lambda: ingest.add_file(mid, kind, name, data, person, audio_mode, speaker)
     )
@@ -204,6 +210,40 @@ async def finish_upload(
     return await _start(mid, "girdi", process)
 
 
+@router.post("/memories/{mid}/inputs/images")
+async def add_images(
+    mid: str,
+    files: Annotated[list[UploadFile], File()],
+    caption: Annotated[str, Form()] = "",
+    image_role: Annotated[ImageRole, Form()] = "atmosphere",
+) -> Memory:
+    m = _memory(mid)
+    person = store.get_person(m.person_id)
+    payloads = [
+        (f.filename or f"foto_{idx + 1}.jpg", await f.read()) for idx, f in enumerate(files)
+    ]
+    try:
+        image_input.validate_image_batch(payloads)
+    except image_input.ImageValidationError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from exc
+    return await _start(
+        mid,
+        "girdi",
+        lambda: image_input.ingest_images(
+            mid, payloads, person, caption=caption, image_role=image_role
+        ),
+    )
+
+
+@router.delete("/memories/{mid}/inputs/{input_id}")
+async def delete_input(mid: str, input_id: str) -> Memory:
+    _memory(mid)
+    try:
+        return await image_input.delete_input(mid, input_id)
+    except KeyError as exc:
+        raise HTTPException(404, "Girdi bulunamadı") from exc
+
+
 @router.post("/memories/{mid}/card")
 async def build_card(mid: str) -> Memory:
     m = _memory(mid)
@@ -224,7 +264,13 @@ async def drafts(mid: str, body: DraftRequest) -> Memory:
         mid,
         "taslak",
         lambda: visuals.drafts(
-            mid, body.moment, body.style, body.count, person, blur_level=body.blur_level
+            mid,
+            body.moment,
+            body.style,
+            body.count,
+            person,
+            blur_level=body.blur_level,
+            ref_input_ids=body.ref_input_ids,
         ),
     )
 
@@ -244,6 +290,7 @@ async def refine(mid: str, body: RefineRequest) -> Memory:
             blur_level=body.blur_level,
             mode=body.mode,
             count=body.count,
+            ref_input_ids=body.ref_input_ids,
         ),
     )
 

@@ -9,7 +9,7 @@ import asyncio
 from app.core import objectstore, store
 from app.integrations.fal import client
 from app.integrations.fal.registry import AMBIENT, DRAFT, REFINE, VIDEO, VIDEO_SECONDS, estimate
-from app.pipeline import ambient, anachronism, branching, dream, prompts
+from app.pipeline import ambient, anachronism, branching, dream, image_input, prompts
 from app.privacy.text import redact
 from app.schemas.models import BlurLevel, GenImage, GenVideo, Memory, MemoryCard, Person, RefineMode
 
@@ -120,6 +120,7 @@ async def drafts(
     check_anachronisms: bool = True,
     blur_level: BlurLevel | None = None,
     with_ambient: bool = True,
+    ref_input_ids: list[str] | None = None,
 ) -> None:
     m = _need_card(memory_id)
     assert m.card is not None
@@ -143,31 +144,33 @@ async def drafts(
         )
     ]
 
-    # Aileden temizlenmiş bir fotoğraf varsa: bir taslak da onu dönem/ortam referansı alarak üretilir.
-    ref = next((i for i in m.inputs if i.kind in ("image", "video") and i.safe_file), None)
-    if ref and ref.safe_file:
-        ref_url = await client.upload(await objectstore.ensure_local(ref.safe_file))
-        ref_prompt = (
-            "Use the reference photo only for period atmosphere: colors, clothing style, textures and "
-            f"place. Create a new scene: {prompt}"
-        )
-        jobs.append(
-            client.call(
-                memory_id,
-                REFINE,
-                {
-                    "prompt": ref_prompt[:3500],
-                    "image_urls": [ref_url],
-                    "aspect_ratio": "16:9",
-                    "resolution": "1K",
-                    "output_format": "jpeg",
-                },
-                "Aile fotoğrafı referanslı taslak",
-                estimate("refine"),
-                person,
-                [ref.safe_file.rsplit("/", 1)[-1]],
+    # If family reference image(s) are selected/present, generate one reference-guided draft.
+    refs = image_input.resolve_reference_images(m, ref_input_ids, default_all_images=True)
+    if refs:
+        ref_urls = [
+            await client.upload(await objectstore.ensure_local(r.safe_file))
+            for r in refs
+            if r.safe_file
+        ]
+        if ref_urls:
+            ref_prompt = image_input.build_draft_ref_prompt(refs, prompt)
+            jobs.append(
+                client.call(
+                    memory_id,
+                    REFINE,
+                    {
+                        "prompt": ref_prompt,
+                        "image_urls": ref_urls,
+                        "aspect_ratio": "16:9",
+                        "resolution": "1K",
+                        "output_format": "jpeg",
+                    },
+                    "Aile fotoğrafı referanslı taslak",
+                    estimate("refine"),
+                    person,
+                    [r.safe_file.rsplit("/", 1)[-1] for r in refs if r.safe_file],
+                )
             )
-        )
 
     results = await asyncio.gather(*jobs)
     ambient_id = ""
@@ -224,6 +227,7 @@ async def refine(
     mode: RefineMode = "auto",
     count: int | None = None,
     with_ambient: bool = True,
+    ref_input_ids: list[str] | None = None,
 ) -> None:
     m = _need_card(memory_id)
     assert m.card is not None
@@ -234,18 +238,30 @@ async def refine(
     r = redact(feedback, person)
     plans = await branching.plan_branches(memory_id, r.text, m.card, person, mode=mode, count=count)
     url = src.remote_url or await client.upload(await objectstore.ensure_local(src.url))
+    refs = image_input.resolve_reference_images(m, ref_input_ids, default_all_images=False)
+    ref_urls = [
+        await client.upload(await objectstore.ensure_local(ref.safe_file))
+        for ref in refs
+        if ref.safe_file
+    ]
+    ref_files = [ref.safe_file.rsplit("/", 1)[-1] for ref in refs if ref.safe_file]
+    ref_suffix = image_input.build_refine_ref_suffix(refs) if ref_urls else ""
+    image_urls = [url, *ref_urls]
     round_id = store.new_id()
     depth = src.depth + 1
 
     unique_edits = {p.edit_tr for p in plans}
     if len(unique_edits) == 1:
-        prompt = prompts.refine_prompt(plans[0].edit_tr, m.style, m.card.era_year, m.card.place)
+        prompt = (
+            prompts.refine_prompt(plans[0].edit_tr, m.style, m.card.era_year, m.card.place)
+            + ref_suffix
+        )[:3500]
         res = await client.call(
             memory_id,
             REFINE,
             {
                 "prompt": prompt,
-                "image_urls": [url],
+                "image_urls": image_urls,
                 "num_images": len(plans),
                 "aspect_ratio": "16:9",
                 "resolution": "1K",
@@ -254,13 +270,17 @@ async def refine(
             "Sözlü geri bildirimle düzeltme",
             estimate("refine", count=len(plans)),
             person,
+            ref_files or None,
         )
         raw_outputs = [
             (img, plan, prompt) for img, plan in zip(res.get("images", []), plans, strict=False)
         ]
     else:
         call_prompts = [
-            prompts.refine_prompt(p.edit_tr, m.style, m.card.era_year, m.card.place) for p in plans
+            (prompts.refine_prompt(p.edit_tr, m.style, m.card.era_year, m.card.place) + ref_suffix)[
+                :3500
+            ]
+            for p in plans
         ]
         results = await asyncio.gather(
             *[
@@ -269,7 +289,7 @@ async def refine(
                     REFINE,
                     {
                         "prompt": p_txt,
-                        "image_urls": [url],
+                        "image_urls": image_urls,
                         "num_images": 1,
                         "aspect_ratio": "16:9",
                         "resolution": "1K",
@@ -278,6 +298,7 @@ async def refine(
                     f"Zihin akışı dalı: {plan.label}",
                     estimate("refine"),
                     person,
+                    ref_files or None,
                 )
                 for plan, p_txt in zip(plans, call_prompts, strict=False)
             ]
