@@ -84,3 +84,8 @@ def test_fuzz_found_leaks_stay_fixed(text: str, secret: str) -> None:
     )
     out = redact(text, person).text
     assert secret not in out, out
+
+
+def test_phone_with_misplaced_parenthesis() -> None:
+    """Fuzz: '+90 (53)2 123-45-67' maskelenmiyordu."""
+    assert "123" not in redact("Ara: +90 (53)2 123-45-67").text

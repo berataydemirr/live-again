@@ -326,6 +326,8 @@ def mutate_text(s: str, rng: random.Random) -> str:
 
 
 def _typo(s: str, rng: random.Random) -> str:
+    if not s:
+        return s
     i = rng.randrange(len(s))
     op = rng.choice(("del", "dup", "swap"))
     if op == "del":
