@@ -5,15 +5,25 @@ Kişi kasasındaki isimler geri açılabilir jetonlara çevrilir; arayüz yereld
 """
 
 import re
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 
+from app.core.config import get_settings
+from app.privacy import ner
 from app.schemas.models import Finding, Person
 
 TR_UPPER = "A-ZÇĞİÖŞÜ"
 TR_LOWER = "a-zçğıöşü"
 WORD = f"[{TR_UPPER}{TR_LOWER}]+"
-SUFFIX = f"(?:['’][{TR_LOWER}]+)?"
+PROPER = rf"[{TR_UPPER}][{TR_LOWER}]+"
+PROPER_PHRASE = rf"(?:{PROPER} ){{1,3}}"
+CASE_ENDING = r"(?:n[ıiuü]n|[ıiuü]n|[dt][ae]n?|y[aeıiuü]|[ıiuü]|[ae]|[iyı]l[ae])"
+ROLE_LABELS = frozenset(
+    "ANNE ANNESİ BABA BABASI EŞ EŞİ KIZI OĞLU ÇOCUĞU KARDEŞİ AĞABEYİ ABİSİ ABLASI "
+    "DEDESİ NİNESİ ANNEANNESİ BABAANNESİ BÜYÜKANNESİ BÜYÜKBABASI TEYZESİ HALASI "
+    "AMCASI DAYISI YEĞENİ KUZENİ TORUNU ARKADAŞI KOMŞUSU ÖĞRETMENİ İŞ_ARKADAŞI".split()
+)
 
 
 def _tckn_valid(n: str) -> bool:
@@ -31,7 +41,7 @@ PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
     (
         "telefon",
         re.compile(
-            r"(?<!\d)(?:\+90[\s-]?|0)?\(?[2-5]\d{2}\)?[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}(?!\d)"
+            r"(?<![\d+])(?:(?:0090|\+?90|0)[ .-]*)?(?:\([2-5]\d{2}\)|[2-5]\d{2})[ .-]*\d{3}[ .-]*\d{2}[ .-]*\d{2}(?!\d)"
         ),
         "[TELEFON]",
     ),
@@ -46,13 +56,52 @@ PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
         "[ADRES]",
     ),
     ("adres", re.compile(r"\b(?:No|Daire|D)\s*[:.]?\s*\d+(?:/\d+)?\b"), "[ADRES]"),
+    ("kimlik/numara", re.compile(r"(?<!\d)\d{3}[ -]\d{3}[ -]\d{3}[ -]\d{2}(?!\d)"), "[NUMARA]"),
+    (
+        "adres",
+        re.compile(rf"\b{PROPER_PHRASE}(?:Mahallesi|Sokağı|Caddesi|Bulvarı|Apartmanı|Sitesi)\b"),
+        "[ADRES]",
+    ),
+    (
+        "kurum",
+        re.compile(
+            rf"\b{PROPER_PHRASE}(?:İlkokulu|Ortaokulu|Lisesi|Okulu|Fabrikası|Atölyesi|Şirketi)\b"
+        ),
+        "[KURUM]",
+    ),
+    ("köy", re.compile(rf"\b{PROPER_PHRASE}Köyü\b"), "[KÖY]"),
+    ("lakap", re.compile(rf"\b(?:Topal|Kara|Sarı|Uzun|Küçük) {PROPER}\b"), "[LAKAP]"),
 ]
 
-DATE = re.compile(r"\b\d{1,2}[./-]\d{1,2}[./-](\d{4})\b")
+DATE = re.compile(
+    r"\b\d{1,2}(?:[./-]\d{1,2}[./-]|\s+(?:ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)\s+)(\d{4})\b",
+    re.I,
+)
 HONORIFIC = re.compile(
     rf"\b([{TR_UPPER}][{TR_LOWER}]+)\s+(Bey|Hanım|Efendi|Abla|Abi|Ağabey|Teyze|Amca|Dayı|Hala|"
     rf"Enişte|Yenge|Hoca|Usta)\b"
 )
+PLACEHOLDERS = {rep for _, _, rep in PATTERNS} | {
+    "[KİŞİ]",
+    "[GİZLİ]",
+    "[İSİM]",
+    *(f"[{role}]" for role in ROLE_LABELS),
+}
+
+
+def _protect_token(m: re.Match[str]) -> str:
+    if m[0] in PLACEHOLDERS or re.fullmatch(r"\[(?:İSİM|YAKIN)-[1-9]\d{0,5}\]", m[0]):
+        return "·" * len(m[0])
+    return m[0]
+
+
+@dataclass
+class Mask:
+    start: int
+    end: int
+    kind: str
+    token: str
+    local: str = ""
 
 
 @dataclass
@@ -60,6 +109,7 @@ class Redaction:
     text: str
     tokens: dict[str, str] = field(default_factory=dict)  # jeton -> gerçek değer
     counts: Counter[str] = field(default_factory=Counter)
+    spans: list[Mask] = field(default_factory=list)
 
     @property
     def findings(self) -> list[Finding]:
@@ -84,8 +134,10 @@ def person_tokens(person: Person | None) -> list[tuple[str, str]]:
     pairs: list[tuple[str, str]] = []
     for v in _name_variants(person.display_name):
         pairs.append((v, "[KİŞİ]"))
-    for r in person.relatives:
-        token = "[" + tr_upper(r.role.strip()).replace(" ", "_") + "]"
+    for index, r in enumerate(person.relatives, 1):
+        role = tr_upper(r.role.strip()).replace(" ", "_")
+        # Serbest rol alanına bir isim veya numara yazılmışsa onu jetona taşımayalım.
+        token = f"[{role}]" if role in ROLE_LABELS else f"[YAKIN-{index}]"
         for v in _name_variants(r.name):
             pairs.append((v, token))
     for t in person.sensitive_terms:
@@ -94,51 +146,97 @@ def person_tokens(person: Person | None) -> list[tuple[str, str]]:
     return sorted(pairs, key=lambda p: len(p[0]), reverse=True)
 
 
+def _fold(name: str) -> str:
+    letters = unicodedata.normalize("NFD", name.casefold().replace("ı", "i"))
+    return "".join(c for c in letters if not unicodedata.combining(c))
+
+
+def _near_name(word: str, name: str) -> bool:
+    """Kasa adında tek yazım farkı. Kısa adlara ve farklı baş harflere uygulanmaz."""
+    if word == name:
+        return True
+    if word[:1] != name[:1] or abs(len(word) - len(name)) > 1:
+        return False
+    if len(word) == len(name):
+        return sum(a != b for a, b in zip(word, name, strict=True)) == 1
+    short, long = sorted((word, name), key=len)
+    offset = next(
+        (i for i, (a, b) in enumerate(zip(short, long, strict=False)) if a != b), len(short)
+    )
+    return short[offset:] == long[offset + 1 :]
+
+
 def redact(text: str, person: Person | None = None) -> Redaction:
+    # Her bulgu özgün metnin konumunu taşır. Sonraki kurallar jetonların içine yazmaz.
     r = Redaction(text=text)
-    s = text
+    pairs = person_tokens(person)
+    source = re.sub(r"\[[^\[\]\n]+\]", _protect_token, text)
+    candidates: list[Mask] = []
+    for real, token in pairs:
+        # Dökümde özel adla ek arasındaki kesme işareti düşebilir.
+        pat = re.compile(
+            rf"(?<![{TR_LOWER}{TR_UPPER}]){re.escape(real)}(?={CASE_ENDING}?(?![{TR_LOWER}{TR_UPPER}]))",
+            re.I,
+        )
+        candidates.extend(Mask(*m.span(), "isim (kasa)", token, real) for m in pat.finditer(source))
 
-    # 1) Kasadaki isimler -> geri açılabilir jetonlar
-    for real, token in person_tokens(person):
-        pat = re.compile(rf"(?<![{TR_LOWER}{TR_UPPER}]){re.escape(real)}(?![{TR_LOWER}])", re.I)
-        s, n = pat.subn(token, s)
-        if n:
-            r.tokens.setdefault(token, real)
-            r.counts["isim (kasa)"] += n
-
-    # 2) Kalıplı kişisel veriler
     for kind, pat, rep in PATTERNS:
-
-        def _sub(m: re.Match[str], kind: str = kind, rep: str = rep) -> str:
-            k = kind
+        for m in pat.finditer(source):
+            category = kind
             if kind == "kimlik/numara":
-                k = "TC kimlik" if _tckn_valid(m.group(0)) else "11 haneli numara"
-            r.counts[k] += 1
-            return rep
+                digits = re.sub(r"\D", "", m[0])
+                category = "TC kimlik" if _tckn_valid(digits) else "11 haneli numara"
+            candidates.append(Mask(*m.span(), category, rep))
+    for m in DATE.finditer(source):
+        candidates.append(Mask(*m.span(), "tam tarih", f"{m[1]} yılı"))
 
-        s = pat.sub(_sub, s)
-
-    # 3) Tam tarih -> sadece yıl (doğum tarihi gibi kesin tarihler gitmesin)
-    def _date(m: re.Match[str]) -> str:
-        r.counts["tam tarih"] += 1
-        return f"{m.group(1)} yılı"
-
-    s = DATE.sub(_date, s)
-
-    # 4) Kasada olmayan ama hitapla geçen isimler ("Ayşe Teyze") -> [İSİM-n] + hitap
     seen: dict[str, str] = {}
+    for m in HONORIFIC.finditer(source):
+        name = m[1]
+        # Kadıköy Usta gibi yer adları. Kasaya girilmiş bir isim yukarıda yine maskelenir.
+        if m[2] == "Usta" and name.lower().endswith("köy"):
+            continue
+        token = seen.setdefault(name, f"[İSİM-{len(seen) + 1}]")
+        candidates.append(Mask(*m.span(1), "isim (hitap)", token, name))
 
-    def _hon(m: re.Match[str]) -> str:
-        name = m.group(1)
-        if name not in seen:
-            seen[name] = f"[İSİM-{len(seen) + 1}]"
-            r.tokens[seen[name]] = name
-        r.counts["isim (hitap)"] += 1
-        return f"{seen[name]} {m.group(2)}"
+    spoken = [
+        (_fold(real), real, token)
+        for real, token in pairs
+        if real.isalpha() and len(real) >= 5 and token != "[GİZLİ]"
+    ]
+    for m in re.finditer(WORD, source):
+        if len(m[0]) < 4:
+            continue
+        word = _fold(m[0])
+        for folded, real, token in spoken:
+            if _near_name(word, folded):
+                candidates.append(Mask(*m.span(), "isim (yakın yazım)", token, real))
+                break
 
-    s = HONORIFIC.sub(_hon, s)
+    directory = get_settings().local_privacy_models
+    if directory is not None and re.search(WORD, source):
+        for start, end in ner.person_spans(source, directory):
+            # Türkçe model, kartın sabit biçim talimatındaki JSON terimini kişi sanabiliyor.
+            # Kasa ve diğer desenler bu terim için de uygulanmış durumda.
+            if source[start:end] != "JSON":
+                candidates.append(Mask(start, end, "isim (yerel NER)", "[İSİM]"))
 
-    r.text = s
+    # İç içe bulgularda uzun olan, aynı aralıkta kasa eşleşmesi öncelikli.
+    # Kısmen kesişen iki bulgunun da dış kenarları kapatılır.
+    for mask in sorted(candidates, key=lambda x: (x.start, -x.end)):
+        if r.spans and mask.start < r.spans[-1].end:
+            r.spans[-1].end = max(r.spans[-1].end, mask.end)
+        else:
+            r.spans.append(mask)
+    chunks = []
+    last = 0
+    for mask in r.spans:
+        chunks.extend((text[last : mask.start], mask.token))
+        r.counts[mask.kind] += 1
+        if mask.local:
+            r.tokens.setdefault(mask.token, mask.local)
+        last = mask.end
+    r.text = "".join([*chunks, text[last:]])
     return r
 
 
@@ -152,6 +250,6 @@ def restore(text: str, tokens: dict[str, str]) -> str:
 def assert_clean(text: str, person: Person | None) -> None:
     """Son kontrol: kasadaki bir isim ya da kalıplı veri hâlâ duruyorsa gönderimi durdurur."""
     again = redact(text, person)
-    leaked = {k: v for k, v in again.counts.items() if k not in ("tam tarih",)}
+    leaked = dict(again.counts)
     if leaked:
         raise ValueError(f"Maskelenmemiş kişisel veri bulundu, gönderim durduruldu: {leaked}")

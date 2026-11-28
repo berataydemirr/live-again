@@ -48,6 +48,7 @@ Gerekenler: Node 22, [`uv`](https://docs.astral.sh/uv/), bir fal.ai anahtarı.
 ```powershell
 npm ci
 uv sync --project apps/api
+uv run --project apps/api python apps/api/scripts/setup_privacy_models.py
 Copy-Item apps/api/.env.example apps/api/.env      # FAL_KEY yaz
 Copy-Item apps/web/.env.example apps/web/.env.local
 npm run dev
@@ -74,4 +75,4 @@ Bir anının tamamı (kart, araştırma, 4 taslak, 1 düzeltme, 1 video, film) y
 
 - Bu bir araştırma prototipidir, tıbbi cihaz değildir. Bir terapist ya da kolaylaştırıcı eşliğinde kullanılmak üzere tasarlanmıştır.
 - Üretilen görseller **sentetik anı**dır, belge değildir. Arayüz bunu açıkça belirtmelidir.
-- İsim maskeleme kişi kartındaki isimlere ve kalıplara dayanır. Karta girilmemiş bir isim yalnızca "Ayşe Teyze" gibi hitapla geçiyorsa yakalanır.
+- Yerel Türkçe model kurulduğunda kasaya girilmemiş adlar da taranır. Küçük harfle yazılmış veya başka bir anlamı olan adlar kaçabilir. [Maskeleme testleri](docs/maskeleme-testleri.md)

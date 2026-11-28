@@ -46,6 +46,23 @@ def _context(person: Person | None) -> str:
     return ("Bağlam: " + ", ".join(bits) + ".") if bits else ""
 
 
+def _check_card(value: object, person: Person | None, path: str = "kart") -> None:
+    """Model çıkışındaki tüm metinleri kalıcı kayıttan ve sonraki dış çağrıdan önce tara."""
+    if isinstance(value, str):
+        try:
+            assert_clean(value, person)
+        except ValueError as exc:
+            raise ValueError(
+                f"Anı kartında maskelenmemiş bilgi bulundu ({path}). Kartı yeniden oluşturun."
+            ) from exc
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            _check_card(child, person, f"{path}.{key}")
+    elif isinstance(value, list):
+        for i, child in enumerate(value):
+            _check_card(child, person, f"{path}[{i}]")
+
+
 async def build_card(memory_id: str, person: Person | None) -> MemoryCard:
     m = store.get_memory(memory_id)
     assert m is not None
@@ -60,6 +77,7 @@ async def build_card(memory_id: str, person: Person | None) -> MemoryCard:
     out = await ask(memory_id, prompt, CARD_SYSTEM, "Anı kartı çıkarma", person)
     card = MemoryCard.model_validate(parse_json(out))
     card.moments = card.moments[:3]
+    _check_card(card.model_dump(), person)
     async with store.mutate(memory_id) as mm:
         mm.card = card
         mm.title = card.title or mm.title
@@ -94,6 +112,7 @@ async def research(memory_id: str, person: Person | None) -> Research:
             )
         sources = await wikipedia.research(queries)
     corpus = "\n\n".join(f"[{s.title}] {s.extract}" for s in sources)[:7000]
+    corpus = redact(corpus, person).text
     prompt = (
         f"Anı: {card.scene} Yer: {card.place}. Dönem: {card.era_label or card.era_year}.\n"
         f"Kaynaklar:\n{corpus or '(kaynak bulunamadı, genel dönem bilgisini kullan ve bunu belirt)'}\n\n"

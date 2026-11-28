@@ -44,8 +44,8 @@ Her çağrı `memory.egress` listesine yazılır: zaman, endpoint, amaç, gönde
 
 ## Bilinen boşluklar
 
-- Kasaya girilmemiş ve hitapsız geçen bir isim ("Selim geldi") yakalanmaz. Yerel bir NER modeli eklenmeli.
-- Ses onayı verildiğinde ham ses fal'a gider. Tam yerel çözüm için yerel Whisper gerekir.
-- Haar cascade küçük ya da profil yüzleri kaçırabilir.
+- Yerel Türkçe kişi adı modeli kasada bulunmayan adları da tarar. Küçük harfle yazılmış, sıradan sözcük olarak da kullanılan adları kaçırabilir. Model kurulmamışsa kural tabanlı maskeleme çalışır. [Test sonuçları ve kurulum](maskeleme-testleri.md)
+- Temizleme, sesteki kimlik bilgilerini veya ses izini anonimleştirmez. Bulut dökümüne izin verildiğinde sağlayıcı konuşmayı duyabilir.
+- Yerel YuNet modeli küçük, profilden ve kısmen örtülü yüzler için kullanılır. Modeller kurulmamışsa Haar çalışır. İki yöntem de bazı yüzleri kaçırabilir.
 - Yerel kayıtlar şifresiz durur. Disk şifrelemesi ya da dosya düzeyinde şifreleme eklenmeli.
 - fal tarafında saklama süresi hesabın varsayılanına bağlıdır. Üretim ortamında saklama ayarı ve veri işleme sözleşmesi gerekir.

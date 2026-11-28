@@ -11,6 +11,7 @@ class Settings(BaseSettings):
 
     fal_key: str = ""
     data_dir: Path = Path("data")
+    privacy_model_dir: Path | None = None
     llm_model: str = "google/gemini-2.5-flash"
     cors_origins: str = "http://localhost:3000"
     log_level: str = "INFO"
@@ -18,6 +19,13 @@ class Settings(BaseSettings):
     @property
     def cors_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def local_privacy_models(self) -> Path | None:
+        if self.privacy_model_dir is not None:
+            return self.privacy_model_dir
+        installed = Path(__file__).resolve().parents[2] / ".privacy-models"
+        return installed if installed.is_dir() else None
 
 
 @lru_cache

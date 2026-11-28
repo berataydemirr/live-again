@@ -13,6 +13,8 @@ import imageio_ffmpeg
 import numpy as np
 from PIL import Image, ImageOps
 
+from app.core.config import get_settings
+
 MAX_SIDE = 1280
 _cascades = [
     cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml"),  # type: ignore[attr-defined]
@@ -20,7 +22,35 @@ _cascades = [
 ]
 
 
-def _faces(gray: np.ndarray) -> list[tuple[int, int, int, int]]:
+def _yunet_faces(image: np.ndarray, model: Path) -> list[tuple[int, int, int, int]]:
+    height, width = image.shape[:2]
+    detector = cv2.FaceDetectorYN.create(str(model), "", (width, height), 0.65)
+    boxes: list[tuple[int, int, int, int]] = []
+    scores = []
+    # Özgün çözünürlük büyük yüzleri, ikinci geçiş küçük yüzleri korur.
+    for scale in (1.0, min(2.0, 1920 / max(width, height))):
+        frame = image if scale == 1 else cv2.resize(image, None, fx=scale, fy=scale)
+        detector.setInputSize((frame.shape[1], frame.shape[0]))
+        _, faces = detector.detect(frame)
+        if faces is not None:
+            for face in faces:
+                x, y, w, h = face[:4] / scale
+                boxes.append((int(x), int(y), int(np.ceil(w)), int(np.ceil(h))))
+                scores.append(float(face[-1]))
+    keep = cv2.dnn.NMSBoxes(boxes, scores, 0.65, 0.35)
+    return [boxes[int(i)] for i in np.asarray(keep).flatten()]
+
+
+def _faces(image: np.ndarray) -> list[tuple[int, int, int, int]]:
+    directory = get_settings().local_privacy_models
+    if directory is not None:
+        model = directory / "face_detection_yunet_2023mar.onnx"
+        if not model.is_file():
+            raise ValueError(
+                "Yerel yüz modeli eksik. setup_privacy_models.py ile kurulumu tamamlayın."
+            )
+        return _yunet_faces(image, model)
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     found: list[tuple[int, int, int, int]] = []
     for c in _cascades:
         for x, y, w, h in c.detectMultiScale(
@@ -37,12 +67,13 @@ def sanitize_image(src: Path, dst: Path, blur_faces: bool = True) -> int:
     arr = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
     n = 0
     if blur_faces:
-        gray = cv2.cvtColor(arr, cv2.COLOR_BGR2GRAY)
-        for x, y, w, h in _faces(gray):
+        for x, y, w, h in _faces(arr):
             pad = int(0.25 * max(w, h))
             x0, y0 = max(0, x - pad), max(0, y - pad)
             x1, y1 = min(arr.shape[1], x + w + pad), min(arr.shape[0], y + h + pad)
             roi = arr[y0:y1, x0:x1]
+            if roi.size == 0:
+                continue
             k = max(31, (max(w, h) // 2) | 1)
             arr[y0:y1, x0:x1] = cv2.GaussianBlur(roi, (k, k), 0)
             n += 1
