@@ -6,6 +6,8 @@ sonuç `mutate` ile diske taze okunarak yazılır; paralel işler birbirini ezme
 
 import asyncio
 import json
+import os
+import re
 import uuid
 from collections import defaultdict
 from collections.abc import AsyncIterator
@@ -27,6 +29,21 @@ def now() -> str:
 
 def new_id() -> str:
     return uuid.uuid4().hex[:10]
+
+
+_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
+def _valid(rid: str) -> bool:
+    """Kayıt kimliği dosya adına dönüşür; yol karakterleri ("..", "/", "\\") reddedilir."""
+    return bool(_ID.fullmatch(rid))
+
+
+def _write(path: Path, text: str) -> None:
+    """Önce geçici dosyaya yazıp yerine taşır: yarıda kalan yazım kaydı bozmaz."""
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def _dir(name: str) -> Path:
@@ -56,13 +73,17 @@ def media_path(url: str) -> Path:
 
 
 def save_person(p: Person) -> Person:
+    if not _valid(p.id):
+        raise ValueError("Geçersiz kişi kimliği")
     text = p.model_dump_json(indent=2)
-    (_dir("persons") / f"{p.id}.json").write_text(text, encoding="utf-8")
+    _write(_dir("persons") / f"{p.id}.json", text)
     backup.push("persons", p.id, text)
     return p
 
 
 def get_person(pid: str) -> Person | None:
+    if not _valid(pid):
+        return None
     f = _dir("persons") / f"{pid}.json"
     return Person.model_validate_json(f.read_text(encoding="utf-8")) if f.exists() else None
 
@@ -82,13 +103,17 @@ def _mem_file(mid: str) -> Path:
 
 
 def save_memory(m: Memory) -> Memory:
+    if not _valid(m.id):
+        raise ValueError("Geçersiz anı kimliği")
     text = m.model_dump_json(indent=2)
-    _mem_file(m.id).write_text(text, encoding="utf-8")
+    _write(_mem_file(m.id), text)
     backup.push("memories", m.id, text)
     return m
 
 
 def get_memory(mid: str) -> Memory | None:
+    if not _valid(mid):
+        return None
     f = _mem_file(mid)
     return Memory.model_validate_json(f.read_text(encoding="utf-8")) if f.exists() else None
 

@@ -63,3 +63,24 @@ def test_assert_clean_blocks_leaks() -> None:
 def test_numbers_in_names_are_not_masked() -> None:
     p = Person(id="t", display_name="Test Kişi 19")
     assert redact("1987'de doğdu", p).text == "1987'de doğdu"
+
+
+@pytest.mark.parametrize(
+    "text, secret",
+    [
+        ("Hü​seyin babam", "seyin"),  # görünmez karakter
+        ("Hüseyin babam", "seyin"),  # NFD birleşik nokta
+        ("Hüesyin bize simit alırdı", "Hüesyin"),  # harf takası
+        ("Hüseyinciğim gelirdi", "Hüseyin"),  # sevgi eki
+        ("TC 123.456.789.50 idi", "789"),
+        ("Kimlik no: 1 2 3  4 5 6  7 8 9  5 0", "7 8 9"),
+        ("ATATÜRK CADDESI NO: 14", "ATATÜRK"),
+    ],
+)
+def test_fuzz_found_leaks_stay_fixed(text: str, secret: str) -> None:
+    """scripts/fuzz_inputs.py ile bulunan sızıntılar."""
+    person = Person(
+        id="p", display_name="Ayşe", relatives=[Relative(name="Hüseyin", role="babası")]
+    )
+    out = redact(text, person).text
+    assert secret not in out, out

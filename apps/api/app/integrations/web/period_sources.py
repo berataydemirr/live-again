@@ -1,4 +1,4 @@
-"""Multi-source historical & visual reference helpers (Wikimedia Commons + archival pointers)."""
+"""Çok kaynaklı dönem ve görsel referans yardımcıları (Wikimedia Commons ve arşiv işaretleri)."""
 
 from __future__ import annotations
 
@@ -81,12 +81,12 @@ def _search_commons(queries: list[str], limit: int) -> list[Source]:
 
 
 async def search_commons_photos(queries: list[str], limit: int = 3) -> list[Source]:
-    """Search Wikimedia Commons for openly licensed (CC0/PD/CC-BY) historical images."""
+    """Wikimedia Commons'ta açık lisanslı (CC0/PD/CC-BY) dönem fotoğrafları arar."""
     return await asyncio.to_thread(_search_commons, queries, limit)
 
 
 def archival_references(place: str, year: int | None) -> list[Source]:
-    """Return non-network archival pointers (SALT Research, Istanbul Encyclopedia) with license notes."""
+    """Ağa çıkmadan arşiv işaretleri döner (SALT Araştırma, İstanbul Ansiklopedisi), lisans notlarıyla."""
     refs: list[Source] = []
     q = urllib.parse.quote(f"{place} {year or ''}".strip())
     refs.append(

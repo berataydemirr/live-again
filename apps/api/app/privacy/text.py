@@ -47,13 +47,14 @@ PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
     ),
     ("pasaport/belge no", re.compile(r"(?<![A-Za-z0-9])[A-Z]{1,2}\d{7,8}(?!\d)"), "[BELGE]"),
     ("kimlik/numara", re.compile(r"(?<!\d)\d{11}(?!\d)"), "[NUMARA]"),
-    ("kimlik/numara", re.compile(r"(?<!\d)\d{3}[ -]\d{3}[ -]\d{3}[ -]\d{2}(?!\d)"), "[NUMARA]"),
+    ("kimlik/numara", re.compile(r"(?<!\d)(?:\d[ .-]{0,2}){10}\d(?!\d)"), "[NUMARA]"),
     ("plaka", re.compile(r"\b(?:0[1-9]|[1-7]\d|8[01])\s?[A-Z]{1,3}\s?\d{2,4}\b"), "[PLAKA]"),
     (
         "adres",
         re.compile(
             rf"\b{WORD}\s+(?:Mahallesi|Mah\.|Sokağı|Sokak|Sok\.|Sk\.|Caddesi|Cad\.|Bulvarı|"
             rf"Apartmanı|Apt\.|Sitesi)",
+            re.I,  # "ATATÜRK CADDESİ", "atatürk caddesi"
         ),
         "[ADRES]",
     ),
@@ -71,7 +72,7 @@ PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
     ),
     ("köy", re.compile(rf"\b{PROPER_PHRASE}Köyü\b"), "[KÖY]"),
     ("lakap", re.compile(rf"\b(?:Topal|Kara|Sarı|Uzun|Küçük) {PROPER}\b"), "[LAKAP]"),
-    ("adres", re.compile(r"\b(?:No|Daire|D)\s*[:.]?\s*\d+(?:/\d+)?\b"), "[ADRES]"),
+    ("adres", re.compile(r"\b(?:No|Daire|D)\s*[:.]?\s*\d+(?:/\d+)?\b", re.I), "[ADRES]"),
     # Uygulama sağlık bilgisi istemez; kullanıcı yazarsa dışarı gitmesin (özel nitelikli veri)
     (
         "sağlık bilgisi",
@@ -191,7 +192,12 @@ def _near_name(word: str, name: str) -> bool:
     if word[:1] != name[:1] or abs(len(word) - len(name)) > 1:
         return False
     if len(word) == len(name):
-        return sum(a != b for a, b in zip(word, name, strict=True)) == 1
+        diff = [i for i, (a, b) in enumerate(zip(word, name, strict=True)) if a != b]
+        if len(diff) == 1:
+            return True
+        # Yan yana iki harfin yer değiştirmesi: "Hüesyin"
+        i = diff[0] if len(diff) == 2 else -1
+        return diff == [i, i + 1] and word[i] == name[i + 1] and word[i + 1] == name[i]
     short, long = sorted((word, name), key=len)
     offset = next(
         (i for i, (a, b) in enumerate(zip(short, long, strict=False)) if a != b), len(short)
@@ -199,8 +205,18 @@ def _near_name(word: str, name: str) -> bool:
     return short[offset:] == long[offset + 1 :]
 
 
+# Görünmez karakterler ("Hü​seyin") ve yön işaretleri desenleri bölmesin
+_INVISIBLE = re.compile("[­​-‏‪-‮⁠-⁤﻿]")
+
+
+def normalize(text: str) -> str:
+    """NFC'ye çevirir ("u" + birleşen nokta -> "ü") ve görünmez karakterleri atar."""
+    return _INVISIBLE.sub("", unicodedata.normalize("NFC", text))
+
+
 def redact(text: str, person: Person | None = None) -> Redaction:
     # Her bulgu özgün metnin konumunu taşır. Sonraki kurallar jetonların içine yazmaz.
+    text = normalize(text)
     r = Redaction(text=text)
     pairs = person_tokens(person)
     source = re.sub(r"\[[^\[\]\n]+\]", _protect_token, text)
@@ -241,8 +257,12 @@ def redact(text: str, person: Person | None = None) -> Redaction:
             continue
         word = _fold(m[0])
         for folded, real, token in spoken:
-            if _near_name(word, folded):
-                candidates.append(Mask(*m.span(), "isim (yakın yazım)", token, real))
+            # Sevgi/küçültme eki: "Hüseyinciğim", "Fatmacım"
+            suffixed = word.startswith(folded) and len(word) - len(folded) <= 6
+            if suffixed or _near_name(word, folded):
+                # Ekli halde yalnız isim kısmı maskelenir: "[BABASI]ciğim"
+                end = m.start() + len(folded) if suffixed and word != folded else m.end()
+                candidates.append(Mask(m.start(), end, "isim (yakın yazım)", token, real))
                 break
 
     directory = get_settings().local_privacy_models

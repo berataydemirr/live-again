@@ -1,4 +1,4 @@
-"""Relative time inference, district-level place sanitization, and per-era negative prompts."""
+"""Göreli zaman çıkarımı, semt düzeyinde yer temizliği ve döneme özgü negatif istemler."""
 
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ def _norm_tr(text: str) -> str:
 
 
 def infer_era_year(text: str, birth_year: int | None) -> tuple[int | None, str]:
-    """Infer an approximate year and era label from explicit or relative Turkish expressions."""
+    """Açık ya da göreli Türkçe ifadelerden yaklaşık yıl ve dönem etiketi çıkarır."""
     if not text:
         return None, ""
 
@@ -107,7 +107,7 @@ def infer_era_year(text: str, birth_year: int | None) -> tuple[int | None, str]:
 
 
 def sanitize_place(place: str, hometown: str | None = None) -> str:
-    """Keep place strictly at district/city level; strip street, building, and door details."""
+    """Yeri yalnız semt/şehir düzeyinde tutar; sokak, bina ve kapı ayrıntılarını atar."""
     cleaned = place or ""
     cleaned = _ADDR_TOKEN_RE.sub("", cleaned)
     cleaned = _STREET_RE.sub("", cleaned)
@@ -122,7 +122,7 @@ def sanitize_place(place: str, hometown: str | None = None) -> str:
 
 
 def era_negatives(year: int | None, place: str = "") -> str:
-    """Build era- and place-aware negative prompt constraints to prevent anachronisms."""
+    """Dönem hatasını önlemek için döneme ve yere duyarlı negatif istem kısıtları kurar."""
     items: list[str] = []
     if year is None:
         items.extend(["no smartphones", "no modern plastic signs", "no modern cars"])

@@ -2,10 +2,33 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Live Again API",
-    "description": "Aileler i\u00e7in an\u0131 hat\u0131rlama: anlat\u0131lan an\u0131lardan r\u00fcyams\u0131 g\u00f6rseller ve film. Ki\u015fisel veriler yerelde kal\u0131r.",
+    "description": "Aileler i\u00e7in an\u0131 hat\u0131rlama: anlat\u0131lan an\u0131lardan r\u00fcyams\u0131 g\u00f6rseller ve film. Ki\u015fisel veriler maskelenmeden d\u0131\u015f servislere gitmez. T\u00fcm /api u\u00e7lar\u0131 X-Access-Key ister.",
     "version": "0.1.0"
   },
   "paths": {
+    "/api/session": {
+      "get": {
+        "summary": "Session",
+        "description": "Anahtar do\u011fruysa (ara katman denetler) medya ba\u011flant\u0131lar\u0131 i\u00e7in okuma jetonunu d\u00f6ner.",
+        "operationId": "session_api_session_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Session Api Session Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/config": {
       "get": {
         "summary": "Config",
@@ -1255,7 +1278,14 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
                   },
                   "type": "object",
                   "title": "Response Health Health Get"
@@ -1371,7 +1401,7 @@
               }
             ],
             "title": "Image Id",
-            "description": "Target image node ID. When omitted, animates the selected branch for `moment`."
+            "description": "Hedef g\u00f6rsel d\u00fc\u011f\u00fcm\u00fc. Verilmezse `moment` i\u00e7in se\u00e7ili dal canland\u0131r\u0131l\u0131r."
           },
           "moment": {
             "type": "integer",
@@ -1382,7 +1412,7 @@
           "motion_hint": {
             "type": "string",
             "title": "Motion Hint",
-            "description": "Optional motion/atmosphere direction.",
+            "description": "\u0130ste\u011fe ba\u011fl\u0131 hareket/atmosfer y\u00f6nlendirmesi.",
             "default": ""
           },
           "blur_level": {
@@ -1566,7 +1596,7 @@
             "type": "boolean",
             "title": "Likeness",
             "description": "Foto\u011fraflardaki y\u00fczler bulan\u0131kla\u015ft\u0131r\u0131lmadan referans olarak kullan\u0131labilir.",
-            "default": true
+            "default": false
           },
           "research": {
             "type": "boolean",
@@ -1609,7 +1639,7 @@
           "motion_hint": {
             "type": "string",
             "title": "Motion Hint",
-            "description": "Optional motion/atmosphere direction.",
+            "description": "\u0130ste\u011fe ba\u011fl\u0131 hareket/atmosfer y\u00f6nlendirmesi.",
             "default": ""
           },
           "ref_input_ids": {
@@ -1625,7 +1655,7 @@
               }
             ],
             "title": "Ref Input Ids",
-            "description": "Selected reference image input IDs. None = default image inputs."
+            "description": "Se\u00e7ili referans foto\u011fraf girdileri. Bo\u015f = varsay\u0131lan foto\u011fraflar."
           },
           "with_ambient": {
             "type": "boolean",
@@ -1692,7 +1722,7 @@
               }
             ],
             "title": "Ref Input Ids",
-            "description": "Selected image input IDs to pass as visual references. None = default behavior."
+            "description": "G\u00f6rsel referans olarak verilecek foto\u011fraf girdileri. Bo\u015f = varsay\u0131lan davran\u0131\u015f."
           }
         },
         "type": "object",
@@ -2467,13 +2497,13 @@
           "caption_redacted": {
             "type": "string",
             "title": "Caption Redacted",
-            "description": "Masked user caption for the input.",
+            "description": "Girdinin maskelenmi\u015f kullan\u0131c\u0131 a\u00e7\u0131klamas\u0131.",
             "default": ""
           },
           "caption_local": {
             "type": "string",
             "title": "Caption Local",
-            "description": "Local unmasked user caption.",
+            "description": "Maskesiz kullan\u0131c\u0131 a\u00e7\u0131klamas\u0131; yaln\u0131z uygulamada g\u00f6sterilir.",
             "default": ""
           },
           "image_role": {
@@ -2715,7 +2745,7 @@
             "$ref": "#/components/schemas/Consent",
             "default": {
               "audio": false,
-              "likeness": true,
+              "likeness": false,
               "research": true
             }
           },
@@ -2781,7 +2811,7 @@
             "$ref": "#/components/schemas/Consent",
             "default": {
               "audio": false,
-              "likeness": true,
+              "likeness": false,
               "research": true
             }
           }
@@ -2853,7 +2883,7 @@
               }
             ],
             "title": "Image Id",
-            "description": "Target image node ID. When omitted, continues from the selected branch for `moment`."
+            "description": "Hedef g\u00f6rsel d\u00fc\u011f\u00fcm\u00fc. Verilmezse `moment` i\u00e7in se\u00e7ili daldan devam eder."
           },
           "moment": {
             "type": "integer",
@@ -2917,7 +2947,7 @@
               }
             ],
             "title": "Ref Input Ids",
-            "description": "Selected image input IDs to pass as visual references. None = default behavior."
+            "description": "G\u00f6rsel referans olarak verilecek foto\u011fraf girdileri. Bo\u015f = varsay\u0131lan davran\u0131\u015f."
           }
         },
         "type": "object",

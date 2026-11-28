@@ -45,7 +45,7 @@ async def _fix_anachronisms_if_needed(
     person: Person | None,
     blur_level: BlurLevel = "medium",
 ) -> GenImage | None:
-    """Run vision anachronism + semantic focus audit and re-filter/refine when needed."""
+    """Görsel modelle dönem ve odak denetimi yapar; gerekirse yeniden filtreler ya da düzeltir."""
     src_url = src.remote_url or await client.upload(await objectstore.ensure_local(src.url))
     report = await anachronism.inspect_image(
         memory_id,
@@ -131,7 +131,8 @@ async def drafts(
     ref_input_ids: list[str] | None = None,
 ) -> None:
     m = _need_card(memory_id)
-    assert m.card is not None
+    if m.card is None:
+        raise ValueError("Önce anı kartını oluşturun")
     level: BlurLevel = blur_level or m.blur_level
     moment = min(moment, max(0, len(m.card.moments) - 1))
     prompt = prompts.image_prompt(m.card, moment, style, m.research)
@@ -254,7 +255,8 @@ async def refine(
     moment: int = 0,
 ) -> None:
     m = _need_card(memory_id)
-    assert m.card is not None
+    if m.card is None:
+        raise ValueError("Önce anı kartını oluşturun")
     level: BlurLevel = blur_level or m.blur_level
     src = tree.resolve_target_image(m, image_id, moment)
     r = redact(feedback, person)

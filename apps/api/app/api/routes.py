@@ -9,6 +9,7 @@ from fastapi.responses import StreamingResponse
 
 from app.core import objectstore, store
 from app.core.config import get_settings
+from app.core.security import media_token
 from app.integrations.fal.registry import ALL
 from app.pipeline import (
     ambient,
@@ -64,6 +65,13 @@ async def _start(mid: str, name: str, fn) -> Memory:  # noqa: ANN001
     except RuntimeError as e:
         raise HTTPException(409, str(e)) from e
     return _memory(mid)
+
+
+@router.get("/session")
+def session() -> dict[str, str]:
+    """Anahtar doğruysa (ara katman denetler) medya bağlantıları için okuma jetonunu döner."""
+    s = get_settings()
+    return {"media_token": media_token(s.access_key) if s.access_key else ""}
 
 
 @router.get("/config")
@@ -149,9 +157,12 @@ async def add_file(
     person = store.get_person(m.person_id)
     if kind == "audio" and (not person or (audio_mode != "local" and not person.consent.audio)):
         raise HTTPException(403, "Yerel dökümü seçin veya kişi kartında ses gönderimine onay verin")
-    data = await file.read(AUDIO_LIMIT + 1) if kind == "audio" else await file.read()
-    if kind == "audio" and len(data) > AUDIO_LIMIT:
-        raise HTTPException(413, "Kayıt sınırı 128 MB.")
+    limit = AUDIO_LIMIT if kind == "audio" else get_settings().max_video_mb * 1024 * 1024
+    if kind == "image":
+        limit = image_input.MAX_IMAGE_BYTES
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(413, f"Dosya sınırı {limit // (1024 * 1024)} MB.")
     name = file.filename or "girdi"
     if kind == "image":
         try:
@@ -239,8 +250,11 @@ async def add_images(
     m = _memory(mid)
     person = store.get_person(m.person_id)
     payloads = [
-        (f.filename or f"foto_{idx + 1}.jpg", await f.read()) for idx, f in enumerate(files)
+        (f.filename or f"foto_{idx + 1}.jpg", await f.read(image_input.MAX_IMAGE_BYTES + 1))
+        for idx, f in enumerate(files)
     ]
+    if len(files) > image_input.MAX_IMAGE_BATCH * 2:  # doğrulama zaten sınırlar; okumadan kes
+        raise HTTPException(413, "Çok fazla dosya.")
     try:
         resolved_captions = image_input.resolve_batch_captions(payloads, captions, caption)
         image_input.validate_image_batch(payloads, resolved_captions)

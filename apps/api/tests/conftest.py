@@ -32,3 +32,17 @@ def patch_fal(monkeypatch: pytest.MonkeyPatch, fake: FalFake) -> None:
 
     monkeypatch.setattr(client.fal_client, "run_async", run_async)
     monkeypatch.setattr(client.fal_client, "submit_async", submit_async)
+
+
+@pytest.fixture(autouse=True)
+def _open_api(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Testlerde kimlik ve hız sınırı devre dışı; güvenlik testleri bunları kendisi açar."""
+    from app.core import security
+    from app.core.config import get_settings
+
+    s = get_settings()
+    monkeypatch.setattr(s, "auth_disabled", True)
+    monkeypatch.setattr(s, "rate_limit_per_min", 100_000)
+    monkeypatch.setattr(s, "expensive_per_min", 100_000)
+    monkeypatch.setattr(s, "daily_budget_usd", 0.0)
+    security.reset_limits()

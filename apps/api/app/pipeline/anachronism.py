@@ -1,4 +1,4 @@
-"""Vision-based anachronism check and semantic focus-box extraction for generated images."""
+"""Üretilen görsellerde görsel modelle dönem hatası denetimi ve anlamlı odak kutuları."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ class AnachronismReport:
 
 
 def _parse_norm_boxes(raw: object) -> list[tuple[int, int, int, int]]:
-    """Validate [ymin, xmin, ymax, xmax] integer boxes in 0..1000 normalized coordinates."""
+    """0..1000 normalize koordinatlı [ymin, xmin, ymax, xmax] tamsayı kutularını doğrular."""
     if not isinstance(raw, list):
         return []
     boxes: list[tuple[int, int, int, int]] = []
@@ -51,7 +51,7 @@ async def inspect_image(
     person: Person | None,
     files: list[str],
 ) -> AnachronismReport:
-    """Inspect a generated image for anachronisms and semantic blur/anchor regions via llm.look."""
+    """Üretilen görseli llm.look ile dönem hatası ve bulanıklaştırılacak/korunacak bölgeler için inceler."""
     era_desc = card.era_label or (str(card.era_year) if card.era_year else "belirtilen dönem")
     place_desc = card.place or "Türkiye"
     profile, extra_en, _, extra_nyb = lookup_era_profile(place_desc, card.era_year)

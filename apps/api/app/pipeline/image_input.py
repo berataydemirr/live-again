@@ -1,8 +1,8 @@
-"""Modular image input pipeline: validation, privacy sanitization, vision cues, and reference resolution.
+"""Fotoğraf girdisi hattı: doğrulama, gizlilik temizliği, görsel ipuçları ve referans çözümü.
 
-All raw uploads (`girdi_*`) remain strictly local. Only EXIF-stripped (and face-blurred
-unless likeness consent is granted) `temiz_*.jpg` copies are uploaded to object storage or
-sent to vision/image-edit endpoints.
+Ham yüklemeler (`girdi_*`) yalnız sunucuda kalır. Dışarıya (nesne deposu, görsel okuma ve
+düzenleme uçları) yalnız EXIF'i silinmiş ve benzerlik onayı yoksa yüzleri bulanıklaştırılmış
+`temiz_*.jpg` kopyalar gider.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import asyncio
 from io import BytesIO
 from pathlib import Path
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
 
 from app.core import objectstore, store
 from app.integrations.fal import client
@@ -46,7 +46,7 @@ _ROLE_EN: dict[ImageRole, str] = {
 
 
 class ImageValidationError(ValueError):
-    """Validation error carrying an HTTP status code."""
+    """HTTP durum kodu taşıyan doğrulama hatası."""
 
     def __init__(self, message: str, status_code: int = 400) -> None:
         super().__init__(message)
@@ -54,7 +54,7 @@ class ImageValidationError(ValueError):
 
 
 def validate_image_bytes(data: bytes, filename: str = "image") -> tuple[int, int, str]:
-    """Validate image bytes and return `(width, height, format)`."""
+    """Görsel baytlarını doğrular, `(genişlik, yükseklik, biçim)` döner."""
     if not data:
         raise ImageValidationError(f"Boş dosya yüklenemez ({filename}).", status_code=400)
     if len(data) > MAX_IMAGE_BYTES:
@@ -82,14 +82,14 @@ def validate_image_bytes(data: bytes, filename: str = "image") -> tuple[int, int
             return width, height, fmt
     except ImageValidationError:
         raise
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
+    except Exception as exc:  # Pillow bozuk PNG'de SyntaxError da atıyor
         raise ImageValidationError(
             f"Görsel dosyası okunamadı ({filename}).", status_code=400
         ) from exc
 
 
 def validate_image_caption(caption: str, filename: str = "image") -> str:
-    """Validate that a non-empty description is provided for an image input."""
+    """Görsel girdisi için boş olmayan açıklama verildiğini doğrular."""
     clean = caption.strip()
     if not clean:
         raise ImageValidationError(
@@ -104,7 +104,7 @@ def resolve_batch_captions(
     captions: list[str] | None,
     fallback_caption: str = "",
 ) -> list[str]:
-    """Resolve and validate per-file captions for a batch upload."""
+    """Toplu yüklemede dosya başına açıklamaları çözer ve doğrular."""
     if captions is not None and len(captions) > 0:
         if len(captions) != len(files):
             raise ImageValidationError(
@@ -127,7 +127,7 @@ def validate_image_batch(
     files: list[tuple[str, bytes]],
     captions: list[str] | None = None,
 ) -> list[tuple[int, int, str]]:
-    """Validate a batch of `(filename, bytes)` uploads before starting any background job."""
+    """Arka plan işi başlamadan `(dosya adı, bayt)` yüklemelerini doğrular."""
     if not files:
         raise ImageValidationError("En az bir fotoğraf seçin.", status_code=400)
     if len(files) > MAX_IMAGE_BATCH:
@@ -148,7 +148,7 @@ def validate_image_batch(
 
 
 def build_vision_prompt(role: ImageRole, caption_redacted: str = "") -> str:
-    """Build a Turkish vision-extraction prompt tailored to the image role and masked caption."""
+    """Görsel rolüne ve maskelenmiş açıklamaya göre Türkçe görsel okuma istemi kurar."""
     hint = ROLE_VISION_HINTS.get(role, ROLE_VISION_HINTS["atmosphere"])
     base = (
         "Bu görüntü bir ailenin eski fotoğrafı. Kısa Türkçe paragrafla yaz: "
@@ -180,7 +180,7 @@ async def ingest_image(
     caption: str = "",
     image_role: ImageRole = "atmosphere",
 ) -> MemoryInput:
-    """Validate, locally sanitize, analyze via vision model, redact, and persist a single image."""
+    """Tek görseli doğrular, yerelde temizler, görsel modelle okur, maskeler ve kaydeder."""
     validate_image_bytes(data, filename)
     clean_caption = validate_image_caption(caption, filename)
 
@@ -262,7 +262,7 @@ async def ingest_images(
     caption: str = "",
     image_role: ImageRole = "atmosphere",
 ) -> list[MemoryInput]:
-    """Validate and sequentially ingest a batch of images with per-image descriptions."""
+    """Görsel grubunu açıklamalarıyla doğrular ve sırayla işler."""
     resolved_captions = resolve_batch_captions(files, captions, caption)
     validate_image_batch(files, resolved_captions)
     items: list[MemoryInput] = []
@@ -286,7 +286,7 @@ def resolve_reference_images(
     default_all_images: bool,
     max_refs: int = MAX_REF_IMAGES,
 ) -> list[MemoryInput]:
-    """Resolve reference `MemoryInput` items to pass to visual generation/edit endpoints."""
+    """Görsel üretim/düzeltme uçlarına verilecek referans `MemoryInput` kayıtlarını çözer."""
     by_id = {i.id: i for i in m.inputs if i.safe_file}
     if ref_input_ids is not None:
         if not ref_input_ids:
@@ -324,7 +324,7 @@ def _ref_summary(refs: list[MemoryInput]) -> str:
 
 
 def build_draft_ref_prompt(refs: list[MemoryInput], base_prompt: str) -> str:
-    """Build a role-aware prompt for generating a reference-guided draft."""
+    """Referanslı taslak üretimi için role duyarlı istem kurar."""
     roles = [_ROLE_EN.get(r.image_role or "atmosphere", _ROLE_EN["atmosphere"]) for r in refs]
     unique_roles = list(dict.fromkeys(roles))
     any_blurred = any(r.image_meta is None or r.image_meta.blur_applied for r in refs)
@@ -339,7 +339,7 @@ def build_draft_ref_prompt(refs: list[MemoryInput], base_prompt: str) -> str:
 
 
 def build_refine_ref_suffix(refs: list[MemoryInput]) -> str:
-    """Build a concise suffix instructing the edit model how to apply reference photos."""
+    """Düzeltme modeline referans fotoğrafların nasıl kullanılacağını söyleyen kısa ek kurar."""
     roles = [_ROLE_EN.get(r.image_role or "atmosphere", _ROLE_EN["atmosphere"]) for r in refs]
     unique_roles = list(dict.fromkeys(roles))
     focus = "; ".join(unique_roles)
@@ -362,7 +362,7 @@ def _safe_local_media_path(memory_id: str, url: str | None) -> Path | None:
 
 
 async def delete_input(memory_id: str, input_id: str) -> Memory:
-    """Remove an input from the memory and delete its local raw/sanitized media files."""
+    """Girdiyi anıdan çıkarır, yerel ham ve temizlenmiş medya dosyalarını siler."""
     removed: MemoryInput | None = None
     async with store.mutate(memory_id) as m:
         kept: list[MemoryInput] = []

@@ -1,9 +1,11 @@
 """Kayıt yedeği: kişi ve anı kayıtları R2'de şifreli tutulur, sunucu yeniden başlayınca geri yüklenir.
 
 Neden: FastAPI Cloud'da disk geçicidir; deploy, uyku veya çökme sonrası kayıtlar siliniyordu.
-Neden şifreli: R2 kovası herkese açık (`r2.dev`) ve kayıtlar gerçek isimlerin jeton eşleşmesini
-taşır. Dosyalar AES-GCM ile şifrelenir; anahtar, sunucudaki gizli R2 anahtarından türetilir
-(ek ayar gerekmez, anahtar hiçbir yere yazılmaz). R2 kapalıysa hiçbir şey yapılmaz.
+Neden şifreli: kayıtlar gerçek isimlerin jeton eşleşmesini taşır. Dosyalar AES-GCM ile şifrelenir.
+Anahtar `BACKUP_KEY`'dir; R2 anahtarından ayrı tutulur ki kovaya erişen yedeği çözemesin.
+`BACKUP_KEY` yoksa eski davranış (R2 anahtarından türetme) sürer. Geri yüklemede önce `BACKUP_KEY`,
+olmazsa eski anahtar denenir; böylece anahtar değişince eski yedekler kaybolmaz ve yeniden
+kaydedildikçe yeni anahtarla yazılır. R2 kapalıysa hiçbir şey yapılmaz.
 """
 
 import hashlib
@@ -44,6 +46,22 @@ def decrypt(blob: bytes, secret: str) -> bytes:
     return _aead(secret).decrypt(blob[:12], blob[12:], PREFIX.encode())
 
 
+def _secrets() -> list[str]:
+    """Şifreleme için kullanılacak anahtar önce; geri yüklemede sırayla denenir."""
+    s = get_settings()
+    return [k for k in (s.backup_key, s.r2_secret_access_key) if k]
+
+
+def decrypt_any(blob: bytes) -> bytes:
+    last: Exception | None = None
+    for secret in _secrets():
+        try:
+            return decrypt(blob, secret)
+        except Exception as e:  # yanlış anahtar: sıradakini dene
+            last = e
+    raise last or ValueError("Yedek anahtarı yok")
+
+
 def _put(kind: str, rid: str, text: str) -> None:
     from app.core import objectstore
 
@@ -52,7 +70,7 @@ def _put(kind: str, rid: str, text: str) -> None:
         objectstore._client().put_object(
             Bucket=s.r2_bucket,
             Key=f"{PREFIX}/{kind}/{rid}.bin",
-            Body=encrypt(text.encode("utf-8"), s.r2_secret_access_key),
+            Body=encrypt(text.encode("utf-8"), _secrets()[0]),
             ContentType="application/octet-stream",
         )
     except Exception:  # yedek başarısızlığı uygulamayı durdurmaz
@@ -87,7 +105,7 @@ def restore(data_dir: Path) -> int:
             try:
                 blob = client.get_object(Bucket=s.r2_bucket, Key=obj["Key"])["Body"].read()
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(decrypt(blob, s.r2_secret_access_key))
+                target.write_bytes(decrypt_any(blob))
                 count += 1
             except Exception:
                 log.exception("kayıt geri yüklenemedi: %s", obj["Key"])

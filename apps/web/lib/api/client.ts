@@ -11,6 +11,64 @@ export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
 
 const R2_DEV = /^https:\/\/[^/]+\.r2\.dev\/(media\/.+)$/
 
+// Aileyle paylaşılan erişim anahtarı. API her istekte `X-Access-Key` ister; <img>/<audio>
+// başlık gönderemediği için medya adreslerine yalnız medya okuyabilen `k` jetonu eklenir.
+const KEY = "live-again:access-key"
+const MEDIA_KEY = "live-again:media-token"
+export const AUTH_EVENT = "live-again:auth-required"
+
+const read = (k: string) => {
+  try {
+    return typeof window === "undefined" ? "" : (localStorage.getItem(k) ?? "")
+  } catch {
+    return ""
+  }
+}
+let accessKey = read(KEY)
+let mediaToken = read(MEDIA_KEY)
+
+export const hasAccessKey = () => Boolean(accessKey)
+
+export function setAccess(key: string, token: string) {
+  accessKey = key
+  mediaToken = token
+  try {
+    localStorage.setItem(KEY, key)
+    localStorage.setItem(MEDIA_KEY, token)
+  } catch {
+    /* gizli pencere: yalnız bu oturumda geçerli */
+  }
+}
+
+export function clearAccess() {
+  accessKey = ""
+  mediaToken = ""
+  try {
+    localStorage.removeItem(KEY)
+    localStorage.removeItem(MEDIA_KEY)
+  } catch {
+    /* yok say */
+  }
+}
+
+/** Anahtarı dener; doğruysa saklar. */
+export async function login(key: string) {
+  const res = await fetch(`${API}/api/session`, {
+    headers: { "x-access-key": key },
+  })
+  if (res.status === 401) throw new Error("Erişim anahtarı yanlış.")
+  if (res.status === 429)
+    throw new Error("Çok fazla deneme; bir dakika bekleyin.")
+  if (!res.ok) throw new Error(`Sunucuya ulaşılamadı (${res.status}).`)
+  const body = (await res.json()) as { media_token: string }
+  setAccess(key, body.media_token)
+}
+
+const withToken = (url: string) =>
+  mediaToken && !/[?&]k=/.test(url)
+    ? `${url}${url.includes("?") ? "&" : "?"}k=${mediaToken}`
+    : url
+
 /**
  * Medya adresi. `/media/...` API üzerinden. R2 adresleri de API üzerinden (`/api/r2/...`)
  * alınır: bazı ağlar (ör. Türkiye'deki internet sağlayıcıları) `*.r2.dev`'i engelliyor.
@@ -18,18 +76,26 @@ const R2_DEV = /^https:\/\/[^/]+\.r2\.dev\/(media\/.+)$/
 export const media = (path?: string | null) => {
   if (!path) return ""
   const r2 = R2_DEV.exec(path)
-  if (r2) return `${API}/api/r2/${r2[1]}`
-  return path.startsWith("http") ? path : `${API}${path}`
+  if (r2) return withToken(`${API}/api/r2/${r2[1]}`)
+  if (path.startsWith(`${API}/`)) return withToken(path)
+  return path.startsWith("http") ? path : withToken(`${API}${path}`)
 }
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     ...init,
-    headers:
-      init?.body instanceof FormData
-        ? init.headers
-        : { "content-type": "application/json", ...init?.headers },
+    headers: {
+      ...(init?.body instanceof FormData
+        ? {}
+        : { "content-type": "application/json" }),
+      "x-access-key": accessKey,
+      ...init?.headers,
+    },
   })
+  if (res.status === 401) {
+    clearAccess()
+    window.dispatchEvent(new Event(AUTH_EVENT))
+  }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     throw new Error(body.detail ?? `${res.status}`)

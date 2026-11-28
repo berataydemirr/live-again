@@ -36,7 +36,7 @@ def _norm_tr(text: str) -> str:
 
 
 def looks_divergent(feedback: str) -> bool:
-    """Return True when Turkish feedback expresses uncertainty or multiple possibilities."""
+    """Türkçe geri bildirim belirsizlik ya da birden çok olasılık içeriyorsa True döner."""
     low = _norm_tr(feedback)
     if not low:
         return False
@@ -52,7 +52,7 @@ async def plan_branches(
     count: int | None = None,
     lineage_context: str = "",
 ) -> list[BranchPlan]:
-    """Decide whether to run 1 concrete edit or 2-3 divergent visual hypotheses."""
+    """Tek somut düzeltme mi, yoksa birbirinden ayrışan görsel hipotezler mi üretileceğine karar verir."""
     clean = feedback.strip()
     if mode == "single":
         n = count or 1

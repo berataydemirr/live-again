@@ -63,6 +63,37 @@ async def upload(path: Path) -> str:
     return await fal_client.upload_file_async(path)
 
 
+def spent_today() -> float:
+    """Bugün (UTC) tüm anılarda fal'a yazılan tahmini harcama. Kayıtlar yedekten döndüğü için
+    yeniden başlatma tavanı sıfırlamaz."""
+    today = store.now()[:10]
+    return sum(
+        e.cost_usd for m in store.list_memories() for e in m.egress if e.at.startswith(today)
+    )
+
+
+async def _record(
+    memory_id: str,
+    model: Model,
+    args: dict[str, Any],
+    purpose: str,
+    files: list[str] | None,
+    cost: float,
+) -> None:
+    async with store.mutate(memory_id) as m:
+        m.egress.append(
+            Egress(
+                at=store.now(),
+                endpoint=model.endpoint,
+                purpose=purpose,
+                preview=_preview(args),
+                files=files or [],
+                cost_usd=round(cost, 4),
+            )
+        )
+        m.cost_usd = round(m.cost_usd + cost, 4)
+
+
 async def call(
     memory_id: str,
     model: Model,
@@ -78,18 +109,14 @@ async def call(
         if isinstance(args.get(k), str):
             assert_clean(args[k], person)
 
-    async with store.mutate(memory_id) as m:
-        m.egress.append(
-            Egress(
-                at=store.now(),
-                endpoint=model.endpoint,
-                purpose=purpose,
-                preview=_preview(args),
-                files=files or [],
-                cost_usd=round(cost, 4),
-            )
+    # Eşzamanlı çağrılar tavanı en fazla birkaç çağrı kadar aşabilir; kabul edilebilir
+    spent = await asyncio.to_thread(spent_today)
+    cap = get_settings().daily_budget_usd
+    if cap > 0 and spent + cost > cap:
+        raise ValueError(
+            f"Günlük harcama sınırına ulaşıldı (${spent:.2f} / ${cap:.2f}). Yarın tekrar deneyin."
         )
-        m.cost_usd = round(m.cost_usd + cost, 4)
+    await _record(memory_id, model, args, purpose, files, cost)
 
     async with _semaphore():
         if model.role in DIRECT_ROLES:

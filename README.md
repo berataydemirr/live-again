@@ -53,6 +53,7 @@ Web arayüzü `http://localhost:3000`, API `http://localhost:8000` adresinde aç
 
 - **Web (`apps/web`):** Next.js 16, Tailwind 4, shadcn. Netlify `main`'e `[deploy]` içeren push'larda derler.
 - **API (`apps/api`):** FastAPI (Python 3.11+). FastAPI Cloud `main`'e her push'ta otomatik deploy eder.
+- **Erişim:** tüm `/api` uçları ortak erişim anahtarı ister (`ACCESS_KEY`); site açılışta anahtarı sorar. Günlük harcama tavanı `DAILY_BUDGET_USD`. Ayrıntı: [docs/kvkk.md](docs/kvkk.md).
 - **Belgeler:** [`docs/architecture.md`](docs/architecture.md), [`docs/fal-models.md`](docs/fal-models.md), [`docs/kvkk.md`](docs/kvkk.md).
 
 ## Sınırlar

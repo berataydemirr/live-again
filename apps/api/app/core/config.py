@@ -27,6 +27,17 @@ class Settings(BaseSettings):
     r2_bucket: str = ""
     r2_public_base: str = ""
 
+    # Güvenlik. ACCESS_KEY boşsa API kapalı kalır (503); yerel geliştirmede AUTH_DISABLED=true.
+    access_key: str = ""
+    auth_disabled: bool = False
+    # Kayıt yedeğinin şifreleme anahtarı. R2 anahtarından ayrı olmalı (kovayı okuyan çözemesin).
+    backup_key: str = ""
+    # Günlük fal harcama tavanı (USD) ve IP başına dakikalık istek sınırları
+    daily_budget_usd: float = 10.0
+    rate_limit_per_min: int = 240
+    expensive_per_min: int = 12
+    max_video_mb: int = 200
+
     @property
     def cors_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

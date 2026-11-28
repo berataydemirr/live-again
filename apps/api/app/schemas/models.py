@@ -29,7 +29,7 @@ class Consent(BaseModel):
         default=False, description="Ses kaydı yazıya dökülmek için fal'a gönderilebilir."
     )
     likeness: bool = Field(
-        default=True,
+        default=False,
         description="Fotoğraflardaki yüzler bulanıklaştırılmadan referans olarak kullanılabilir.",
     )
     research: bool = Field(
@@ -97,8 +97,12 @@ class MemoryInput(BaseModel):
     )
     file: str | None = Field(default=None, description="Yerel dosya yolu (/media altında).")
     safe_file: str | None = Field(default=None, description="Yüzleri bulanık, EXIF'siz kopya.")
-    caption_redacted: str = Field(default="", description="Masked user caption for the input.")
-    caption_local: str = Field(default="", description="Local unmasked user caption.")
+    caption_redacted: str = Field(
+        default="", description="Girdinin maskelenmiş kullanıcı açıklaması."
+    )
+    caption_local: str = Field(
+        default="", description="Maskesiz kullanıcı açıklaması; yalnız uygulamada gösterilir."
+    )
     image_role: ImageRole | None = None
     image_meta: ImageMeta | None = None
     findings: list[Finding] = []
@@ -278,14 +282,14 @@ class DraftRequest(BaseModel):
     count: int = Field(default=1, ge=1, le=4)
     ref_input_ids: list[str] | None = Field(
         default=None,
-        description="Selected image input IDs to pass as visual references. None = default behavior.",
+        description="Görsel referans olarak verilecek fotoğraf girdileri. Boş = varsayılan davranış.",
     )
 
 
 class RefineRequest(BaseModel):
     image_id: str | None = Field(
         default=None,
-        description="Target image node ID. When omitted, continues from the selected branch for `moment`.",
+        description="Hedef görsel düğümü. Verilmezse `moment` için seçili daldan devam eder.",
     )
     moment: int = Field(default=0, ge=0)
     feedback: str
@@ -294,7 +298,7 @@ class RefineRequest(BaseModel):
     count: int | None = Field(default=None, ge=1, le=4)
     ref_input_ids: list[str] | None = Field(
         default=None,
-        description="Selected image input IDs to pass as visual references. None = default behavior.",
+        description="Görsel referans olarak verilecek fotoğraf girdileri. Boş = varsayılan davranış.",
     )
 
 
@@ -331,10 +335,10 @@ class SelectRequest(BaseModel):
 class AnimateRequest(BaseModel):
     image_id: str | None = Field(
         default=None,
-        description="Target image node ID. When omitted, animates the selected branch for `moment`.",
+        description="Hedef görsel düğümü. Verilmezse `moment` için seçili dal canlandırılır.",
     )
     moment: int = Field(default=0, ge=0)
-    motion_hint: str = Field(default="", description="Optional motion/atmosphere direction.")
+    motion_hint: str = Field(default="", description="İsteğe bağlı hareket/atmosfer yönlendirmesi.")
     blur_level: BlurLevel | None = None
     with_ambient: bool = True
     duration_mode: VideoDurationMode = "short"
@@ -344,10 +348,10 @@ class DirectVideoRequest(BaseModel):
     moment: int = Field(default=0, ge=0)
     style: Style = "ruya"
     blur_level: BlurLevel = "medium"
-    motion_hint: str = Field(default="", description="Optional motion/atmosphere direction.")
+    motion_hint: str = Field(default="", description="İsteğe bağlı hareket/atmosfer yönlendirmesi.")
     ref_input_ids: list[str] | None = Field(
         default=None,
-        description="Selected reference image input IDs. None = default image inputs.",
+        description="Seçili referans fotoğraf girdileri. Boş = varsayılan fotoğraflar.",
     )
     with_ambient: bool = True
     duration_mode: VideoDurationMode = "short"

@@ -69,12 +69,31 @@ Anahtar şeması `media/<memory_id>/<dosya adı>`dır. Her yükleme kural #2 ger
 
 ## Kayıt yedeği (`app/core/backup.py`)
 
+Şifreleme anahtarı `BACKUP_KEY` (R2 anahtarından ayrı). Ayarlanmamışsa eski davranış sürer ve açılışta uyarı yazılır.
+
+
 Deploy'da sunucu diski geçicidir. R2 açıksa kişi ve anı kayıtları her kayıtta **AES-GCM ile şifrelenip** `records/` altına yazılır; sunucu yeniden başlayınca geri yüklenir. Anahtar sunucudaki gizli R2 anahtarından türetilir ve hiçbir yere yazılmaz. Kova herkese açık olsa da bu dosyalar anahtarsız okunamaz. Yarım kalan işler açılışta "tekrar deneyin" hatasına çevrilir.
 
 Tarayıcılar medyayı `*.r2.dev` yerine API üzerinden (`/api/r2/...`) alır, çünkü bazı ağlar (Türkiye'deki internet sağlayıcıları) `r2.dev`'i engelliyor.
 
+## Erişim ve kötüye kullanım (`app/core/security.py`)
+
+- Tüm `/api/*` uçları `X-Access-Key` ister. Anahtar sunucuda `ACCESS_KEY`; boşsa API 503 döner (açık kalmaz).
+- `<img>`/`<audio>` başlık gönderemediği için medya (`/media/*`, `/api/r2/*`) `?k=` ile medya jetonu kabul eder.
+  Jeton anahtardan HMAC ile türetilir; yalnız medya okur, API'yi açmaz.
+- IP başına dakikalık sınır: genel `RATE_LIMIT_PER_MIN`, üretim uçları `EXPENSIVE_PER_MIN`, hatalı anahtar 10.
+- `DAILY_BUDGET_USD`: bugün kaydedilen fal harcaması tavanı aşacaksa çağrı yapılmaz. Harcama anı kayıtlarındaki
+  dışa veri kaydından hesaplanır; yeniden başlatma sıfırlamaz.
+- Yükleme sınırları: fotoğraf 15 MB, ses 128 MB, video `MAX_VIDEO_MB`.
+- Kayıt kimlikleri yalnız `[A-Za-z0-9_-]`; yazımlar geçici dosya + taşıma ile atomik.
+- Her yanıtta `X-Request-ID`; erişim kaydı tek satır (yöntem, yol, durum, süre, ip, kimlik). Hata mesajındaki
+  kimlikle sunucu kaydında aranır.
+- Fotoğraflarda yüz bulanıklığı varsayılan açık (`likeness=False`); kişi kartında onay verilirse kapanır.
+
 ## Bilinen boşluklar
 
+- **Canlıda yerel isim modeli (NER) kurulu değil.** FastAPI Cloud Hobby makinesinin belleği modele yetmiyor; canlıda yalnız kural tabanlı maskeleme çalışır. Kasaya girilmemiş adlar (komşu, öğretmen) yakalanmayabilir; aile, anlatıda geçen kişileri kasaya eklemeli.
+- Erişim tek ortak anahtarla korunur; kişi bazlı hesap ve yetki yok. Anahtar sızarsa `ACCESS_KEY` değiştirilir.
 - Yerel Türkçe kişi adı modeli kasada bulunmayan adları da tarar. Küçük harfle yazılmış, sıradan sözcük olarak da kullanılan adları kaçırabilir. Model kurulmamışsa kural tabanlı maskeleme çalışır. [Test sonuçları ve kurulum](maskeleme-testleri.md)
 - Temizleme, sesteki kimlik bilgilerini veya ses izini anonimleştirmez. Bulut dökümüne izin verildiğinde sağlayıcı konuşmayı duyabilir.
 - Haar cascade küçük ya da profil yüzleri kaçırabilir.

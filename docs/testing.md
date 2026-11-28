@@ -76,6 +76,22 @@ npm run compare-media -- rank  --from <önceki kıyas>/results.json
 | audio | Ortam sesi ve müzik rapora gömülür (dinlenerek değerlendirilir); anlatıcı sesi iki STT modeliyle geri yazılıp kelime hata oranı ölçülür |
 | rank | Önceki görseller tek çağrıda yan yana sıralanır (~$0.01); tekil puanlardan daha ayırt edici |
 
+## Girdi fuzz
+
+`scripts/fuzz_inputs.py` metin, fotoğraf, ses ve videoyu uç durumlarla API'den geçirir (boş, tek harf, yazım
+hatası, görünmez karakter, NFD, aralıklı TC, bozuk/kesik dosya, yanlış uzantı, sessiz ses, tek kare video...).
+fal sahtedir; dışarı giden her argüman kaydedilir. Sonuç: `OK`, `WARN` (teknik hata mesajı), `CRASH` (5xx,
+beklenmeyen istisna, takılan iş), `LEAK` (gizli değer fal'a/Wikipedia'ya gitti ya da EXIF kaldı).
+
+```
+uv run python -m scripts.fuzz_inputs --card --rounds 3 --seed 7
+uv run python -m scripts.fuzz_inputs --only text_tc     # tek vaka ailesi
+```
+
+`--rounds` her vakadan rastgele bozulmuş türev üretir; aynı `--seed` aynı vakaları verir. İlk koşuda 7 sızıntı
+ve 1 çökme bulundu (görünmez karakter, NFD, harf takası, sevgi eki, noktalı/aralıklı TC, büyük harfli adres,
+bozuk PNG'de 500); hepsi `tests/test_privacy.py` içinde regresyon testi oldu.
+
 ## Bilinen notlar
 
 - Haar yüz dedektörü martı ve doku gibi şeyleri de yüz sanabilir. Küçük tespitler elenir, ölçümden önce film greni bastırılır.

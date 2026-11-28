@@ -1,4 +1,4 @@
-"""Curated decade x city visual glossary for 1950-1990 Turkish settings."""
+"""1950-1990 Türkiye için on yıl x şehir görsel sözlüğü."""
 
 from __future__ import annotations
 
@@ -367,7 +367,7 @@ def _norm_tr(text: str) -> str:
 
 
 def detect_city_key(place: str) -> str:
-    """Map a place string to one of istanbul, ankara, izmir, or anadolu."""
+    """Yer adını istanbul, ankara, izmir ya da anadolu'dan birine eşler."""
     low = _norm_tr(place)
     if any(m in low for m in _ISTANBUL_MARKERS):
         return "istanbul"
@@ -379,7 +379,7 @@ def detect_city_key(place: str) -> str:
 
 
 def nearest_decade(year: int | None) -> int | None:
-    """Clamp/round a year to a supported glossary decade (1950..1990)."""
+    """Yılı sözlükteki desteklenen on yıla (1950..1990) yuvarlar."""
     if year is None:
         return None
     if year < 1945:
@@ -400,7 +400,7 @@ def nearest_decade(year: int | None) -> int | None:
 def lookup_era_profile(
     place: str, year: int | None
 ) -> tuple[EraProfile | None, str, str, tuple[str, ...]]:
-    """Return (EraProfile, district_en, district_tr, district_not_yet_built)."""
+    """(EraProfile, semt_en, semt_tr, semt_henüz_yok) döner."""
     decade = nearest_decade(year)
     if decade is None:
         return None, "", "", ()

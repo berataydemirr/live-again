@@ -98,28 +98,21 @@ async def test_ensure_local_yerelde_varsa_indirmez(env) -> None:
 
 
 async def test_ensure_local_uzaktan_indirir(r2, monkeypatch) -> None:
-    class FakeResp:
-        content = b"uzak"
+    """Kova özel olabilir: dosya herkese açık adresten değil, kimlikli S3 isteğiyle iner."""
+    asked: list[str] = []
 
-        def raise_for_status(self) -> None:
-            pass
+    class Body:
+        def read(self) -> bytes:
+            return b"uzak"
 
-    class FakeClient:
-        def __init__(self, *a: object, **k: object) -> None:
-            pass
+    class FakeS3:
+        def get_object(self, Bucket: str, Key: str) -> dict[str, object]:
+            asked.append(Key)
+            return {"Body": Body()}
 
-        async def __aenter__(self) -> "FakeClient":
-            return self
-
-        async def __aexit__(self, *a: object) -> None:
-            return None
-
-        async def get(self, url: str) -> FakeResp:
-            return FakeResp()
-
-    monkeypatch.setattr(objectstore.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(objectstore, "_client", lambda: FakeS3())
     p = await objectstore.ensure_local(f"{BASE}/media/m1/y.jpg")
-    assert p.read_bytes() == b"uzak"
+    assert p.read_bytes() == b"uzak" and asked == ["media/m1/y.jpg"]
 
 
 async def test_ensure_local_bulamazsa_hata(env) -> None:

@@ -79,7 +79,8 @@ def _coerce_card_dict(raw: dict[str, object]) -> dict[str, object]:
 
 async def build_card(memory_id: str, person: Person | None) -> MemoryCard:
     m = store.get_memory(memory_id)
-    assert m is not None
+    if m is None:
+        raise ValueError("Anı bulunamadı")
     fragments = "\n".join(
         f"- ({i.kind}) " + ("\n".join(c.summary for c in i.candidates) or i.redacted_text)
         for i in m.inputs
@@ -132,7 +133,8 @@ RESEARCH_SYSTEM = (
 
 async def research(memory_id: str, person: Person | None) -> Research:
     m = store.get_memory(memory_id)
-    assert m is not None and m.card is not None
+    if m is None or m.card is None:
+        raise ValueError("Önce anı kartını oluşturun")
     card = m.card
     safe_place = era.sanitize_place(card.place, person.hometown if person else None)
     decade = nearest_decade(card.era_year)

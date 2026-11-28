@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Any
 
 import boto3
-import httpx
 
 from app.core import store
 from app.core.config import get_settings
@@ -125,10 +124,15 @@ async def ensure_local(url: str) -> Path:
     if not is_remote(url):
         raise FileNotFoundError(f"Yerel medya bulunamadı: {url}")
     p.parent.mkdir(parents=True, exist_ok=True)
-    async with httpx.AsyncClient(timeout=120, follow_redirects=True) as c:
-        r = await c.get(url)
-        r.raise_for_status()
-        p.write_bytes(r.content)
+    # Herkese açık adres yerine kimlikli S3 isteği: kova özel (public erişim kapalı) olabilir
+    key = url[len(get_settings().r2_public_base.rstrip("/")) + 1 :]
+    try:
+        body = await asyncio.to_thread(
+            lambda: _client().get_object(Bucket=get_settings().r2_bucket, Key=key)["Body"].read()
+        )
+    except Exception as e:
+        raise FileNotFoundError(f"R2'de bulunamadı: {key}") from e
+    p.write_bytes(body)
     return p
 
 

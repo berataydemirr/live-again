@@ -1,4 +1,4 @@
-"""Video generation pipeline: tree-based animation, direct-to-video, and 3-shot story30 mode."""
+"""Video hattı: ağaçtan canlandırma, doğrudan video ve 3 çekimli story30 modu."""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ async def _resolve_ambient_audio(
     with_ambient: bool,
     extra_text: str = "",
 ) -> tuple[str, Path | None]:
-    """Reuse an existing branch ambient track locally or generate one if missing."""
+    """Dalın mevcut ortam sesini kullanır, yoksa üretir."""
     if not with_ambient:
         return "", None
 
@@ -102,7 +102,7 @@ def _build_angle_prompt(
     style: str,
     lineage_ctx: str,
 ) -> str:
-    """Build a branch-faithful camera reframing prompt for 3-shot story coverage."""
+    """3 çekimli hikâye için dala sadık kamera kadrajı istemi kurar."""
     safe_place = era.sanitize_place(card.place)
     m_obj = card.moments[moment] if card.moments else None
     scene_desc = m_obj.visual_en if m_obj else card.scene
@@ -141,7 +141,7 @@ def _stitch_story_clips(
     audio_track: Path | None,
     fade_sec: float = 1.2,
 ) -> None:
-    """Cross-dissolve multiple softened video clips into a single continuous ~28s film."""
+    """Yumuşatılmış klipleri geçişlerle tek, kesintisiz ~28 sn filme birleştirir."""
     if not clips:
         raise ValueError("Birleştirilecek video karesi yok")
 
@@ -227,7 +227,8 @@ async def _generate_story30_from_image(
     motion_txt: str,
     with_ambient: bool,
 ) -> GenVideo:
-    assert m.card is not None
+    if m.card is None:
+        raise ValueError("Önce anı kartını oluşturun")
     anchor_local = await objectstore.ensure_local(src.url)
     anchor_url = await client.upload(anchor_local)
 
@@ -404,7 +405,8 @@ async def _generate_video_from_image(
     with_ambient: bool = True,
     duration_mode: VideoDurationMode = "short",
 ) -> GenVideo:
-    assert m.card is not None
+    if m.card is None:
+        raise ValueError("Önce anı kartını oluşturun")
     level: BlurLevel = blur_level or m.blur_level
     clean_hint = redact(motion_hint.strip(), person).text if motion_hint.strip() else ""
     lineage_ctx = tree.branch_context(m, src.id, person) if source == "tree" else ""
@@ -524,7 +526,7 @@ async def animate_from_tree(
     with_ambient: bool = True,
     duration_mode: VideoDurationMode = "short",
 ) -> GenVideo:
-    """Animate a selected branch (or explicit node) from the memory image tree."""
+    """Anı ağacındaki seçili dalı (ya da verilen düğümü) canlandırır."""
     m = store.get_memory(memory_id)
     if m is None or m.card is None:
         raise ValueError("Önce anı kartını oluşturun")
@@ -554,7 +556,7 @@ async def generate_direct_video(
     with_ambient: bool = True,
     duration_mode: VideoDurationMode = "short",
 ) -> GenVideo:
-    """Generate a dreamy video directly from memory inputs via a single pre-blurred anchor frame."""
+    """Önceden bulanıklaştırılmış tek çapa kareyle girdilerden doğrudan rüyamsı video üretir."""
     m = store.get_memory(memory_id)
     if m is None:
         raise ValueError("Anı bulunamadı")
@@ -650,7 +652,8 @@ async def generate_direct_video(
         mm.selected.setdefault(moment_idx, aid)
 
     updated = store.get_memory(memory_id)
-    assert updated is not None
+    if updated is None:
+        raise ValueError("Anı bulunamadı")
     return await _generate_video_from_image(
         memory_id,
         updated,

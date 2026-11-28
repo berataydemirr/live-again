@@ -1,4 +1,4 @@
-"""Memory tree, branch lineage resolution, pending-choice gating, and selection validation."""
+"""Anı ağacı: dal soyu, bekleyen seçim kapısı ve seçim doğrulaması."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ MAX_LINEAGE_CHARS = 400
 
 
 def get_lineage(m: Memory, image_id: str) -> list[GenImage]:
-    """Return the ordered ancestor chain `root -> ... -> image_id` for a node."""
+    """Düğümün sıralı ata zincirini (`kök -> ... -> image_id`) döner."""
     by_id = {img.id: img for img in m.images}
     if image_id not in by_id:
         return []
@@ -32,7 +32,7 @@ def get_lineage(m: Memory, image_id: str) -> list[GenImage]:
 
 
 def branch_context(m: Memory, image_id: str, person: Person | None) -> str:
-    """Summarize KVKK-redacted branch labels and edits along the ancestor path."""
+    """Ata yolundaki KVKK maskeli dal etiketlerini ve düzeltmeleri özetler."""
     lineage = get_lineage(m, image_id)
     steps: list[str] = []
     for node in lineage:
@@ -53,7 +53,7 @@ def branch_context(m: Memory, image_id: str, person: Person | None) -> str:
 
 
 def pending_choices_for_moment(m: Memory, moment: int) -> tuple[str, list[str]]:
-    """Return `(round_id, sibling_ids)` if the latest multi-branch round still awaits selection."""
+    """Son çok dallı tur hâlâ seçim bekliyorsa `(round_id, kardeş_kimlikleri)` döner."""
     imgs = [i for i in m.images if i.moment == moment]
     latest_round_id = next(
         (i.round_id for i in reversed(imgs) if i.kind == "refine" and i.round_id),
@@ -75,7 +75,7 @@ def pending_choices_for_moment(m: Memory, moment: int) -> tuple[str, list[str]]:
 
 
 def resolve_target_image(m: Memory, image_id: str | None, moment: int = 0) -> GenImage:
-    """Resolve the target image node for refinement, defaulting to the selected branch."""
+    """Düzeltilecek görsel düğümünü bulur; verilmezse seçili dal."""
     if image_id is not None:
         src = next((i for i in m.images if i.id == image_id), None)
         if src is None:
@@ -99,7 +99,7 @@ def resolve_target_image(m: Memory, image_id: str | None, moment: int = 0) -> Ge
 
 
 def validate_selection(m: Memory, moment: int, image_id: str) -> GenImage:
-    """Verify `image_id` exists in `m.images` and belongs to `moment`."""
+    """`image_id`'nin `m.images` içinde olduğunu ve `moment`'e ait olduğunu doğrular."""
     img = next((i for i in m.images if i.id == image_id), None)
     if img is None:
         raise KeyError(image_id)
@@ -109,7 +109,7 @@ def validate_selection(m: Memory, moment: int, image_id: str) -> GenImage:
 
 
 def build_moment_tree(m: Memory, moment: int) -> MomentTree:
-    """Build the nested tree, active ancestor path, and pending choices for one moment."""
+    """Bir an için iç içe ağacı, etkin ata yolunu ve bekleyen seçimleri kurar."""
     imgs = [i for i in m.images if i.moment == moment]
     id_set = {i.id for i in imgs}
     raw_selected = m.selected.get(moment)
@@ -156,7 +156,7 @@ def build_moment_tree(m: Memory, moment: int) -> MomentTree:
 
 
 def build_memory_tree(m: Memory, moment: int | None = None) -> MemoryTreeResponse:
-    """Build the memory tree response for a single moment or all moments in `m`."""
+    """Tek an ya da tüm anlar için anı ağacı yanıtını kurar."""
     if moment is not None:
         return MemoryTreeResponse(memory_id=m.id, moments=[build_moment_tree(m, moment)])
     moments = sorted({i.moment for i in m.images} | set(m.selected.keys()))

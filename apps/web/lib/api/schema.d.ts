@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+  "/api/session": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Session
+     * @description Anahtar doğruysa (ara katman denetler) medya bağlantıları için okuma jetonunu döner.
+     */
+    get: operations["session_api_session_get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/config": {
     parameters: {
       query?: never
@@ -494,7 +514,7 @@ export interface components {
     AnimateRequest: {
       /**
        * Image Id
-       * @description Target image node ID. When omitted, animates the selected branch for `moment`.
+       * @description Hedef görsel düğümü. Verilmezse `moment` için seçili dal canlandırılır.
        */
       image_id?: string | null
       /**
@@ -504,7 +524,7 @@ export interface components {
       moment: number
       /**
        * Motion Hint
-       * @description Optional motion/atmosphere direction.
+       * @description İsteğe bağlı hareket/atmosfer yönlendirmesi.
        * @default
        */
       motion_hint: string
@@ -596,7 +616,7 @@ export interface components {
       /**
        * Likeness
        * @description Fotoğraflardaki yüzler bulanıklaştırılmadan referans olarak kullanılabilir.
-       * @default true
+       * @default false
        */
       likeness: boolean
       /**
@@ -627,13 +647,13 @@ export interface components {
       blur_level: "light" | "medium" | "heavy"
       /**
        * Motion Hint
-       * @description Optional motion/atmosphere direction.
+       * @description İsteğe bağlı hareket/atmosfer yönlendirmesi.
        * @default
        */
       motion_hint: string
       /**
        * Ref Input Ids
-       * @description Selected reference image input IDs. None = default image inputs.
+       * @description Seçili referans fotoğraf girdileri. Boş = varsayılan fotoğraflar.
        */
       ref_input_ids?: string[] | null
       /**
@@ -674,7 +694,7 @@ export interface components {
       count: number
       /**
        * Ref Input Ids
-       * @description Selected image input IDs to pass as visual references. None = default behavior.
+       * @description Görsel referans olarak verilecek fotoğraf girdileri. Boş = varsayılan davranış.
        */
       ref_input_ids?: string[] | null
     }
@@ -1173,13 +1193,13 @@ export interface components {
       safe_file?: string | null
       /**
        * Caption Redacted
-       * @description Masked user caption for the input.
+       * @description Girdinin maskelenmiş kullanıcı açıklaması.
        * @default
        */
       caption_redacted: string
       /**
        * Caption Local
-       * @description Local unmasked user caption.
+       * @description Maskesiz kullanıcı açıklaması; yalnız uygulamada gösterilir.
        * @default
        */
       caption_local: string
@@ -1299,7 +1319,7 @@ export interface components {
       /**
        * @default {
        *       "audio": false,
-       *       "likeness": true,
+       *       "likeness": false,
        *       "research": true
        *     }
        */
@@ -1332,7 +1352,7 @@ export interface components {
       /**
        * @default {
        *       "audio": false,
-       *       "likeness": true,
+       *       "likeness": false,
        *       "research": true
        *     }
        */
@@ -1366,7 +1386,7 @@ export interface components {
     RefineRequest: {
       /**
        * Image Id
-       * @description Target image node ID. When omitted, continues from the selected branch for `moment`.
+       * @description Hedef görsel düğümü. Verilmezse `moment` için seçili daldan devam eder.
        */
       image_id?: string | null
       /**
@@ -1388,7 +1408,7 @@ export interface components {
       count?: number | null
       /**
        * Ref Input Ids
-       * @description Selected image input IDs to pass as visual references. None = default behavior.
+       * @description Görsel referans olarak verilecek fotoğraf girdileri. Boş = varsayılan davranış.
        */
       ref_input_ids?: string[] | null
     }
@@ -1529,6 +1549,28 @@ export interface components {
 }
 export type $defs = Record<string, never>
 export interface operations {
+  session_api_session_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            [key: string]: string
+          }
+        }
+      }
+    }
+  }
   config_api_config_get: {
     parameters: {
       query?: never
@@ -2398,7 +2440,7 @@ export interface operations {
         }
         content: {
           "application/json": {
-            [key: string]: string
+            [key: string]: string | boolean
           }
         }
       }

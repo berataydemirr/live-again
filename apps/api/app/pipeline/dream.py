@@ -1,4 +1,4 @@
-"""Dreamy synthetic-memory filter: 3-level selective memory pyramid, feathered face/sign blur, and sharpness gate."""
+"""Rüyamsı sentetik anı filtresi: 3 katmanlı seçici bellek piramidi, yumuşak kenarlı yüz/tabela bulanıklığı ve netlik kapısı."""
 
 from __future__ import annotations
 
@@ -132,7 +132,7 @@ def _has_skin_tone(
     *,
     grayscale: bool | None = None,
 ) -> bool:
-    """Reject obvious non-face false positives (tree bark, foliage, lifebuoys) via YCrCb skin ratio."""
+    """YCrCb ten oranıyla bariz yüz olmayan yanlış pozitifleri (ağaç kabuğu, yaprak, can simidi) eler."""
     h_img, w_img = rgb.shape[:2]
     x, y, w, h = box
     x0, y0 = max(0, x), max(0, y)
@@ -187,7 +187,7 @@ def _detect_faces(
 def norm_boxes_to_pixels(
     norm_boxes: list[tuple[int, int, int, int]] | None, w: int, h: int
 ) -> list[tuple[int, int, int, int]]:
-    """Convert normalized [ymin, xmin, ymax, xmax] (0..1000) boxes to (x, y, bw, bh) pixels."""
+    """Normalize [ymin, xmin, ymax, xmax] (0..1000) kutularını (x, y, bw, bh) piksellere çevirir."""
     if not norm_boxes or w <= 0 or h <= 0:
         return []
     out: list[tuple[int, int, int, int]] = []
@@ -224,7 +224,7 @@ def _paint_boxes(
 def _organic_focus_map(
     h: int, w: int, base_weight: float, look_k: float
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Build smooth radial optical depth-of-field map (crisp center, soft periphery)."""
+    """Pürüzsüz radyal alan derinliği haritası kurar (net merkez, yumuşak kenar)."""
     yy, xx = np.mgrid[0:h, 0:w]
     r = np.sqrt(((xx - w / 2) / max(w / 2, 1)) ** 2 + ((yy - h / 2) / max(h / 2, 1)) ** 2).astype(
         np.float32
@@ -235,7 +235,7 @@ def _organic_focus_map(
 
 
 def laplacian_variance(rgb_or_gray: np.ndarray) -> float:
-    """Measure edge sharpness via Laplacian variance (higher means sharper)."""
+    """Kenar netliğini Laplace varyansıyla ölçer (yüksek = daha net)."""
     gray = cv2.cvtColor(rgb_or_gray, cv2.COLOR_RGB2GRAY) if rgb_or_gray.ndim == 3 else rgb_or_gray
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
@@ -245,7 +245,7 @@ def _soften_sign_regions(
     boxes: list[tuple[int, int, int, int]],
     preset: BlurPreset,
 ) -> np.ndarray:
-    """Dissolve large signs and lettering scale-adaptively so text is never legible."""
+    """Büyük tabela ve yazıları ölçeğe göre eritir; yazı asla okunamaz."""
     if not boxes:
         return rgb
     out = rgb.copy()
@@ -371,7 +371,7 @@ def apply_array(
     blur_more_boxes: list[tuple[int, int, int, int]] | None = None,
     keep_clearer_boxes: list[tuple[int, int, int, int]] | None = None,
 ) -> tuple[np.ndarray, DreamReport]:
-    """Apply selective 3-level dream softening, face/sign dissolution, and sharpness gates."""
+    """Seçici 3 katmanlı rüya yumuşatması, yüz/tabela eritme ve netlik kapılarını uygular."""
     level = blur_level if blur_level in BLUR_PRESETS else "medium"
     preset = BLUR_PRESETS[level]
     look_k = STYLE_LOOK.get(style, 1.0)
@@ -476,7 +476,7 @@ def apply(
     blur_more_norm: list[tuple[int, int, int, int]] | None = None,
     keep_clearer_norm: list[tuple[int, int, int, int]] | None = None,
 ) -> DreamReport:
-    """Apply the local selective dreamy filter to an image file and save JPEG to `dst`."""
+    """Görsel dosyasına yerel seçici rüya filtresini uygular ve JPEG olarak `dst`'ye kaydeder."""
     with _HEAVY:
         return _apply_locked(src, dst, style, blur_level, blur_more_norm, keep_clearer_norm)
 
@@ -506,7 +506,7 @@ def _apply_locked(
 
 
 def _flux_vf(style: str, blur_level: str) -> str:
-    """Return a lightweight C/SIMD ffmpeg filter only for heavy ruya without double-vignetting."""
+    """Yalnız yoğun rüya stili için çift vinyet yapmayan hafif ffmpeg filtresi döner."""
     if style == "ruya" and blur_level == "heavy":
         return "vignette=angle=PI/7"
     return ""
@@ -520,7 +520,7 @@ def soften_video(
     *,
     audio_track: Path | None = None,
 ) -> int:
-    """Apply fast optical & face softening to a generated video, optionally muxing external audio."""
+    """Üretilen videoya hızlı optik ve yüz yumuşatması uygular, istenirse dış sesi ekler."""
     with _HEAVY:
         return _soften_video_locked(src, dst, style, blur_level, audio_track=audio_track)
 

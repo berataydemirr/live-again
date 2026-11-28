@@ -17,6 +17,7 @@ import {
   IconX,
 } from "@tabler/icons-react"
 
+import { AccessGate } from "@/components/access-gate"
 import { MemoriesPanel } from "@/components/panels/memories-panel"
 import { NewMemoryPanel } from "@/components/panels/new-memory-panel"
 import { EMPTY_PERSON } from "@/components/panels/person-form"
@@ -52,6 +53,14 @@ type ViewMode = "home" | "sky"
 type PanelKind = "new" | "memories" | "transparency" | "workspace" | null
 
 export default function Page() {
+  return (
+    <AccessGate>
+      <Studio />
+    </AccessGate>
+  )
+}
+
+function Studio() {
   const [config, setConfig] = useState<Config>()
   const [persons, setPersons] = useState<Person[]>([])
   const [person, setPerson] = useState<Person>()
@@ -640,7 +649,9 @@ export default function Page() {
             {activeAmbientSound && (
               <Button
                 size="sm"
-                variant={!ambientMuted && ambientPlaying ? "secondary" : "ghost"}
+                variant={
+                  !ambientMuted && ambientPlaying ? "secondary" : "ghost"
+                }
                 className="rounded-full text-xs"
                 onClick={toggleAmbient}
                 title={

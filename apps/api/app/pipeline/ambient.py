@@ -1,4 +1,4 @@
-"""Environment-driven ambient soundscapes with tree inheritance and acoustic-delta gating."""
+"""Ortama dayalı ses manzaraları: ağaçta mirasla taşınır, akustik fark yoksa yeniden üretilmez."""
 
 from __future__ import annotations
 
@@ -99,7 +99,7 @@ def _norm_tr(text: str) -> str:
 
 
 def _has_any_word(low: str, stems: tuple[str, ...], exact: tuple[str, ...] = ()) -> bool:
-    """Match word-boundary stems or exact Turkish tokens without mid-word false positives."""
+    """Kelime sınırında kök ya da tam Türkçe kelime eşler; kelime ortasında yanlış eşleşme yapmaz."""
     if stems and re.search(rf"\b(?:{'|'.join(re.escape(w) for w in stems)})", low):
         return True
     if exact and re.search(rf"\b(?:{'|'.join(re.escape(w) for w in exact)})\b", low):
@@ -108,7 +108,7 @@ def _has_any_word(low: str, stems: tuple[str, ...], exact: tuple[str, ...] = ())
 
 
 def audio_changed(edit_text: str) -> bool:
-    """Zero-cost acoustic-delta gate: True only if edit shifts location, weather/time, or sound."""
+    """Maliyetsiz akustik fark kapısı: düzeltme yeri, havayı/zamanı ya da sesi değiştiriyorsa True."""
     if not edit_text:
         return False
     return bool(_AUDIO_DELTA_RE.search(_norm_tr(edit_text)))
@@ -117,7 +117,7 @@ def audio_changed(edit_text: str) -> bool:
 def infer_setting_archetype(
     text: str, card: MemoryCard | None
 ) -> tuple[str, list[str], list[str], bool]:
-    """Infer acoustic setting archetype and weather/time modifiers even without sound cues."""
+    """Ses ipucu olmasa da akustik ortam türünü ve hava/zaman niteliklerini çıkarır."""
     combined = " ".join(
         bit
         for bit in (
@@ -205,7 +205,7 @@ def infer_setting_archetype(
 
 
 def compute_sound_signature(card: MemoryCard | None, extra_text: str = "") -> str:
-    """Compute a stable normalized acoustic signature for tree cache deduplication."""
+    """Ağaç önbelleğinde tekrarı önlemek için kararlı, normalize akustik imza hesaplar."""
     place = era.sanitize_place(card.place) if card else ""
     archetype, layers_en, _, muffled_crowd = infer_setting_archetype(extra_text, card)
     delta_tokens = sorted({m.group(0) for m in _AUDIO_DELTA_RE.finditer(_norm_tr(extra_text))})
@@ -225,7 +225,7 @@ def compute_sound_signature(card: MemoryCard | None, extra_text: str = "") -> st
 
 
 def _fallback_ambient_plan(text: str, card: MemoryCard | None = None) -> AmbientPlan:
-    """Deterministic Turkish keyword & setting mapper yielding concrete field-recording prompts."""
+    """Türkçe anahtar kelime ve ortamdan somut saha kaydı istemi üreten deterministik eşleyici."""
     _, layers_en, layers_tr, muffled_crowd = infer_setting_archetype(text, card)
     prompt_en = (
         "Realistic outdoor field recording: "
@@ -247,7 +247,7 @@ async def plan_ambient(
     card: MemoryCard | None,
     person: Person | None,
 ) -> AmbientPlan:
-    """Extract a concrete, non-startling field-recording prompt from narration + environment."""
+    """Anlatı ve ortamdan somut, ürkütmeyen bir saha kaydı istemi çıkarır."""
     redacted = redact(narration, person).text
     assert_clean(redacted, person)
     archetype, layers_en, _, inferred_crowd = infer_setting_archetype(redacted, card)
@@ -309,7 +309,7 @@ def apply_dream_eq(
     muffled: bool = True,
     duration_sec: float = 15.0,
 ) -> None:
-    """Apply gentle warm EQ and smooth fade-in/fade-out without crushing mid/high clarity."""
+    """Orta/tiz netliği ezmeden yumuşak sıcak EQ ve yumuşak giriş/çıkış uygular."""
     exe = imageio_ffmpeg.get_ffmpeg_exe()
     if muffled:
         fade_out_start = max(0.5, duration_sec - 1.5)
@@ -351,7 +351,7 @@ async def generate_ambient(
     muffled: bool = True,
     sound_signature: str = "",
 ) -> AmbientSound:
-    """Generate a standalone image-free looping ambient soundscape via ElevenLabs SFX v3."""
+    """ElevenLabs SFX v3 ile görselden bağımsız, döngülü ortam sesi üretir."""
     m = store.get_memory(memory_id)
     if m is None:
         raise ValueError("Anı bulunamadı")
@@ -418,7 +418,7 @@ async def ensure_ambient_for_scene(
     duration: int = 15,
     muffled: bool = True,
 ) -> AmbientSound | None:
-    """Return a cached AmbientSound matching the scene's acoustic signature, or generate one."""
+    """Sahnenin akustik imzasına uyan önbellekteki ortam sesini döner, yoksa üretir."""
     m = store.get_memory(memory_id)
     if m is None:
         return None

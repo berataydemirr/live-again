@@ -12,7 +12,7 @@ export const EMPTY_PERSON: PersonIn = {
   hometown: "",
   relatives: [],
   sensitive_terms: [],
-  consent: { audio: false, likeness: true, research: true },
+  consent: { audio: false, likeness: false, research: true },
 }
 
 export function PersonForm({
