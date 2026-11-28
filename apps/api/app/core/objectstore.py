@@ -100,3 +100,22 @@ async def ensure_local(url: str) -> Path:
         r.raise_for_status()
         p.write_bytes(r.content)
     return p
+
+
+def open_object(key: str) -> tuple[Any, str, int | None]:
+    """R2 nesnesini akış olarak açar: (gövde, içerik tipi, boyut).
+
+    Bazı ağlar (ör. Türkiye'deki internet sağlayıcıları) `*.r2.dev` adreslerini engelliyor;
+    tarayıcı medyayı API üzerinden alabilsin diye kullanılır. Sadece `media/` altı.
+    """
+    if not configured() or not key.startswith("media/") or ".." in key:
+        raise FileNotFoundError(key)
+    try:
+        obj = _client().get_object(Bucket=get_settings().r2_bucket, Key=key)
+    except Exception as e:
+        raise FileNotFoundError(key) from e
+    return (
+        obj["Body"],
+        obj.get("ContentType") or "application/octet-stream",
+        obj.get("ContentLength"),
+    )

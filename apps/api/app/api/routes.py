@@ -1,8 +1,10 @@
+import asyncio
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import StreamingResponse
 
-from app.core import store
+from app.core import objectstore, store
 from app.integrations.fal.registry import ALL
 from app.pipeline import film, ingest, jobs, memory, speech, visuals
 from app.pipeline.dream import BLUR_LABELS
@@ -220,3 +222,16 @@ async def card_speech(
         return await speech.synthesize(mid, text, person, purpose)
     except Exception as exc:
         raise HTTPException(502, "Ses hazırlanamadı. Yeniden deneyin.") from exc
+
+
+@router.get("/r2/{key:path}")
+async def r2_media(key: str) -> StreamingResponse:
+    """R2'deki medyayı API alan adı üzerinden sunar (*.r2.dev engellenen ağlar için)."""
+    try:
+        body, content_type, length = await asyncio.to_thread(objectstore.open_object, key)
+    except FileNotFoundError as e:
+        raise HTTPException(404, "Medya bulunamadı") from e
+    headers = {"Cache-Control": "public, max-age=86400"}
+    if length:
+        headers["Content-Length"] = str(length)
+    return StreamingResponse(body.iter_chunks(64 * 1024), media_type=content_type, headers=headers)

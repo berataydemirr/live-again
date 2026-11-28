@@ -18,11 +18,11 @@ from app.schemas.models import GenImage, Memory, MemoryCard, Moment
 def test_registry_endpoints_and_estimates() -> None:
     assert DRAFT.endpoint == "google/nano-banana-2.1"
     assert REFINE.endpoint == "google/nano-banana-2.1/edit"
-    assert VIDEO.endpoint == "minimax/h3-max/image-to-video"
+    assert VIDEO.endpoint == "minimax/h3-max-turbo/image-to-video"
     assert estimate("draft", count=2) == pytest.approx(0.08)
     assert estimate("refine") == pytest.approx(0.04)
     assert estimate("refine", count=2) == pytest.approx(0.08)
-    assert estimate("video") == pytest.approx(0.0375 * 6.6)
+    assert estimate("video") == pytest.approx(0.01875 * 6.6)
 
 
 def test_visuals_payloads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -104,7 +104,7 @@ def test_visuals_payloads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> No
     (tmp_path / "taslak_img1.jpg").write_bytes(b"src")
     asyncio.run(visuals.animate("m1", "img1", None))
     vid_ep, vid_args = calls[-1]
-    assert vid_ep == "minimax/h3-max/image-to-video"
+    assert vid_ep == "minimax/h3-max-turbo/image-to-video"
     assert vid_args["image_url"] == "https://fal.media/uploaded.jpg"
     assert vid_args["resolution"] == "768P"
     assert vid_args["prompt_expansion_mode"] == "disabled"

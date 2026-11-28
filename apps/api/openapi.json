@@ -754,6 +754,44 @@
         }
       }
     },
+    "/api/r2/{key}": {
+      "get": {
+        "summary": "R2 Media",
+        "description": "R2'deki medyay\u0131 API alan ad\u0131 \u00fczerinden sunar (*.r2.dev engellenen a\u011flar i\u00e7in).",
+        "operationId": "r2_media_api_r2__key__get",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",

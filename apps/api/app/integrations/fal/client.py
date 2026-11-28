@@ -24,6 +24,8 @@ TEXT_KEYS = ("prompt", "system_prompt", "lyrics", "text")
 DIRECT_ROLES = {"llm", "vision"}
 DIRECT_TIMEOUT_SECONDS = 60.0
 QUEUE_TIMEOUT_SECONDS = 300.0
+# Video ve müzik kuyrukta uzun bekleyebiliyor
+ROLE_TIMEOUT_SECONDS = {"video": 900.0, "music": 600.0, "music_fallback": 600.0}
 
 
 def _ensure_key() -> None:
@@ -88,13 +90,18 @@ async def call(
         try:
             result = await asyncio.wait_for(
                 handle.get(),
-                timeout=timeout_seconds or QUEUE_TIMEOUT_SECONDS,
+                timeout=timeout_seconds
+                or ROLE_TIMEOUT_SECONDS.get(model.role, QUEUE_TIMEOUT_SECONDS),
             )
-        except (asyncio.CancelledError, TimeoutError):
+        except (asyncio.CancelledError, TimeoutError) as e:
             try:
                 await asyncio.shield(handle.cancel())
             except Exception:
                 pass
+            if isinstance(e, TimeoutError):
+                raise TimeoutError(
+                    f"{model.endpoint} zaman aşımına uğradı; fal kuyruğu yoğun olabilir, yeniden deneyin."
+                ) from e
             raise
     return dict(result)
 

@@ -37,11 +37,12 @@ REFINE = Model(
     "Seçilen görseli kompozisyonu bozmadan sözlü geri bildirimle düzeltir",
     "~$0.04 / görsel",
 )
+# Kıyas (#8, docs/fal-models.md): Turbo, H3 Max ile aynı kalitede, yarı fiyatına ve daha hızlı.
 VIDEO = Model(
     "video",
-    "minimax/h3-max/image-to-video",
+    "minimax/h3-max-turbo/image-to-video",
     "Seçilen kareyi yavaş, rüya gibi kısa bir videoya çevirir",
-    "$0.0375 / sn",
+    "$0.01875 / sn",
 )
 AMBIENT = Model(
     "ambient",
@@ -119,7 +120,7 @@ def estimate(role: str, **kw: float) -> float:
         case "refine":
             return 0.04 * kw.get("count", 1)
         case "video":
-            return 0.0375 * (VIDEO_SECONDS + 0.6)
+            return 0.01875 * (VIDEO_SECONDS + 0.6)
         case "ambient":
             return 0.001 * (VIDEO_SECONDS + 1)
         case "music":
