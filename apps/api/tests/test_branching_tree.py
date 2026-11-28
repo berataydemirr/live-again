@@ -23,8 +23,12 @@ def test_branch_system_prompt_is_kvkk_clean() -> None:
 def test_looks_divergent_classifier() -> None:
     assert branching.looks_divergent("kapı yeşildi") is False
     assert branching.looks_divergent("kışın soğuktu") is False
+    assert branching.looks_divergent("sanki hava biraz daha sıcaktı") is False
+    assert branching.looks_divergent("belki ceket kahverengiydi") is False
+    assert branching.looks_divergent("galiba masada çay vardı") is False
+    assert branching.looks_divergent("herhalde akşamüstüydü") is False
     assert branching.looks_divergent("akşam mıydı sabah mıydı emin değilim") is True
-    assert branching.looks_divergent("belki maviydi ya da yeşil") is True
+    assert branching.looks_divergent("maviydi ya da yeşil") is True
     assert branching.looks_divergent("tam hatırlamıyorum, bir öyle bir böyle") is True
 
 
@@ -283,3 +287,86 @@ async def test_nested_tree_branching_from_earlier_node(
     assert leaf.parent_id == first_choice.id
     assert leaf.depth == 2
     assert mem.selected[0] == leaf.id
+
+
+async def test_refine_defaults_no_anachronism_audit_and_caps_divergent_to_two(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    mem = Memory(
+        id="m-tree-cap",
+        person_id="p1",
+        created_at="2026-11-28T00:00:00Z",
+        card=MemoryCard(
+            title="Meydan",
+            era_year=1976,
+            place="Taksim, İstanbul",
+            moments=[Moment(caption="Meydan", visual_en="1976 Taksim Square")],
+        ),
+        images=[
+            GenImage(
+                id="root1",
+                kind="draft",
+                moment=0,
+                depth=0,
+                url="/media/m-tree-cap/root1.jpg",
+                remote_url="https://fal.media/root1.jpg",
+            )
+        ],
+    )
+    _setup_visuals_env(monkeypatch, tmp_path, mem)
+
+    look_called = False
+
+    async def fail_if_look(*_args, **_kwargs) -> str:
+        nonlocal look_called
+        look_called = True
+        return "{}"
+
+    monkeypatch.setattr(anachronism.llm, "look", fail_if_look)
+
+    await visuals.refine(
+        "m-tree-cap",
+        "root1",
+        "sanki hava biraz daha sıcaktı",
+        None,
+        with_ambient=False,
+    )
+    assert look_called is False
+    assert len(mem.images) == 2
+    assert not any("Dönem düzeltmesi" in (i.feedback or "") for i in mem.images)
+
+    async def three_branches(*_args, **_kwargs) -> str:
+        return json.dumps(
+            {
+                "branches": [
+                    {"label": "Dal 1", "edit_tr": "birinci dal"},
+                    {"label": "Dal 2", "edit_tr": "ikinci dal"},
+                    {"label": "Dal 3", "edit_tr": "üçüncü dal"},
+                ]
+            }
+        )
+
+    monkeypatch.setattr(branching.llm, "ask", three_branches)
+    capped = await branching.plan_branches(
+        "m-tree-cap",
+        "yağmurlu muydu güneşli miydi",
+        mem.card,  # type: ignore[arg-type]
+        None,
+        mode="divergent",
+        count=None,
+    )
+    assert len(capped) == 2
+
+    async def raise_llm(*_args, **_kwargs) -> str:
+        raise RuntimeError("llm down")
+
+    monkeypatch.setattr(branching.llm, "ask", raise_llm)
+    fallback_auto = await branching.plan_branches(
+        "m-tree-cap",
+        "yağmurlu muydu güneşli miydi",
+        mem.card,  # type: ignore[arg-type]
+        None,
+        mode="auto",
+        count=None,
+    )
+    assert len(fallback_auto) == 1

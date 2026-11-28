@@ -758,6 +758,7 @@ export default function Page() {
               feedback,
               blur_level: "medium",
               mode: refineMode,
+              ...(refineMode === "divergent" ? { count: 2 } : {}),
               ref_input_ids: useRefsInRefine ? selectedRefIds : [],
             })
             setPicked(undefined)

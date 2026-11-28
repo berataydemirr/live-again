@@ -17,7 +17,7 @@ BRANCH_SYSTEM = (
 _UNCERTAINTY_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bm[ıiuü]yd[ıiuü]\b"),
     re.compile(r"\bm[ıiuü]\b.*\bm[ıiuü]\b"),
-    re.compile(r"\b(?:yoksa|ya da|veya|belki|sanki|galiba|herhalde)\b"),
+    re.compile(r"\b(?:yoksa|ya da)\b"),
     re.compile(
         r"\b(?:emin değil\w*|hatırlamıyorum|çıkaramıyorum|karıştırıyorum|hayal meyal|"
         r"bir öyle bir böyle|seçenek\w*|alternatif\w*)\b"
@@ -71,13 +71,11 @@ async def plan_branches(
         count_rule = f"Tam olarak {count} farklı görsel hipotez üret."
     elif mode == "auto":
         count_rule = (
-            "Geri bildirim gerçekten tek ve netse 1, belirsizlik veya alternatif içeriyorsa "
-            "2 veya 3 (en fazla 3) birbirinden görsel olarak belirgin hipotez üret."
+            "Geri bildirim gerçekten tek ve netse 1, gerçek bir belirsizlik veya alternatif "
+            "içeriyorsa en fazla 2 birbirinden görsel olarak belirgin hipotez üret."
         )
     else:
-        count_rule = (
-            "2 veya 3 (en az 2, en fazla 3) birbirinden görsel olarak belirgin hipotez üret."
-        )
+        count_rule = "Tam olarak 2 birbirinden görsel olarak belirgin hipotez üret."
 
     lineage_line = (
         f"Önceki seçilen dal geçmişi: {lineage_context.strip()}\n"
@@ -114,7 +112,7 @@ async def plan_branches(
                 continue
             label = str(item.get("label", "")).strip() or f"Seçenek {idx + 1}"
             plans.append(BranchPlan(label=label, edit_tr=edit_tr))
-        limit = count if count is not None else 3
+        limit = count if count is not None else 2
         plans = plans[:limit]
         if mode == "divergent" and count is None and len(plans) == 1:
             plans.append(BranchPlan(label="Alternatif 2", edit_tr=clean))
@@ -123,7 +121,7 @@ async def plan_branches(
     except Exception:
         pass
 
-    fallback_n = count if count is not None else 2
+    fallback_n = count if count is not None else (2 if mode == "divergent" else 1)
     return [
         BranchPlan(label=f"Seçenek {i + 1}" if fallback_n > 1 else "Düzeltme", edit_tr=clean)
         for i in range(fallback_n)

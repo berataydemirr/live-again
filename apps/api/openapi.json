@@ -1677,7 +1677,7 @@
             "maximum": 4.0,
             "minimum": 1.0,
             "title": "Count",
-            "default": 4
+            "default": 1
           },
           "ref_input_ids": {
             "anyOf": [

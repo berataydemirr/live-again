@@ -276,3 +276,15 @@ def test_non_skin_tree_texture_has_no_false_positive_face_boxes() -> None:
 
     skin_patch = np.full((120, 120, 3), (205, 155, 130), dtype=np.uint8)
     assert dream._has_skin_tone(skin_patch, (10, 10, 80, 80)) is True
+
+
+def test_video_detect_every_and_false_positive_blur_guards() -> None:
+    assert dream.DETECT_EVERY <= 6
+
+    dark_coat = np.full((80, 80, 3), (35, 22, 18), dtype=np.uint8)
+    assert dream._has_skin_tone(dark_coat, (5, 5, 60, 60)) is False
+
+    # Oversized hallucinated sign box (>8% frame area) must be skipped by _soften_sign_regions.
+    scene = _high_freq_scene(300, 200)
+    out = dream._soften_sign_regions(scene, [(10, 10, 200, 100)], dream.BLUR_PRESETS["medium"])
+    assert np.array_equal(out, scene)

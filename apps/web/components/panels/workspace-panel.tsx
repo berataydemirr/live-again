@@ -137,9 +137,11 @@ export function WorkspacePanel({
   const latestSiblings = latestRoundId
     ? images.filter((i) => i.kind === "refine" && i.round_id === latestRoundId)
     : []
+  const latestSiblingIds = new Set(latestSiblings.map((s) => s.id))
   const pendingChoices =
     latestSiblings.length >= 2 &&
-    !latestSiblings.some((s) => s.id === selectedId)
+    !latestSiblings.some((s) => s.id === selectedId) &&
+    !images.some((i) => i.parent_id && latestSiblingIds.has(i.parent_id))
       ? latestSiblings
       : []
 

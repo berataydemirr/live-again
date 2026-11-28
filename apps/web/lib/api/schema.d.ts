@@ -669,7 +669,7 @@ export interface components {
       moment: number
       /**
        * Count
-       * @default 4
+       * @default 1
        */
       count: number
       /**
