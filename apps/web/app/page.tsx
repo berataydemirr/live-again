@@ -170,15 +170,31 @@ export default function Page() {
   walkTree("__root__", 0)
 
   return (
-    <main className="mx-auto flex max-w-7xl flex-col gap-6 p-4 md:p-8">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-3xl font-semibold tracking-tight">Live Again</h1>
-        <p className="text-sm text-muted-foreground">
-          Aile büyüklerinin anlattığı anıları rüyamsı görsellere ve kısa bir
-          filme dönüştürün. Kişisel veriler bu cihazda kalır; dışarıya sadece
-          maskelenmiş içerik gider.
-        </p>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+    <main className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-6 md:px-8 md:py-10">
+      <header className="relative overflow-hidden rounded-3xl border bg-card/70 px-6 py-8 shadow-sm md:px-10 md:py-10">
+        <div className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-primary/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 -left-10 size-72 rounded-full bg-amber-300/20 blur-3xl" />
+        <div className="relative flex flex-col gap-3">
+          <span className="w-fit rounded-full border bg-background/70 px-3 py-1 text-xs text-muted-foreground">
+            Aile hafızası · Sentetik anılar
+          </span>
+          <h1 className="font-heading text-4xl tracking-tight md:text-5xl">
+            Live Again
+          </h1>
+          <p className="max-w-2xl text-base text-muted-foreground">
+            Aile büyüklerinizin anlattığı anıları rüya gibi görsellere ve kısa
+            bir filme dönüştürün. Birlikte bakın, konuşun, hatırlayın.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Kişisel bilgiler bu cihazda kalır; dışarıya yalnızca maskelenmiş
+            içerik gider.
+          </p>
+          {error && (
+            <p className="w-fit rounded-md bg-destructive/10 px-3 py-1.5 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[300px_1fr_320px]">
@@ -186,7 +202,9 @@ export default function Page() {
         <aside className="flex flex-col gap-4">
           <Card>
             <CardHeader>
-              <CardTitle>Aile büyüğü</CardTitle>
+              <CardTitle className="font-heading text-lg">
+                Aile büyüğü
+              </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-2 text-sm">
               <div className="flex flex-wrap gap-1">
@@ -289,7 +307,7 @@ export default function Page() {
           {person && (
             <Card>
               <CardHeader>
-                <CardTitle>Anılar</CardTitle>
+                <CardTitle className="font-heading text-lg">Anılar</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-2">
                 {memories.map((m) => (
@@ -338,7 +356,7 @@ export default function Page() {
             <>
               <Card>
                 <CardHeader>
-                  <CardTitle>1 · Anıyı dinle</CardTitle>
+                  <StepTitle n={1}>Anıyı dinle</StepTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3 text-sm">
                   <Textarea
@@ -454,7 +472,7 @@ export default function Page() {
 
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between">
-                  <CardTitle>2 · Anı kartı</CardTitle>
+                  <StepTitle n={2}>Anı kartı</StepTitle>
                   <Button
                     size="sm"
                     disabled={!mem.inputs.length || job("kart") === "running"}
@@ -513,7 +531,7 @@ export default function Page() {
               {card && (
                 <Card>
                   <CardHeader>
-                    <CardTitle>3 · Görseller</CardTitle>
+                    <StepTitle n={3}>Görseller</StepTitle>
                   </CardHeader>
                   <CardContent className="flex flex-col gap-3 text-sm">
                     <div className="flex flex-wrap gap-2">
@@ -755,7 +773,7 @@ export default function Page() {
               {card && (
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between">
-                    <CardTitle>4 · Anı filmi</CardTitle>
+                    <StepTitle n={4}>Anı filmi</StepTitle>
                     <Button
                       disabled={!mem.videos.length || job("film") === "running"}
                       onClick={() => act("film")}
@@ -809,7 +827,9 @@ export default function Page() {
           {mem && (
             <Card>
               <CardHeader>
-                <CardTitle>Dışarı giden veri</CardTitle>
+                <CardTitle className="font-heading text-lg">
+                  Dışarı giden veri
+                </CardTitle>
                 <p className="text-xs text-muted-foreground">
                   Toplam maliyet ${mem.cost_usd.toFixed(3)} ·{" "}
                   {mem.egress.length} gönderim
@@ -835,21 +855,6 @@ export default function Page() {
               </CardContent>
             </Card>
           )}
-          {config && (
-            <Card>
-              <CardHeader>
-                <CardTitle>fal modelleri</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-1 text-xs">
-                {config.models.map((m) => (
-                  <div key={m.role}>
-                    <span className="font-mono">{m.endpoint}</span> · {m.why}{" "}
-                    <span className="text-muted-foreground">({m.price})</span>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          )}
         </aside>
       </div>
     </main>
@@ -862,5 +867,17 @@ function SyntheticBadge() {
     <span className="pointer-events-none absolute top-1.5 left-1.5 rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-white">
       Sentetik anı
     </span>
+  )
+}
+
+/** Numaralı adım başlığı. */
+function StepTitle({ n, children }: { n: number; children: React.ReactNode }) {
+  return (
+    <CardTitle className="flex items-center gap-3 font-heading text-xl">
+      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/12 font-sans text-sm font-semibold text-primary">
+        {n}
+      </span>
+      {children}
+    </CardTitle>
   )
 }
