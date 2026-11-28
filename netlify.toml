@@ -8,7 +8,7 @@
   publish = "apps/web/.next"
   # Kredi tasarrufu: Netlify yalnızca son commit mesajında [deploy] geçerse derler.
   # Diğer push'lar (API, test, doküman) kredi harcamaz. Komut 0 dönerse derleme atlanır.
-  ignore = "sh -c 'git log -1 --pretty=%B | grep -q \"\[deploy\]\" && exit 1 || exit 0'"
+  ignore = 'git log -1 --pretty=%B | grep -qF "[deploy]" && exit 1 || exit 0'
 
 [build.environment]
   NODE_VERSION = "22"
