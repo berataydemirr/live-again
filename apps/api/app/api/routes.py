@@ -1,10 +1,11 @@
 import asyncio
 import hashlib
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
 
 from app.core import objectstore, store
@@ -18,6 +19,7 @@ from app.pipeline import (
     ingest,
     jobs,
     memory,
+    prompt_strength,
     speech,
     tree,
     video,
@@ -41,6 +43,8 @@ from app.schemas.models import (
     ModelInfo,
     Person,
     PersonIn,
+    PromptAnswerRequest,
+    PromptStrengthResponse,
     RedactPreview,
     RefineRequest,
     SelectRequest,
@@ -192,7 +196,8 @@ def _upload_path(mid: str, upload: UUID) -> Path:
 def upload_offset(mid: str, upload: UUID) -> int:
     existing = next((i for i in _memory(mid).inputs if i.id == upload.hex), None)
     if existing and existing.file:
-        return store.media_path(existing.file).stat().st_size
+        existing_path = store.media_path(existing.file)
+        return existing_path.stat().st_size if existing_path.exists() else 0
     path = _upload_path(mid, upload)
     return path.stat().st_size if path.exists() else 0
 
@@ -285,9 +290,33 @@ async def build_card(mid: str) -> Memory:
 
     async def run() -> None:
         await memory.build_card(mid, person)
-        await memory.research(mid, person)
+        try:
+            await memory.research(mid, person)
+        except Exception:
+            pass
 
     return await _start(mid, "kart", run)
+
+
+@router.get("/memories/{mid}/prompt-strength", response_model=PromptStrengthResponse)
+def get_prompt_strength(mid: str) -> PromptStrengthResponse:
+    m = _memory(mid)
+    if m.card is None:
+        raise HTTPException(409, "Önce anı kartını oluşturun")
+    return prompt_strength.evaluate(m, store.get_person(m.person_id))
+
+
+@router.post("/memories/{mid}/prompt-strength/answer", response_model=PromptStrengthResponse)
+async def answer_prompt_strength(mid: str, body: PromptAnswerRequest) -> PromptStrengthResponse:
+    m = _memory(mid)
+    if m.card is None:
+        raise HTTPException(409, "Önce anı kartını oluşturun")
+    try:
+        return await prompt_strength.apply_answer(
+            mid, body.question_key, body.option_id, store.get_person(m.person_id)
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @router.post("/memories/{mid}/drafts")
@@ -305,6 +334,7 @@ async def drafts(mid: str, body: DraftRequest) -> Memory:
             person,
             blur_level=body.blur_level,
             ref_input_ids=body.ref_input_ids,
+            auto_research=True,
         ),
     )
 
@@ -344,14 +374,16 @@ async def refine(mid: str, body: RefineRequest) -> Memory:
 
 @router.post("/memories/{mid}/select/{moment}")
 async def select(mid: str, moment: int, body: SelectRequest) -> Memory:
-    async with store.mutate(mid) as m:
-        try:
+    if moment < 0:
+        raise HTTPException(422, "An indeksi negatif olamaz")
+    try:
+        async with store.mutate(mid) as m:
             tree.validate_selection(m, moment, body.image_id)
-        except KeyError as exc:
-            raise HTTPException(404, "Görsel bulunamadı") from exc
-        except ValueError as exc:
-            raise HTTPException(400, str(exc)) from exc
-        m.selected[moment] = body.image_id
+            m.selected[moment] = body.image_id
+    except KeyError as exc:
+        raise HTTPException(404, "Anı veya görsel bulunamadı") from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     return _memory(mid)
 
 
@@ -374,7 +406,7 @@ async def animate(mid: str, body: AnimateRequest) -> Memory:
             motion_hint=body.motion_hint,
             blur_level=body.blur_level,
             with_ambient=body.with_ambient,
-            duration_mode=body.duration_mode,
+            duration_mode="short",
         ),
     )
 
@@ -397,7 +429,7 @@ async def generate_direct_video(mid: str, body: DirectVideoRequest) -> Memory:
             motion_hint=body.motion_hint,
             ref_input_ids=body.ref_input_ids,
             with_ambient=body.with_ambient,
-            duration_mode=body.duration_mode,
+            duration_mode="short",
         ),
     )
 
@@ -433,8 +465,20 @@ async def card_speech(
         raise HTTPException(502, "Ses hazırlanamadı. Yeniden deneyin.") from exc
 
 
+def _stream_s3_body(body: object) -> Iterator[bytes]:
+    try:
+        iter_fn = getattr(body, "iter_chunks", None)
+        if callable(iter_fn):
+            yield from iter_fn(64 * 1024)  # type: ignore[misc]
+    finally:
+        close_fn = getattr(body, "close", None)
+        if callable(close_fn):
+            close_fn()
+
+
 @router.get("/r2/{key:path}")
-async def r2_media(key: str, request: Request) -> StreamingResponse:
+@router.head("/r2/{key:path}", include_in_schema=False)
+async def r2_media(key: str, request: Request) -> Response:
     """R2'deki medyayı API alan adı üzerinden sunar (*.r2.dev engellenen ağlar için)."""
     byte_range = request.headers.get("range")
     try:
@@ -448,9 +492,15 @@ async def r2_media(key: str, request: Request) -> StreamingResponse:
         headers["Content-Length"] = str(length)
     if content_range:
         headers["Content-Range"] = content_range
+    status = 206 if content_range else 200
+    if request.method == "HEAD":
+        close_fn = getattr(body, "close", None)
+        if callable(close_fn):
+            close_fn()
+        return Response(status_code=status, media_type=content_type, headers=headers)
     return StreamingResponse(
-        body.iter_chunks(64 * 1024),
-        status_code=206 if content_range else 200,
+        _stream_s3_body(body),
+        status_code=status,
         media_type=content_type,
         headers=headers,
     )

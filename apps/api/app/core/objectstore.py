@@ -10,6 +10,9 @@ R2 yapılandırılmamışsa hiçbir şey yapılmaz: her şey yerelde `/media` ü
 import asyncio
 import logging
 import mimetypes
+import os
+import tempfile
+from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -112,6 +115,22 @@ async def upload(path: Path, memory_id: str, purpose: str) -> str | None:
     return url
 
 
+_DOWNLOAD_LOCKS: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+
+
+def _atomic_write_bytes(p: Path, content: bytes) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=p.parent, prefix=f".{p.name}.", suffix=".tmp")
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        tmp_path.write_bytes(content)
+        os.replace(tmp_path, p)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
 async def ensure_local(url: str) -> Path:
     """URL için okunabilir yerel dosya döner.
 
@@ -123,16 +142,20 @@ async def ensure_local(url: str) -> Path:
         return p
     if not is_remote(url):
         raise FileNotFoundError(f"Yerel medya bulunamadı: {url}")
-    p.parent.mkdir(parents=True, exist_ok=True)
     # Herkese açık adres yerine kimlikli S3 isteği: kova özel (public erişim kapalı) olabilir
     key = url[len(get_settings().r2_public_base.rstrip("/")) + 1 :]
-    try:
-        body = await asyncio.to_thread(
-            lambda: _client().get_object(Bucket=get_settings().r2_bucket, Key=key)["Body"].read()
-        )
-    except Exception as e:
-        raise FileNotFoundError(f"R2'de bulunamadı: {key}") from e
-    p.write_bytes(body)
+    async with _DOWNLOAD_LOCKS[str(p)]:
+        if p.exists():
+            return p
+        try:
+            body = await asyncio.to_thread(
+                lambda: (
+                    _client().get_object(Bucket=get_settings().r2_bucket, Key=key)["Body"].read()
+                )
+            )
+        except Exception as e:
+            raise FileNotFoundError(f"R2'de bulunamadı: {key}") from e
+        await asyncio.to_thread(_atomic_write_bytes, p, body)
     return p
 
 

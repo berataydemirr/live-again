@@ -4,7 +4,7 @@ import asyncio
 from hashlib import sha256
 from weakref import WeakValueDictionary
 
-from app.core import store
+from app.core import objectstore, store
 from app.integrations.fal import client
 from app.integrations.fal.registry import TTS, estimate
 from app.privacy.text import redact
@@ -30,14 +30,20 @@ async def synthesize(memory_id: str, text: str, person: Person, purpose: str) ->
         if memory is None:
             raise KeyError(memory_id)
         cached = memory.speech_clips.get(key)
-        if cached and store.media_path(cached.url).is_file():
-            return cached
+        if cached:
+            try:
+                cached_path = await objectstore.ensure_local(cached.url)
+                if cached_path.is_file() and cached_path.stat().st_size > 0:
+                    return cached
+            except FileNotFoundError:
+                pass
 
         result = await client.call(
             memory_id, TTS, args, purpose, estimate("tts", chars=len(prompt)), person
         )
         url = await client.persist(result["audio"]["url"], memory_id, f"ses_{store.new_id()}")
-        if not store.media_path(url).stat().st_size:
+        local_path = await objectstore.ensure_local(url)
+        if not local_path.stat().st_size:
             raise ValueError("Ses dosyası boş")
         clip = VoiceClip(url=url, duration_ms=result.get("duration_ms") or 0)
         async with store.mutate(memory_id) as current:

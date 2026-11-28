@@ -98,7 +98,12 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.detail ?? `${res.status}`)
+    const detail = Array.isArray(body.detail)
+      ? body.detail
+          .map((d: { msg?: string }) => d.msg ?? JSON.stringify(d))
+          .join("; ")
+      : body.detail
+    throw new Error(detail ?? `${res.status}`)
   }
   return res.json() as Promise<T>
 }

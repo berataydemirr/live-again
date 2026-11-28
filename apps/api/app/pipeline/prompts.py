@@ -8,8 +8,8 @@ kişi kendisi doldurur. Bu yüzden yüzler bilinçli olarak net çizilmez.
 import re
 
 from app.pipeline import era
-from app.pipeline.era_glossary import lookup_era_profile
-from app.schemas.models import MemoryCard, Research
+from app.pipeline.era_glossary import lookup_era_profile, lookup_setting_pack
+from app.schemas.models import MemoryCard, Moment, Research
 
 STYLES: dict[str, str] = {
     "ruya": (
@@ -101,19 +101,73 @@ def _is_self_role(role: str) -> bool:
     return norm in _SELF_ROLES
 
 
+def _pick_moment(card: MemoryCard, moment: int) -> Moment | None:
+    if not card.moments:
+        return None
+    if 0 <= moment < len(card.moments):
+        return card.moments[moment]
+    return card.moments[-1]
+
+
 def image_prompt(card: MemoryCard, moment: int, style: str, research: Research | None) -> str:
-    m = card.moments[moment] if card.moments else None
+    m = _pick_moment(card, moment)
     people = "; ".join(
         f"{p.role}{', ' + p.age if p.age else ''}{', ' + p.look if p.look else ''}"
         for p in card.people
         if not _is_self_role(p.role)
     )
     safe_place = era.sanitize_place(card.place)
-    period_notes = research.era_notes_en if research and research.era_notes_en else ""
-    if not period_notes:
-        profile, extra_en, _, _ = lookup_era_profile(safe_place, card.era_year)
-        if profile:
+    setting_text = " ".join(
+        x
+        for x in (
+            safe_place,
+            card.scene,
+            card.action,
+            *card.objects,
+            m.visual_en if m else "",
+        )
+        if x
+    )
+    profile, extra_en, _, _ = lookup_era_profile(safe_place, card.era_year)
+    setting_pack = lookup_setting_pack(setting_text, card.era_year)
+    is_indoor = bool(setting_pack and setting_pack.is_indoor)
+
+    if is_indoor and setting_pack is not None:
+        indoor_bits = [setting_pack.notes_en]
+        if research and research.era_notes_en:
+            indoor_bits.append(research.era_notes_en)
+        elif profile:
+            indoor_bits.append(f"{profile.clothing}; {profile.colors_and_photo}")
+        period_notes = " ".join(b.strip() for b in indoor_bits if b.strip())
+    else:
+        period_notes = research.era_notes_en if research and research.era_notes_en else ""
+        if not period_notes and profile:
             period_notes = f"{profile.notes_en} {extra_en}".strip()
+        if setting_pack and setting_pack.notes_en and setting_pack.notes_en not in period_notes:
+            period_notes = f"{period_notes} {setting_pack.notes_en}".strip()
+
+    time_bits = [
+        x.strip()
+        for x in (
+            str(card.era_label or card.era_year or ""),
+            card.season,
+            card.time_of_day,
+        )
+        if x and x.strip()
+    ]
+    time_line = f"Time: {', '.join(time_bits)}." if time_bits else ""
+
+    light_val = (card.sensory.light or "").strip() or (
+        setting_pack.lighting_hint if setting_pack else ""
+    )
+    sensory_bits = []
+    if light_val:
+        sensory_bits.append(f"Light: {light_val}.")
+    if (card.sensory.weather or "").strip():
+        sensory_bits.append(f"Weather: {card.sensory.weather.strip()}.")
+    if (card.sensory.colors or "").strip():
+        sensory_bits.append(f"Colors: {card.sensory.colors.strip()}.")
+    sensory_line = " ".join(sensory_bits)
 
     # Stil ve birinci kişi bakış açısı başta: modeller prompt'un başına daha çok ağırlık veriyor
     parts = [
@@ -121,13 +175,18 @@ def image_prompt(card: MemoryCard, moment: int, style: str, research: Research |
         f"{POV_DIRECTIVE}.",
         "Scene: " + (m.visual_en if m else card.scene),
         f"Place: {safe_place}." if safe_place else "",
-        f"Time: {card.era_label or card.era_year}, {card.season} {card.time_of_day}.".strip(),
+        time_line,
         f"Other people in the scene (fictional look, not real portraits): {people}."
         if people
         else "",
-        f"Light: {card.sensory.light}. Weather: {card.sensory.weather}. Colors: {card.sensory.colors}.",
+        sensory_line,
         f"Period details: {period_notes}" if period_notes else "",
-        era.era_negatives(card.era_year, safe_place),
+        era.era_negatives(
+            card.era_year,
+            safe_place,
+            is_indoor=is_indoor,
+            extra_negatives=setting_pack.negative_items if setting_pack else (),
+        ),
     ]
     return detoken(" ".join(p for p in parts if p and p.strip(". :")))[:3500]
 
@@ -156,7 +215,7 @@ def motion_prompt(
     motion_hint: str = "",
     shot_override: str | None = None,
 ) -> str:
-    m = card.moments[moment] if card.moments else None
+    m = _pick_moment(card, moment)
     if shot_override and shot_override.strip():
         base = shot_override.strip()
     else:

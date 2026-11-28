@@ -445,7 +445,7 @@ def apply_array(
     a = a * (1.0 - preset.vignette * look_k * np.clip(r - 0.55, 0, 1)[..., None])
 
     rng = np.random.default_rng(7)
-    a = a + rng.normal(0, 0.008 * look_k, a.shape[:2])[..., None]
+    a = a + rng.normal(0, 0.008 * look_k, a.shape[:2]).astype(np.float32)[..., None]
 
     out_pil = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
     out_pil = ImageEnhance.Color(out_pil).enhance(1.0 - 0.03 * look_k)
@@ -555,7 +555,7 @@ def _soften_video_locked(
         return 0
 
     fps = float(cap.get(cv2.CAP_PROP_FPS) or 25.0)
-    if fps <= 0:
+    if not np.isfinite(fps) or fps <= 0:
         fps = 25.0
     w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
     h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
@@ -564,8 +564,9 @@ def _soften_video_locked(
         shutil.copy2(src, dst)
         return 0
     scale = min(1.0, MAX_SIDE / max(w, h))
-    w, h = int(w * scale) // 2 * 2, int(h * scale) // 2 * 2
+    w, h = max(2, int(w * scale) // 2 * 2), max(2, int(h * scale) // 2 * 2)
 
+    dst.parent.mkdir(parents=True, exist_ok=True)
     tmp_silent = dst.with_name(f"{dst.stem}_tmp_silent.mp4")
     writer = cv2.VideoWriter(
         str(tmp_silent),
@@ -573,6 +574,10 @@ def _soften_video_locked(
         fps,
         (w, h),
     )
+    if not writer.isOpened():
+        cap.release()
+        shutil.copy2(src, dst)
+        return 0
 
     # Hız: video, rüya filtresinden geçmiş kareden üretilir; genel doku zaten videoda var.
     # Her kareye tam filtre yerine yalnızca yüz bölgeleri yumuşatılır. Yüz araması her

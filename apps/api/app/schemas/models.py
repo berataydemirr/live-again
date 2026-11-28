@@ -138,6 +138,14 @@ class MemoryCard(BaseModel):
             data = {k: v for k, v in data.items() if v is not None}
             if isinstance(data.get("sensory"), dict):
                 data["sensory"] = {k: v for k, v in data["sensory"].items() if v is not None}
+            for list_key in ("people", "moments"):
+                if isinstance(data.get(list_key), list):
+                    data[list_key] = [
+                        {k: v for k, v in item.items() if v is not None}
+                        if isinstance(item, dict)
+                        else item
+                        for item in data[list_key]
+                    ]
         return data
 
     title: str
@@ -262,6 +270,9 @@ class Memory(BaseModel):
     tokens: dict[str, str] = Field(
         default={}, description="Maske jetonu -> gerçek değer. Sadece yerelde."
     )
+    prompt_answers: dict[str, str] = Field(
+        default_factory=dict, description="Prompt gücü sorularına verilen cevaplar."
+    )
     cost_usd: float = 0
     jobs: dict[str, Job] = {}
 
@@ -278,7 +289,7 @@ class TextInput(BaseModel):
 class DraftRequest(BaseModel):
     style: Style = "ruya"
     blur_level: BlurLevel = "medium"
-    moment: int = 0
+    moment: int = Field(default=0, ge=0)
     count: int = Field(default=1, ge=1, le=4)
     ref_input_ids: list[str] | None = Field(
         default=None,
@@ -380,3 +391,43 @@ class Config(BaseModel):
     styles: dict[str, str]
     blur_levels: dict[str, str] = {}
     models: list[ModelInfo]
+
+
+class PromptOption(BaseModel):
+    id: str
+    label: str
+
+
+class PromptQuestion(BaseModel):
+    key: str
+    label_tr: str
+    question_tr: str
+    impact: int
+    options: list[PromptOption]
+    unsure_id: str = "unsure"
+    unsure_label: str = "Emin değilim"
+
+
+class PromptStrengthItem(BaseModel):
+    key: str
+    label_tr: str
+    score: int
+    max_score: int
+    status: Literal["present", "answered", "unsure", "missing"]
+
+
+class PromptStrengthResponse(BaseModel):
+    memory_id: str
+    score: int
+    target_score: int = 70
+    ready: bool
+    answered_count: int = 0
+    max_questions: int = 4
+    breakdown: list[PromptStrengthItem] = []
+    next_question: PromptQuestion | None = None
+    remaining_questions: list[PromptQuestion] = []
+
+
+class PromptAnswerRequest(BaseModel):
+    question_key: str
+    option_id: str

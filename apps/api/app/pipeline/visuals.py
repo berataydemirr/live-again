@@ -5,11 +5,22 @@ kısa video yalnızca seçilen ve onaylanan kare için H3 Max Image to Video ile
 """
 
 import asyncio
+import logging
 
 from app.core import objectstore, store
 from app.integrations.fal import client
 from app.integrations.fal.registry import DRAFT, REFINE, Model, estimate
-from app.pipeline import ambient, anachronism, branching, dream, image_input, prompts, tree, video
+from app.pipeline import (
+    ambient,
+    anachronism,
+    branching,
+    dream,
+    image_input,
+    memory,
+    prompts,
+    tree,
+    video,
+)
 from app.privacy.text import redact
 from app.schemas.models import BlurLevel, GenImage, Memory, MemoryCard, Person, RefineMode
 
@@ -90,7 +101,10 @@ async def _fix_anachronisms_if_needed(
         estimate("refine"),
         person,
     )
-    img = res["images"][0]
+    imgs = res.get("images") or []
+    if not imgs:
+        return None
+    img = imgs[0]
     iid = store.new_id()
     local, raw = await _keep(img["url"], memory_id, f"duzeltme_{iid}", style, blur_level)
     return GenImage(
@@ -111,12 +125,23 @@ async def _fix_anachronisms_if_needed(
     )
 
 
+log = logging.getLogger("live-again")
+
+
 async def _safe_ambient(memory_id: str, card: MemoryCard, person: Person | None) -> str:
     try:
         sound = await ambient.ensure_ambient_for_scene(memory_id, card, person)
         return sound.id if sound else ""
-    except Exception:
+    except Exception as exc:
+        log.warning("ortam sesi üretilemedi (%s): %s", memory_id, exc)
         return ""
+
+
+async def _safe_research(memory_id: str, person: Person | None) -> None:
+    try:
+        await asyncio.wait_for(memory.research(memory_id, person), timeout=35.0)
+    except Exception:
+        pass
 
 
 async def drafts(
@@ -129,8 +154,12 @@ async def drafts(
     blur_level: BlurLevel | None = None,
     with_ambient: bool = True,
     ref_input_ids: list[str] | None = None,
+    auto_research: bool = False,
 ) -> None:
     m = _need_card(memory_id)
+    if auto_research and m.research is None and (person is None or person.consent.research):
+        await _safe_research(memory_id, person)
+        m = _need_card(memory_id)
     if m.card is None:
         raise ValueError("Önce anı kartını oluşturun")
     level: BlurLevel = blur_level or m.blur_level

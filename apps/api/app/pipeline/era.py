@@ -51,7 +51,7 @@ _MILESTONE_OFFSETS: list[tuple[re.Pattern[str], int, str]] = [
 _STREET_RE = re.compile(
     r"\b[A-Za-zÇĞİÖŞÜçğıöşü0-9'-]+\s+"
     r"(?:Mahallesi|Mah\.|Sokağı|Sokaği|Sokak|Sok\.|Sk\.|Caddesi|Cadde|Cad\.|Bulvarı|Bulvari|Blv\.|"
-    r"Apartmanı|Apartmani|Apt\.|Sitesi)\b",
+    r"Apartmanı|Apartmani|Apt\.|Sitesi)(?=$|[\s,;:.!?)\]])",
     re.I,
 )
 _DOOR_RE = re.compile(r"\b(?:No|Daire|Kat|Blok|D)\s*[:.]?\s*\d+(?:/\d+)?\b", re.I)
@@ -121,41 +121,71 @@ def sanitize_place(place: str, hometown: str | None = None) -> str:
     return result
 
 
-def era_negatives(year: int | None, place: str = "") -> str:
+def era_negatives(
+    year: int | None,
+    place: str = "",
+    is_indoor: bool = False,
+    extra_negatives: tuple[str, ...] = (),
+) -> str:
     """Dönem hatasını önlemek için döneme ve yere duyarlı negatif istem kısıtları kurar."""
     items: list[str] = []
-    if year is None:
-        items.extend(["no smartphones", "no modern plastic signs", "no modern cars"])
-    elif year < 1970:
-        items.extend(
-            [
-                "no modern buses",
-                "no plastic backlit signs",
-                "no LED screens",
-                "no smartphones",
-                "no modern cars or SUVs",
-                "no split AC units",
-                "no plastic monoblock chairs",
-            ]
-        )
-    elif year < 1990:
-        items.extend(
-            [
-                "no smartphones",
-                "no LED billboards",
-                "no modern SUVs or electric cars",
-                "no split AC units",
-                "no plastic monoblock chairs",
-            ]
-        )
+    if is_indoor:
+        if year is None or year < 1990:
+            items.extend(
+                [
+                    "no smartphones",
+                    "no flat-screen TVs",
+                    "no LED strip lights",
+                    "no modern plastic gadgets",
+                    "no split AC units",
+                    "no modern LED bulbs",
+                ]
+            )
+        else:
+            items.extend(
+                [
+                    "no smartphones",
+                    "no flat-screen TVs",
+                    "no LED strip lights",
+                    "no modern plastic gadgets",
+                ]
+            )
     else:
-        items.extend(["no smartphones", "no flat-screen TVs", "no modern electric cars"])
+        if year is None:
+            items.extend(["no smartphones", "no modern plastic signs", "no modern cars"])
+        elif year < 1970:
+            items.extend(
+                [
+                    "no modern buses",
+                    "no plastic backlit signs",
+                    "no LED screens",
+                    "no smartphones",
+                    "no modern cars or SUVs",
+                    "no split AC units",
+                    "no plastic monoblock chairs",
+                ]
+            )
+        elif year < 1990:
+            items.extend(
+                [
+                    "no smartphones",
+                    "no LED billboards",
+                    "no modern SUVs or electric cars",
+                    "no split AC units",
+                    "no plastic monoblock chairs",
+                ]
+            )
+        else:
+            items.extend(["no smartphones", "no flat-screen TVs", "no modern electric cars"])
 
-    profile, _, _, extra_nyb = lookup_era_profile(place, year)
-    if profile:
-        items.extend(profile.negative_items)
-        items.extend(profile.not_yet_built)
-    items.extend(extra_nyb)
+        profile, _, _, extra_nyb = lookup_era_profile(place, year)
+        items = [*extra_negatives, *extra_nyb, *items]
+        if profile:
+            items.extend(profile.negative_items)
+            items.extend(profile.not_yet_built)
+
+    if is_indoor and extra_negatives:
+        items = [*extra_negatives, *items]
 
     deduped: list[str] = []
     seen: set[str] = set()

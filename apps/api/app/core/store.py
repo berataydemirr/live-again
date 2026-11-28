@@ -8,6 +8,7 @@ import asyncio
 import json
 import os
 import re
+import tempfile
 import uuid
 from collections import defaultdict
 from collections.abc import AsyncIterator
@@ -39,13 +40,6 @@ def _valid(rid: str) -> bool:
     return bool(_ID.fullmatch(rid))
 
 
-def _write(path: Path, text: str) -> None:
-    """Önce geçici dosyaya yazıp yerine taşır: yarıda kalan yazım kaydı bozmaz."""
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, path)
-
-
 def _dir(name: str) -> Path:
     p = get_settings().data_dir / name
     p.mkdir(parents=True, exist_ok=True)
@@ -72,11 +66,26 @@ def media_path(url: str) -> Path:
 # ---------- kişiler ----------
 
 
+def _atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp_name, path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def save_person(p: Person) -> Person:
     if not _valid(p.id):
         raise ValueError("Geçersiz kişi kimliği")
     text = p.model_dump_json(indent=2)
-    _write(_dir("persons") / f"{p.id}.json", text)
+    _atomic_write_text(_dir("persons") / f"{p.id}.json", text)
     backup.push("persons", p.id, text)
     return p
 
@@ -106,7 +115,7 @@ def save_memory(m: Memory) -> Memory:
     if not _valid(m.id):
         raise ValueError("Geçersiz anı kimliği")
     text = m.model_dump_json(indent=2)
-    _write(_mem_file(m.id), text)
+    _atomic_write_text(_mem_file(m.id), text)
     backup.push("memories", m.id, text)
     return m
 

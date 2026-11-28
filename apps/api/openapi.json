@@ -764,6 +764,94 @@
         }
       }
     },
+    "/api/memories/{mid}/prompt-strength": {
+      "get": {
+        "summary": "Get Prompt Strength",
+        "operationId": "get_prompt_strength_api_memories__mid__prompt_strength_get",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptStrengthResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories/{mid}/prompt-strength/answer": {
+      "post": {
+        "summary": "Answer Prompt Strength",
+        "operationId": "answer_prompt_strength_api_memories__mid__prompt_strength_answer_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptAnswerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptStrengthResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/memories/{mid}/drafts": {
       "post": {
         "summary": "Drafts",
@@ -1699,6 +1787,7 @@
           },
           "moment": {
             "type": "integer",
+            "minimum": 0.0,
             "title": "Moment",
             "default": 0
           },
@@ -2241,6 +2330,14 @@
             "title": "Tokens",
             "description": "Maske jetonu -> ger\u00e7ek de\u011fer. Sadece yerelde.",
             "default": {}
+          },
+          "prompt_answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Prompt Answers",
+            "description": "Prompt g\u00fcc\u00fc sorular\u0131na verilen cevaplar."
           },
           "cost_usd": {
             "type": "number",
@@ -2844,6 +2941,191 @@
           "role"
         ],
         "title": "PersonSketch"
+      },
+      "PromptAnswerRequest": {
+        "properties": {
+          "question_key": {
+            "type": "string",
+            "title": "Question Key"
+          },
+          "option_id": {
+            "type": "string",
+            "title": "Option Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_key",
+          "option_id"
+        ],
+        "title": "PromptAnswerRequest"
+      },
+      "PromptOption": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "PromptOption"
+      },
+      "PromptQuestion": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label_tr": {
+            "type": "string",
+            "title": "Label Tr"
+          },
+          "question_tr": {
+            "type": "string",
+            "title": "Question Tr"
+          },
+          "impact": {
+            "type": "integer",
+            "title": "Impact"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/PromptOption"
+            },
+            "type": "array",
+            "title": "Options"
+          },
+          "unsure_id": {
+            "type": "string",
+            "title": "Unsure Id",
+            "default": "unsure"
+          },
+          "unsure_label": {
+            "type": "string",
+            "title": "Unsure Label",
+            "default": "Emin de\u011filim"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label_tr",
+          "question_tr",
+          "impact",
+          "options"
+        ],
+        "title": "PromptQuestion"
+      },
+      "PromptStrengthItem": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label_tr": {
+            "type": "string",
+            "title": "Label Tr"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "max_score": {
+            "type": "integer",
+            "title": "Max Score"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "present",
+              "answered",
+              "unsure",
+              "missing"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label_tr",
+          "score",
+          "max_score",
+          "status"
+        ],
+        "title": "PromptStrengthItem"
+      },
+      "PromptStrengthResponse": {
+        "properties": {
+          "memory_id": {
+            "type": "string",
+            "title": "Memory Id"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "target_score": {
+            "type": "integer",
+            "title": "Target Score",
+            "default": 70
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "answered_count": {
+            "type": "integer",
+            "title": "Answered Count",
+            "default": 0
+          },
+          "max_questions": {
+            "type": "integer",
+            "title": "Max Questions",
+            "default": 4
+          },
+          "breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/PromptStrengthItem"
+            },
+            "type": "array",
+            "title": "Breakdown",
+            "default": []
+          },
+          "next_question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PromptQuestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remaining_questions": {
+            "items": {
+              "$ref": "#/components/schemas/PromptQuestion"
+            },
+            "type": "array",
+            "title": "Remaining Questions",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "memory_id",
+          "score",
+          "ready"
+        ],
+        "title": "PromptStrengthResponse"
       },
       "RedactPreview": {
         "properties": {

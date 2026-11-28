@@ -18,7 +18,10 @@ TR_LOWER = "a-zçğıöşü"
 WORD = f"[{TR_UPPER}{TR_LOWER}]+"
 PROPER = rf"[{TR_UPPER}][{TR_LOWER}]+"
 PROPER_PHRASE = rf"(?:{PROPER} ){{1,3}}"
-CASE_ENDING = r"(?:n[ıiuü]n|[ıiuü]n|[dt][ae]n?|y[aeıiuü]|[ıiuü]|[ae]|[iyı]l[ae])"
+CASE_ENDING = (
+    r"(?:l[ae]r(?:[ıiuü]n|[ıiuü]n[ıiuü]|[ıiuü]nd[ae]n?|[ıiuü]y?l[ae]|d[ae]n?|[ae]|[ıiuü])?"
+    r"|n[ıiuü]n|[ıiuü]n|[dt][ae]n?|y[aeıiuü]|[ıiuü]|[ae]|[iyı]l[ae])"
+)
 ROLE_LABELS = frozenset(
     "ANNE ANNESİ BABA BABASI EŞ EŞİ KIZI OĞLU ÇOCUĞU KARDEŞİ AĞABEYİ ABİSİ ABLASI "
     "DEDESİ NİNESİ ANNEANNESİ BABAANNESİ BÜYÜKANNESİ BÜYÜKBABASI TEYZESİ HALASI "
@@ -274,10 +277,16 @@ def redact(text: str, person: Person | None = None) -> Redaction:
                 candidates.append(Mask(start, end, "isim (yerel NER)", "[İSİM]"))
 
     # İç içe bulgularda uzun olan, aynı aralıkta kasa eşleşmesi öncelikli.
-    # Kısmen kesişen iki bulgunun da dış kenarları kapatılır.
+    # Kısmen kesişen iki bulguda PII olmayan kategori (adres/kurum/köy/lakap) PII'ı yutmasın.
+    _non_pii_kinds = {"tam tarih", "adres", "kurum", "köy", "lakap"}
     for mask in sorted(candidates, key=lambda x: (x.start, -x.end)):
         if r.spans and mask.start < r.spans[-1].end:
-            r.spans[-1].end = max(r.spans[-1].end, mask.end)
+            prev = r.spans[-1]
+            prev.end = max(prev.end, mask.end)
+            if prev.kind in _non_pii_kinds and mask.kind not in _non_pii_kinds:
+                prev.kind = mask.kind
+                prev.token = mask.token
+                prev.local = mask.local
         else:
             r.spans.append(mask)
     chunks = []

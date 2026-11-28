@@ -79,7 +79,6 @@ function Studio() {
   )
   const [selectedRefIds, setSelectedRefIds] = useState<string[]>([])
   const [useRefsInRefine, setUseRefsInRefine] = useState(false)
-  const [videoMode, setVideoMode] = useState<"short" | "story30">("short")
   const [nodeOffsets, setNodeOffsets] = useState<
     Record<string, { dx: number; dy: number }>
   >({})
@@ -87,6 +86,8 @@ function Studio() {
   const [ambientMuted, setAmbientMuted] = useState(false)
   const [ambientPlaying, setAmbientPlaying] = useState(false)
   const ambientAudioRef = useRef<HTMLAudioElement | null>(null)
+  const personReqRef = useRef(0)
+  const lastFittedMemRef = useRef<string | null>(null)
 
   const [view, setView] = useState<ViewMode>("home")
   const [panel, setPanel] = useState<PanelKind>(null)
@@ -109,13 +110,14 @@ function Studio() {
   const seenImageIdsRef = useRef<Set<string>>(new Set())
 
   const syncMemory = useCallback((updated: Memory) => {
-    setMem(updated)
-    setMemories((prev) => {
-      const exists = prev.some((m) => m.id === updated.id)
-      return exists
+    setMem((current) =>
+      !current || current.id === updated.id ? updated : current
+    )
+    setMemories((prev) =>
+      prev.some((m) => m.id === updated.id)
         ? prev.map((m) => (m.id === updated.id ? updated : m))
-        : [...prev, updated]
-    })
+        : prev
+    )
   }, [])
 
   useEffect(() => {
@@ -166,8 +168,11 @@ function Studio() {
   }, [])
 
   const loadMemories = useCallback(async (pid: string) => {
+    const reqId = ++personReqRef.current
     const list = await api<Memory[]>(`/api/memories?person_id=${pid}`)
-    setMemories(list)
+    if (reqId === personReqRef.current) {
+      setMemories(list)
+    }
     return list
   }, [])
 
@@ -177,7 +182,11 @@ function Studio() {
       setForm(p)
       setRelText(p.relatives.map((r) => `${r.name}=${r.role}`).join("\n"))
       setMem(undefined)
+      setMemories([])
       setGathered(new Set())
+      setFocusId(null)
+      setView("home")
+      setPanel(null)
       void loadMemories(p.id)
     },
     [loadMemories]
@@ -212,11 +221,14 @@ function Studio() {
   const running = Object.values(mem?.jobs ?? {}).some(
     (j) => j.status === "running"
   )
+  const memId = mem?.id
   useEffect(() => {
-    if (!mem || !running) return
-    const t = setInterval(() => void refresh(mem.id), 2000)
+    if (!memId || !running) return
+    const t = setInterval(() => {
+      void refresh(memId).catch(() => {})
+    }, 2000)
     return () => clearInterval(t)
-  }, [mem, running, refresh])
+  }, [memId, running, refresh])
 
   const act = (path: string, body?: unknown) =>
     run(async () => {
@@ -341,8 +353,18 @@ function Studio() {
   )
 
   useLayoutEffect(() => {
-    if (view === "sky" && graph.clusters.length > 0 && !focusId) {
-      fitCluster(mem?.id)
+    if (view !== "sky") {
+      lastFittedMemRef.current = null
+      return
+    }
+    if (
+      mem?.id &&
+      graph.clusters.length > 0 &&
+      !focusId &&
+      lastFittedMemRef.current !== mem.id
+    ) {
+      lastFittedMemRef.current = mem.id
+      fitCluster(mem.id)
     }
   }, [view, mem?.id, graph.clusters.length, focusId, fitCluster])
 
@@ -475,14 +497,17 @@ function Studio() {
     const remaining = memories.filter(
       (m) => m.id !== memoryId && !gathered.has(m.id)
     )
+    setNodeOffsets({})
+    setMoment(0)
+    setPicked(undefined)
+    setFocusId(null)
     if (remaining.length === 0) {
       setView("home")
       setPanel(null)
-      setFocusId(null)
     } else {
       const next = remaining[0]!
       setMem(next)
-      setFocusId(null)
+      setWorkspaceTab(next.images.length > 0 ? "gorseller" : "ekle")
     }
   }
 
@@ -514,9 +539,12 @@ function Studio() {
     )
   }, [view, mem, moment, picked])
 
+  const activeAmbientId = activeAmbientSound?.id ?? ""
+  const activeAmbientUrl = activeAmbientSound?.url ?? ""
+
   const shouldPlayAmbient =
     view === "sky" &&
-    Boolean(activeAmbientSound) &&
+    Boolean(activeAmbientId && activeAmbientUrl) &&
     !ambientMuted &&
     !(panel === "workspace" && workspaceTab === "film")
 
@@ -525,20 +553,21 @@ function Studio() {
     if (!audio) return
     audio.volume = 0.55
 
-    if (!shouldPlayAmbient || !activeAmbientSound) {
+    if (!shouldPlayAmbient || !activeAmbientId || !activeAmbientUrl) {
       audio.pause()
       return
     }
 
-    const nextSrc = media(activeAmbientSound.url)
-    if (audio.dataset.soundId !== activeAmbientSound.id) {
+    const nextSrc = media(activeAmbientUrl)
+    if (audio.dataset.soundId !== activeAmbientId) {
       audio.src = nextSrc
-      audio.dataset.soundId = activeAmbientSound.id
+      audio.dataset.soundId = activeAmbientId
       audio.load()
     }
 
     let cancelled = false
-    let unlock: (() => void) | null = null
+    let unlock: ((e: Event) => void) | null = null
+    const onUnlock = (ev: Event) => unlock?.(ev)
 
     const startPlay = () => {
       void audio
@@ -550,11 +579,25 @@ function Studio() {
           if (cancelled) return
           setAmbientPlaying(false)
           if (!unlock) {
-            unlock = () => {
+            unlock = (ev: Event) => {
+              if (
+                ev.target instanceof Element &&
+                ev.target.closest("[data-ambient-toggle]")
+              ) {
+                return
+              }
               unlock = null
-              if (!cancelled) void audio.play().catch(() => {})
+              window.removeEventListener("pointerdown", onUnlock)
+              if (!cancelled) {
+                void audio
+                  .play()
+                  .then(() => {
+                    if (!cancelled) setAmbientPlaying(true)
+                  })
+                  .catch(() => {})
+              }
             }
-            window.addEventListener("pointerdown", unlock, { once: true })
+            window.addEventListener("pointerdown", onUnlock)
           }
         })
     }
@@ -562,32 +605,45 @@ function Studio() {
     startPlay()
     return () => {
       cancelled = true
-      if (unlock) window.removeEventListener("pointerdown", unlock)
+      unlock = null
+      window.removeEventListener("pointerdown", onUnlock)
     }
-  }, [shouldPlayAmbient, activeAmbientSound])
+  }, [shouldPlayAmbient, activeAmbientId, activeAmbientUrl])
 
   const toggleAmbient = useCallback(() => {
     const audio = ambientAudioRef.current
+    if (!audio || !activeAmbientId || !activeAmbientUrl) return
+    audio.volume = 0.55
+    const nextSrc = media(activeAmbientUrl)
+    if (audio.dataset.soundId !== activeAmbientId) {
+      audio.src = nextSrc
+      audio.dataset.soundId = activeAmbientId
+      audio.load()
+    }
     if (ambientMuted) {
       setAmbientMuted(false)
-      if (audio && activeAmbientSound) {
-        const nextSrc = media(activeAmbientSound.url)
-        if (audio.dataset.soundId !== activeAmbientSound.id) {
-          audio.src = nextSrc
-          audio.dataset.soundId = activeAmbientSound.id
-          audio.load()
-        }
+      if (!(panel === "workspace" && workspaceTab === "film")) {
         void audio.play().catch(() => {})
       }
       return
     }
-    if (!ambientPlaying && audio && activeAmbientSound) {
+    if (
+      !ambientPlaying &&
+      !(panel === "workspace" && workspaceTab === "film")
+    ) {
       void audio.play().catch(() => {})
       return
     }
     setAmbientMuted(true)
-    audio?.pause()
-  }, [ambientMuted, ambientPlaying, activeAmbientSound])
+    audio.pause()
+  }, [
+    ambientMuted,
+    ambientPlaying,
+    activeAmbientId,
+    activeAmbientUrl,
+    panel,
+    workspaceTab,
+  ])
 
   return (
     <main className="relative min-h-screen overflow-hidden">
@@ -598,7 +654,7 @@ function Studio() {
         preload="auto"
         onPlay={() => setAmbientPlaying(true)}
         onPause={() => setAmbientPlaying(false)}
-        className="hidden"
+        className="sr-only"
       />
       <SkyBackground camera={view === "sky" ? camera : undefined} />
 
@@ -649,6 +705,7 @@ function Studio() {
             {activeAmbientSound && (
               <Button
                 size="sm"
+                data-ambient-toggle=""
                 variant={
                   !ambientMuted && ambientPlaying ? "secondary" : "ghost"
                 }
@@ -879,7 +936,9 @@ function Studio() {
               }
               const updated = await post<Memory>(`/api/memories/${mem.id}/card`)
               syncMemory(updated)
-              setWorkspaceTab("gorseller")
+              if (updated.card) {
+                setWorkspaceTab("gorseller")
+              }
             })
           }
           onGenerateDrafts={() =>
@@ -907,14 +966,12 @@ function Studio() {
           onSelectImage={(imageId, imgMoment) =>
             act(`select/${imgMoment}`, { image_id: imageId })
           }
-          videoMode={videoMode}
-          onVideoModeChange={setVideoMode}
           onAnimate={(imageId, imgMoment) =>
             act("animate", {
               image_id: imageId,
               moment: imgMoment,
               blur_level: "medium",
-              duration_mode: videoMode,
+              duration_mode: "short",
             })
           }
           onMakeAmbient={() => act("ambient", { duration: 15, muffled: true })}
