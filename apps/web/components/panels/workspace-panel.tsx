@@ -22,7 +22,7 @@ import {
 } from "@/components/image-inputs"
 import { InterviewAudio } from "@/components/interview-audio"
 import { MistPanel } from "@/components/sky/mist-panel"
-import { media, type Config, type Memory, type Person } from "@/lib/api/client"
+import { media, type Memory, type Person } from "@/lib/api/client"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -39,15 +39,10 @@ type InputMode = "text" | "image" | "audio" | "video"
 export function WorkspacePanel({
   mem,
   person,
-  config,
   tab,
   onTabChange,
   text,
   onTextChange,
-  style,
-  onStyleChange,
-  blurLevel,
-  onBlurLevelChange,
   moment,
   onMomentChange,
   picked,
@@ -80,15 +75,10 @@ export function WorkspacePanel({
 }: {
   mem: Memory
   person?: Person
-  config?: Config
   tab: WorkspaceTab
   onTabChange: (tab: WorkspaceTab) => void
   text: string
   onTextChange: (val: string) => void
-  style: string
-  onStyleChange: (val: string) => void
-  blurLevel: "light" | "medium" | "heavy"
-  onBlurLevelChange: (val: "light" | "medium" | "heavy") => void
   moment: number
   onMomentChange: (val: number) => void
   picked?: string
@@ -497,56 +487,8 @@ export function WorkspacePanel({
                 </div>
               )}
 
-              {/* Stil & Bulanıklık + Tek Görsel Üretimi */}
+              {/* Tek Görsel Üretimi */}
               <div className="flex flex-col gap-2.5 rounded-2xl border border-border/50 bg-white/70 p-3">
-                <div className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    Görsel stili
-                  </span>
-                  <div className="grid grid-cols-3 gap-1 rounded-xl bg-foreground/[0.06] p-1">
-                    {Object.entries(config?.styles ?? {}).map(([k, label]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        onClick={() => onStyleChange(k)}
-                        className={`truncate rounded-lg px-2 py-1.5 text-xs font-medium transition-all ${
-                          k === style
-                            ? "bg-primary text-primary-foreground shadow-xs"
-                            : "text-foreground/75 hover:bg-white/60 hover:text-foreground"
-                        }`}
-                      >
-                        {label.split(":")[0]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    Yumuşatma
-                  </span>
-                  <div className="grid grid-cols-3 gap-1 rounded-xl bg-foreground/[0.06] p-1">
-                    {Object.entries(config?.blur_levels ?? {}).map(
-                      ([k, label]) => (
-                        <button
-                          key={k}
-                          type="button"
-                          onClick={() =>
-                            onBlurLevelChange(k as "light" | "medium" | "heavy")
-                          }
-                          className={`truncate rounded-lg px-2 py-1.5 text-xs font-medium transition-all ${
-                            k === blurLevel
-                              ? "bg-primary text-primary-foreground shadow-xs"
-                              : "text-foreground/75 hover:bg-white/60 hover:text-foreground"
-                          }`}
-                        >
-                          {label.split(":")[0]}
-                        </button>
-                      )
-                    )}
-                  </div>
-                </div>
-
                 {imageRefs.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {imageRefs.map((ref) => {

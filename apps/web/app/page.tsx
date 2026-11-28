@@ -59,10 +59,6 @@ export default function Page() {
   const [error, setError] = useState("")
 
   const [text, setText] = useState("")
-  const [style, setStyle] = useState("ruya")
-  const [blurLevel, setBlurLevel] = useState<"light" | "medium" | "heavy">(
-    "medium"
-  )
   const [moment, setMoment] = useState(0)
   const [picked, setPicked] = useState<string>()
   const [feedback, setFeedback] = useState("")
@@ -450,7 +446,6 @@ export default function Page() {
     })
     setMem(m)
     setNodeOffsets({})
-    setBlurLevel(m.blur_level ?? "medium")
     setMoment(0)
     setPicked(undefined)
     setFocusId(null)
@@ -682,15 +677,10 @@ export default function Page() {
         <WorkspacePanel
           mem={mem}
           person={person}
-          config={config}
           tab={workspaceTab}
           onTabChange={setWorkspaceTab}
           text={text}
           onTextChange={setText}
-          style={style}
-          onStyleChange={setStyle}
-          blurLevel={blurLevel}
-          onBlurLevelChange={setBlurLevel}
           moment={moment}
           onMomentChange={setMoment}
           picked={picked}
@@ -754,8 +744,8 @@ export default function Page() {
           }
           onGenerateDrafts={() =>
             act("drafts", {
-              style,
-              blur_level: blurLevel,
+              style: "ruya",
+              blur_level: "medium",
               moment,
               count: 1,
               ref_input_ids: selectedRefIds,
@@ -766,7 +756,7 @@ export default function Page() {
               image_id: imageId,
               moment: imgMoment,
               feedback,
-              blur_level: blurLevel,
+              blur_level: "medium",
               mode: refineMode,
               ref_input_ids: useRefsInRefine ? selectedRefIds : [],
             })
@@ -782,7 +772,7 @@ export default function Page() {
             act("animate", {
               image_id: imageId,
               moment: imgMoment,
-              blur_level: blurLevel,
+              blur_level: "medium",
               duration_mode: videoMode,
             })
           }
