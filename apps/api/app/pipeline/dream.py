@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -81,6 +82,12 @@ class DreamReport:
     global_sharpness: float
     blur_level: str
 
+
+# Bellek: tek bir 1376x768 görsel filtrede ~210 MB tepe kullanıyor. Küçük bulut makinesinde
+# (FastAPI Cloud Hobby) paralel işler uygulamayı çökertiyordu. Ağır işler sıraya alınır ve
+# işlenen görselin uzun kenarı sınırlanır.
+MAX_SIDE = 1024
+_HEAVY = threading.Lock()
 
 _FRONTAL_CASCADES = [
     cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml"),  # type: ignore[attr-defined]
@@ -468,7 +475,20 @@ def apply(
     keep_clearer_norm: list[tuple[int, int, int, int]] | None = None,
 ) -> DreamReport:
     """Apply the local selective dreamy filter to an image file and save JPEG to `dst`."""
+    with _HEAVY:
+        return _apply_locked(src, dst, style, blur_level, blur_more_norm, keep_clearer_norm)
+
+
+def _apply_locked(
+    src: Path,
+    dst: Path,
+    style: str,
+    blur_level: str,
+    blur_more_norm: list[tuple[int, int, int, int]] | None,
+    keep_clearer_norm: list[tuple[int, int, int, int]] | None,
+) -> DreamReport:
     img = Image.open(src).convert("RGB")
+    img.thumbnail((MAX_SIDE, MAX_SIDE))
     w, h = img.size
     blur_more_px = norm_boxes_to_pixels(blur_more_norm, w, h)
     keep_clearer_px = norm_boxes_to_pixels(keep_clearer_norm, w, h)
@@ -490,6 +510,11 @@ def soften_video(
     blur_level: str = "medium",
 ) -> int:
     """Apply frame-by-frame optical & face softening to a generated video, preserving audio."""
+    with _HEAVY:
+        return _soften_video_locked(src, dst, style, blur_level)
+
+
+def _soften_video_locked(src: Path, dst: Path, style: str, blur_level: str) -> int:
     cap = cv2.VideoCapture(str(src))
     if not cap.isOpened():
         shutil.copy2(src, dst)
@@ -504,6 +529,8 @@ def soften_video(
         cap.release()
         shutil.copy2(src, dst)
         return 0
+    scale = min(1.0, MAX_SIDE / max(w, h))
+    w, h = int(w * scale) // 2 * 2, int(h * scale) // 2 * 2
 
     tmp_silent = dst.with_name(f"{dst.stem}_tmp_silent.mp4")
     writer = cv2.VideoWriter(
@@ -523,6 +550,8 @@ def soften_video(
             ok, bgr = cap.read()
             if not ok:
                 break
+            if scale < 1.0:
+                bgr = cv2.resize(bgr, (w, h), interpolation=cv2.INTER_AREA)
             rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
             detected = _detect_faces(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY))
             if detected:
