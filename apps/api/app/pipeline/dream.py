@@ -616,7 +616,8 @@ def _soften_video_locked(
                 bgr = cv2.resize(bgr, (w, h), interpolation=cv2.INTER_AREA)
             if index % DETECT_EVERY == 0:
                 gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-                sigma = _global_soften_sigma(gray, preset.global_sharpness_max)
+                video_sharpness_max = preset.global_sharpness_max * 1.35
+                sigma = _global_soften_sigma(gray, video_sharpness_max)
                 # Half-resolution skin-gated face scan for speed and zero false-positive squares.
                 half_bgr = cv2.resize(bgr, (w // 2, h // 2), interpolation=cv2.INTER_AREA)
                 half_gray = cv2.cvtColor(half_bgr, cv2.COLOR_BGR2GRAY)
