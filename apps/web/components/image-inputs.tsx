@@ -128,7 +128,9 @@ export function ImageInputs({
   async function submit() {
     if (!staged.length || busy || sending) return
     if (missingCaptions) {
-      setError('Her fotoğraf için kısa bir açıklama yazın (ör. "Arkadaşım Mehmet").')
+      setError(
+        'Her fotoğraf için kısa bir açıklama yazın (ör. "Arkadaşım Mehmet").'
+      )
       return
     }
     setError("")
@@ -174,7 +176,8 @@ export function ImageInputs({
       >
         <div className="flex flex-col gap-1">
           <span className="font-medium text-foreground">
-            Fotoğrafları sürükleyip bırakın veya seçin (en fazla {MAX_FILES} adet)
+            Fotoğrafları sürükleyip bırakın veya seçin (en fazla {MAX_FILES}{" "}
+            adet)
           </span>
           <span className="text-muted-foreground">
             {likenessAllowed
@@ -216,7 +219,7 @@ export function ImageInputs({
                 aria-label={`${s.file.name} kaldır`}
                 disabled={disabled}
                 onClick={() => removeStaged(s.id)}
-                className="absolute top-3 right-3 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-xs font-semibold shadow hover:bg-destructive hover:text-destructive-foreground"
+                className="hover:text-destructive-foreground absolute top-3 right-3 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-xs font-semibold shadow hover:bg-destructive"
               >
                 ×
               </button>
@@ -235,7 +238,9 @@ export function ImageInputs({
                 onChange={(e) => updateCaption(s.id, e.target.value)}
                 placeholder='Açıklama (zorunlu): ör. "Arkadaşım Mehmet"'
                 className={
-                  s.caption.trim() ? "h-8 text-xs" : "h-8 border-amber-500/60 text-xs"
+                  s.caption.trim()
+                    ? "h-8 text-xs"
+                    : "h-8 border-amber-500/60 text-xs"
                 }
               />
             </div>
@@ -274,7 +279,8 @@ export function ImageInputs({
 
       {staged.length > 0 && missingCaptions && (
         <p className="text-xs text-amber-600 dark:text-amber-400">
-          Her fotoğraf için kısa bir açıklama yazın (ör. &quot;Arkadaşım Mehmet&quot;).
+          Her fotoğraf için kısa bir açıklama yazın (ör. &quot;Arkadaşım
+          Mehmet&quot;).
         </p>
       )}
 

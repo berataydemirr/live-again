@@ -8,7 +8,7 @@ Stack: Next.js 16 (React 19, Tailwind 4, shadcn), FastAPI (Python 3.11+, `uv`) v
 
 | Yol | Ne |
 |---|---|
-| `apps/web` | Next.js arayüzü. Tek sayfa: kişi kartı, görüşme, anı kartı, görseller, film, dışa veri paneli. |
+| `apps/web` | Next.js arayüzü. Tek sayfa: açılış bulutu + pie menü, bulut gökyüzü (anı kümeleri, ışık ipleri, ufuk), sis panelleri (yeni anı, çalışma alanı, dışa veri). |
 | `apps/api/app/privacy/` | KVKK katmanı. `text.py` metin maskeleme, `media.py` EXIF, yüz bulanıklaştırma, kare ve ses ayırma. |
 | `apps/api/app/integrations/fal/` | fal'ın tek kapısı. `registry.py` model listesi, `client.py` çağrı, dışa veri kaydı, indirme. |
 | `apps/api/app/integrations/web/` | Wikipedia araştırması. |

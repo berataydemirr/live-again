@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { Fraunces, Geist_Mono, Inter } from "next/font/google"
+import { Cormorant_Garamond, Geist_Mono, Inter } from "next/font/google"
 
 import "@workspace/ui/globals.css"
 import "./theme.css"
@@ -10,15 +10,16 @@ const inter = Inter({
   subsets: ["latin", "latin-ext"],
   variable: "--font-sans",
 })
-const fontSerif = Fraunces({
+const fontSerif = Cormorant_Garamond({
   subsets: ["latin", "latin-ext"],
+  weight: ["500", "600"],
   variable: "--font-serif",
 })
 const fontMono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" })
 
 export const metadata: Metadata = {
   title: "Live Again",
-  description: "Aileler için anı hatırlama uygulaması",
+  description: "Aileler için rüyamsı anı hatırlama uygulaması",
 }
 
 export default function RootLayout({

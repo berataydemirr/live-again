@@ -1,71 +1,248 @@
-/* Live Again görsel kimliği: sıcak, kâğıt tonlu, nostaljik. packages/ui temasının üstüne yazar. */
+/* Live Again görsel kimliği: beyaz, ruhani, bulut gökyüzü. */
 
 :root {
-  --background: oklch(0.982 0.012 82);
-  --foreground: oklch(0.27 0.025 50);
-  --card: oklch(0.995 0.006 85);
-  --card-foreground: oklch(0.27 0.025 50);
-  --popover: oklch(0.995 0.006 85);
-  --popover-foreground: oklch(0.27 0.025 50);
-  --primary: oklch(0.56 0.12 42);
-  --primary-foreground: oklch(0.99 0.005 85);
-  --secondary: oklch(0.95 0.02 78);
-  --secondary-foreground: oklch(0.3 0.03 50);
-  --muted: oklch(0.955 0.014 80);
-  --muted-foreground: oklch(0.5 0.025 60);
-  --accent: oklch(0.94 0.025 75);
-  --accent-foreground: oklch(0.3 0.03 50);
-  --border: oklch(0.9 0.016 75);
-  --input: oklch(0.9 0.016 75);
-  --ring: oklch(0.7 0.08 50);
-  --radius: 0.85rem;
-}
-
-.dark {
-  --background: oklch(0.19 0.012 50);
-  --foreground: oklch(0.94 0.012 80);
-  --card: oklch(0.225 0.014 50);
-  --card-foreground: oklch(0.94 0.012 80);
-  --popover: oklch(0.225 0.014 50);
-  --popover-foreground: oklch(0.94 0.012 80);
-  --primary: oklch(0.76 0.11 60);
-  --primary-foreground: oklch(0.2 0.02 50);
-  --secondary: oklch(0.28 0.014 50);
-  --secondary-foreground: oklch(0.94 0.012 80);
-  --muted: oklch(0.27 0.012 50);
-  --muted-foreground: oklch(0.72 0.02 70);
-  --accent: oklch(0.3 0.016 50);
-  --accent-foreground: oklch(0.94 0.012 80);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.6 0.08 55);
+  --background: oklch(0.985 0.006 95);
+  --foreground: oklch(0.32 0.03 275);
+  --card: oklch(1 0 0 / 0.65);
+  --card-foreground: oklch(0.32 0.03 275);
+  --popover: oklch(0.995 0.005 95 / 0.94);
+  --popover-foreground: oklch(0.32 0.03 275);
+  --primary: oklch(0.76 0.1 82);
+  --primary-foreground: oklch(0.26 0.04 275);
+  --secondary: oklch(0.955 0.018 295);
+  --secondary-foreground: oklch(0.32 0.03 275);
+  --muted: oklch(0.965 0.012 295);
+  --muted-foreground: oklch(0.52 0.025 280);
+  --accent: oklch(0.95 0.024 88);
+  --accent-foreground: oklch(0.3 0.035 275);
+  --border: oklch(0.9 0.018 290 / 0.8);
+  --input: oklch(0.9 0.018 290 / 0.9);
+  --ring: oklch(0.82 0.08 85);
+  --radius: 1rem;
+  --thread: oklch(0.68 0.05 290 / 0.55);
+  --thread-glow: oklch(0.88 0.08 88 / 0.55);
+  --beam: oklch(0.99 0.04 95);
 }
 
 body {
   background-color: var(--background);
   background-image:
-    radial-gradient(60rem 30rem at 85% -10%, oklch(0.9 0.06 60 / 0.35), transparent 70%),
-    radial-gradient(50rem 30rem at -10% 110%, oklch(0.88 0.05 30 / 0.25), transparent 70%);
+    radial-gradient(
+      70rem 36rem at 50% -8%,
+      oklch(0.94 0.045 92 / 0.72),
+      transparent 72%
+    ),
+    radial-gradient(
+      60rem 34rem at 15% 108%,
+      oklch(0.94 0.03 295 / 0.45),
+      transparent 72%
+    ),
+    radial-gradient(
+      54rem 30rem at 88% 100%,
+      oklch(0.95 0.025 275 / 0.35),
+      transparent 70%
+    );
   background-attachment: fixed;
+  color: var(--foreground);
 }
 
-.dark body {
-  background-image:
-    radial-gradient(60rem 30rem at 85% -10%, oklch(0.4 0.06 50 / 0.25), transparent 70%),
-    radial-gradient(50rem 30rem at -10% 110%, oklch(0.35 0.05 30 / 0.2), transparent 70%);
-}
-
-/* Başlıklarda serif yazı */
 .font-heading {
   font-family: var(--font-serif), Georgia, "Times New Roman", serif;
   font-weight: 500;
   letter-spacing: -0.01em;
 }
 
-/* Görsel kartlarına yumuşak hover */
-[alt="Sentetik anı görseli"] {
-  transition: transform 300ms ease;
+/* Kenarları belirsiz sis paneli */
+.mist-panel {
+  isolation: isolate;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 24px 60px -18px rgba(120, 110, 165, 0.16);
+  animation: sky-fade-up 280ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
 }
-button:hover > [alt="Sentetik anı görseli"] {
-  transform: scale(1.03);
+
+.mist-panel::before {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  z-index: -1;
+  border-radius: 42px;
+  background: rgba(255, 255, 255, 0.88);
+  filter: blur(18px);
+  pointer-events: none;
+}
+
+.mist-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.78 0.03 285 / 0.45) transparent;
+}
+
+.mist-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.mist-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: oklch(0.78 0.03 285 / 0.45);
+}
+
+/* Bulut çerçevesi katmanları */
+.cloud-frame-shadow {
+  filter: drop-shadow(0 18px 30px rgba(140, 120, 180, 0.18));
+}
+
+.cloud-window-mask {
+  -webkit-mask-image: radial-gradient(
+    ellipse at center,
+    #000 58%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(ellipse at center, #000 58%, transparent 100%);
+}
+
+.cloud-veil-mask {
+  -webkit-mask-image: radial-gradient(
+    ellipse at center,
+    transparent 42%,
+    #000 72%
+  );
+  mask-image: radial-gradient(ellipse at center, transparent 42%, #000 72%);
+}
+
+/* Işık hüzmeli ağlar */
+.sky-thread-group {
+  cursor: pointer;
+}
+
+.sky-thread-line {
+  stroke: var(--thread);
+  transition:
+    stroke 200ms ease,
+    stroke-width 200ms ease;
+}
+
+.sky-thread-glow {
+  stroke: var(--thread-glow);
+  filter: blur(3px);
+  transition: opacity 200ms ease;
+}
+
+.sky-thread-group:hover .sky-thread-line,
+.sky-thread-group:focus-visible .sky-thread-line {
+  stroke: oklch(0.58 0.09 82 / 0.85);
+}
+
+.sky-thread-group:hover .sky-thread-glow,
+.sky-thread-group:focus-visible .sky-thread-glow {
+  opacity: 0.95;
+}
+
+.sky-beam {
+  stroke: var(--beam);
+  stroke-dasharray: 8 92;
+  animation: sky-beam 7s linear infinite;
+}
+
+.sky-beam-once {
+  stroke: oklch(0.95 0.08 88);
+  stroke-dasharray: 18 82;
+  animation: sky-beam-once 550ms cubic-bezier(0.22, 0.8, 0.24, 1) forwards;
+}
+
+.sky-float {
+  animation: sky-float var(--float-dur, 7.5s) ease-in-out infinite;
+  animation-delay: var(--float-delay, 0s);
+}
+
+.sky-drift {
+  animation: sky-drift var(--drift-dur, 90s) linear infinite;
+  animation-delay: var(--drift-delay, 0s);
+}
+
+.sky-pulse-glow {
+  animation: sky-pulse-glow 3.4s ease-in-out infinite;
+}
+
+@keyframes sky-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+@keyframes sky-drift {
+  0% {
+    transform: translate3d(-4%, 0, 0);
+  }
+  50% {
+    transform: translate3d(4%, -10px, 0);
+  }
+  100% {
+    transform: translate3d(-4%, 0, 0);
+  }
+}
+
+@keyframes sky-beam {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes sky-beam-once {
+  from {
+    stroke-dashoffset: 100;
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 0.2;
+  }
+}
+
+@keyframes sky-pulse-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1.06);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.11);
+  }
+}
+
+@keyframes sky-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sky-float,
+  .sky-drift,
+  .sky-beam,
+  .sky-beam-once,
+  .sky-pulse-glow,
+  .mist-panel {
+    animation: none !important;
+  }
+
+  .sky-world,
+  .sky-node,
+  .sky-parallax {
+    transition-duration: 0ms !important;
+  }
 }
