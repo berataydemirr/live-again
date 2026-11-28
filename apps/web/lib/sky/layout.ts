@@ -237,25 +237,20 @@ export function buildSky(
         m.jobs?.taslak?.status === "running" &&
         ghostMoment === g
       ) {
-        for (let k = 0; k < 4; k++) {
-          const theta = ((180 - ((k + 1) * 180) / 5) * Math.PI) / 180
-          const gxPos = gx + Math.cos(theta) * (GROUP_R * 0.85)
-          const gyPos = gy + Math.sin(theta) * (GROUP_R * 0.65)
-          const ghostId = `ghost:${m.id}:${g}:${k}`
-          pushNode({
-            id: ghostId,
-            kind: "ghost",
-            memoryId: m.id,
-            x: gxPos,
-            y: gyPos,
-            w: IMG_W * 0.85,
-            h: IMG_H * 0.85,
-            seed: hashSeed(ghostId),
-            label: "Taslak üretiliyor…",
-            moment: g,
-          })
-          edges.push(makeEdge(cardId, ghostId, "card"))
-        }
+        const ghostId = `ghost:${m.id}:${g}:0`
+        pushNode({
+          id: ghostId,
+          kind: "ghost",
+          memoryId: m.id,
+          x: gx,
+          y: gy - GROUP_R * 0.55,
+          w: IMG_W * 0.92,
+          h: IMG_H * 0.92,
+          seed: hashSeed(ghostId),
+          label: "Görsel üretiliyor…",
+          moment: g,
+        })
+        edges.push(makeEdge(cardId, ghostId, "card"))
       } else if (m.card) {
         const ghostId = `ghost:${m.id}:${g}:empty`
         pushNode({

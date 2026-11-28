@@ -135,50 +135,60 @@ async def drafts(
     level: BlurLevel = blur_level or m.blur_level
     moment = min(moment, max(0, len(m.card.moments) - 1))
     prompt = prompts.image_prompt(m.card, moment, style, m.research)
-    jobs = [
-        client.call(
-            memory_id,
-            DRAFT,
-            {
-                "prompt": prompt,
-                "num_images": count,
-                "aspect_ratio": "16:9",
-                "resolution": "1K",
-                "output_format": "jpeg",
-            },
-            f"{count} taslak (an {moment + 1})",
-            estimate("draft", count=count),
-            person,
-        )
-    ]
+    jobs: list = []
+    models_used: list[Model] = []
 
-    # If family reference image(s) are selected/present, generate one reference-guided draft.
+    # If family reference image(s) are selected/present, generate a reference-guided draft.
     refs = image_input.resolve_reference_images(m, ref_input_ids, default_all_images=True)
-    if refs:
-        ref_urls = [
+    ref_urls = (
+        [
             await client.upload(await objectstore.ensure_local(r.safe_file))
             for r in refs
             if r.safe_file
         ]
-        if ref_urls:
-            ref_prompt = image_input.build_draft_ref_prompt(refs, prompt)
-            jobs.append(
-                client.call(
-                    memory_id,
-                    REFINE,
-                    {
-                        "prompt": ref_prompt,
-                        "image_urls": ref_urls,
-                        "aspect_ratio": "16:9",
-                        "resolution": "1K",
-                        "output_format": "jpeg",
-                    },
-                    "Aile fotoğrafı referanslı taslak",
-                    estimate("refine"),
-                    person,
-                    [r.safe_file.rsplit("/", 1)[-1] for r in refs if r.safe_file],
-                )
+        if refs
+        else []
+    )
+
+    if count > 1 or not ref_urls:
+        jobs.append(
+            client.call(
+                memory_id,
+                DRAFT,
+                {
+                    "prompt": prompt,
+                    "num_images": count,
+                    "aspect_ratio": "16:9",
+                    "resolution": "1K",
+                    "output_format": "jpeg",
+                },
+                f"{count} taslak (an {moment + 1})",
+                estimate("draft", count=count),
+                person,
             )
+        )
+        models_used.append(DRAFT)
+
+    if ref_urls:
+        ref_prompt = image_input.build_draft_ref_prompt(refs, prompt)
+        jobs.append(
+            client.call(
+                memory_id,
+                REFINE,
+                {
+                    "prompt": ref_prompt,
+                    "image_urls": ref_urls,
+                    "aspect_ratio": "16:9",
+                    "resolution": "1K",
+                    "output_format": "jpeg",
+                },
+                "Aile fotoğrafı referanslı taslak",
+                estimate("refine"),
+                person,
+                [r.safe_file.rsplit("/", 1)[-1] for r in refs if r.safe_file],
+            )
+        )
+        models_used.append(REFINE)
 
     ambient_task = (
         asyncio.create_task(_safe_ambient(memory_id, m.card, person)) if with_ambient else None
@@ -189,7 +199,7 @@ async def drafts(
     draft_round_id = store.new_id()
     kept_items: list[tuple[str, dict, Model]] = []
     keep_tasks = []
-    for res, model in zip(results, [DRAFT, REFINE], strict=False):
+    for res, model in zip(results, models_used, strict=False):
         for img in res.get("images", []):
             iid = store.new_id()
             kept_items.append((iid, img, model))
@@ -226,6 +236,8 @@ async def drafts(
         mm.style = style  # type: ignore[assignment]
         mm.blur_level = level
         mm.images.extend(new)
+        if new and (len(new) == 1 or moment not in mm.selected):
+            mm.selected[moment] = new[-1].id
 
 
 async def refine(

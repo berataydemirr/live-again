@@ -419,63 +419,121 @@ export function WorkspacePanel({
         </TabsContent>
 
         {/* ---------------- SEKME 2: GÖRSELLER ---------------- */}
-        <TabsContent value="gorseller" className="flex flex-col gap-4">
+        <TabsContent value="gorseller" className="flex flex-col gap-3.5">
           {card && (
             <>
-              {card.moments.length > 1 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {card.moments.map((m, idx) => (
-                    <Button
-                      key={idx}
-                      size="sm"
-                      variant={idx === moment ? "default" : "outline"}
-                      className="rounded-full text-xs"
-                      onClick={() => {
-                        onMomentChange(idx)
-                        onPick(undefined)
+              {/* An seçici: taşmayan kısa sekmeler + tam açıklama kartı */}
+              {card.moments.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  {card.moments.length > 1 && (
+                    <div
+                      className="grid gap-1 rounded-xl bg-foreground/[0.06] p-1"
+                      style={{
+                        gridTemplateColumns: `repeat(${card.moments.length}, minmax(0, 1fr))`,
                       }}
                     >
-                      {idx + 1}. {m.caption}
-                    </Button>
-                  ))}
+                      {card.moments.map((_, idx) => {
+                        const hasImg = mem.images.some((i) => i.moment === idx)
+                        const isActive = idx === moment
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              onMomentChange(idx)
+                              onPick(undefined)
+                            }}
+                            className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-all ${
+                              isActive
+                                ? "bg-primary text-primary-foreground shadow-xs"
+                                : "text-foreground/75 hover:bg-white/60 hover:text-foreground"
+                            }`}
+                          >
+                            <span>An {idx + 1}</span>
+                            {hasImg && (
+                              <span
+                                className={`size-1.5 rounded-full ${
+                                  isActive
+                                    ? "bg-primary-foreground/80"
+                                    : "bg-primary/65"
+                                }`}
+                              />
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  {card.moments[moment]?.caption && (
+                    <div className="flex items-start justify-between gap-2 rounded-2xl border border-border/60 bg-white/75 px-3.5 py-2.5 text-xs leading-relaxed text-foreground/90">
+                      <p>{card.moments[moment]!.caption}</p>
+                      {moment + 1 < card.moments.length &&
+                        images.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onMomentChange(moment + 1)
+                              onPick(undefined)
+                            }}
+                            className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-medium text-secondary-foreground hover:bg-secondary/80"
+                          >
+                            Sonraki an →
+                          </button>
+                        )}
+                    </div>
+                  )}
                 </div>
               )}
 
-              {/* Stil & Bulanıklık + Taslak Üret */}
-              <div className="flex flex-col gap-2.5 rounded-2xl bg-white/55 p-3">
-                <div className="flex flex-wrap gap-1">
-                  {Object.entries(config?.styles ?? {}).map(([k, label]) => (
-                    <Button
-                      key={k}
-                      size="sm"
-                      variant={k === style ? "secondary" : "ghost"}
-                      className="h-7 rounded-full text-xs"
-                      onClick={() => onStyleChange(k)}
-                    >
-                      {label.split(":")[0]}
-                    </Button>
-                  ))}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1">
-                  <span className="mr-1 text-[11px] text-muted-foreground">
-                    Bulanıklık:
+              {/* Stil & Bulanıklık + Tek Görsel Üretimi */}
+              <div className="flex flex-col gap-2.5 rounded-2xl border border-border/50 bg-white/70 p-3">
+                <div className="flex flex-col gap-1">
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    Görsel stili
                   </span>
-                  {Object.entries(config?.blur_levels ?? {}).map(
-                    ([k, label]) => (
-                      <Button
+                  <div className="grid grid-cols-3 gap-1 rounded-xl bg-foreground/[0.06] p-1">
+                    {Object.entries(config?.styles ?? {}).map(([k, label]) => (
+                      <button
                         key={k}
-                        size="sm"
-                        variant={k === blurLevel ? "secondary" : "ghost"}
-                        className="h-7 rounded-full text-xs"
-                        onClick={() =>
-                          onBlurLevelChange(k as "light" | "medium" | "heavy")
-                        }
+                        type="button"
+                        onClick={() => onStyleChange(k)}
+                        className={`truncate rounded-lg px-2 py-1.5 text-xs font-medium transition-all ${
+                          k === style
+                            ? "bg-primary text-primary-foreground shadow-xs"
+                            : "text-foreground/75 hover:bg-white/60 hover:text-foreground"
+                        }`}
                       >
                         {label.split(":")[0]}
-                      </Button>
-                    )
-                  )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    Yumuşatma
+                  </span>
+                  <div className="grid grid-cols-3 gap-1 rounded-xl bg-foreground/[0.06] p-1">
+                    {Object.entries(config?.blur_levels ?? {}).map(
+                      ([k, label]) => (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() =>
+                            onBlurLevelChange(k as "light" | "medium" | "heavy")
+                          }
+                          className={`truncate rounded-lg px-2 py-1.5 text-xs font-medium transition-all ${
+                            k === blurLevel
+                              ? "bg-primary text-primary-foreground shadow-xs"
+                              : "text-foreground/75 hover:bg-white/60 hover:text-foreground"
+                          }`}
+                        >
+                          {label.split(":")[0]}
+                        </button>
+                      )
+                    )}
+                  </div>
                 </div>
 
                 {imageRefs.length > 0 && (
@@ -507,14 +565,17 @@ export function WorkspacePanel({
 
                 <Button
                   size="sm"
+                  variant={images.length > 0 ? "outline" : "default"}
                   disabled={job("taslak") === "running"}
                   onClick={onGenerateDrafts}
                   className="w-full rounded-full"
                 >
                   <IconSparkles className="mr-1.5 size-4" />
                   {job("taslak") === "running"
-                    ? "Bulutlar üretiliyor…"
-                    : "4 taslak üret"}
+                    ? "Görsel üretiliyor…"
+                    : images.length > 0
+                      ? "Yeni varyasyon üret"
+                      : "Görsel üret"}
                 </Button>
               </div>
 
@@ -572,17 +633,23 @@ export function WorkspacePanel({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="flex-1 rounded-full text-xs"
-                      onClick={() =>
-                        void onSelectImage(activeImg.id, activeImg.moment)
-                      }
-                    >
-                      Bu an için seç
-                    </Button>
-                    <div className="flex rounded-full bg-secondary/70 p-0.5">
+                    {selectedId === activeImg.id ? (
+                      <span className="inline-flex h-8 flex-1 items-center justify-center rounded-full bg-accent px-3 text-xs font-medium text-accent-foreground">
+                        Seçili ✓
+                      </span>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="flex-1 rounded-full text-xs"
+                        onClick={() =>
+                          void onSelectImage(activeImg.id, activeImg.moment)
+                        }
+                      >
+                        Bu an için seç
+                      </Button>
+                    )}
+                    <div className="flex rounded-full bg-foreground/[0.06] p-0.5">
                       {(
                         [
                           ["short", "6 sn"],
@@ -595,8 +662,8 @@ export function WorkspacePanel({
                           onClick={() => onVideoModeChange(vm)}
                           className={`rounded-full px-2 py-1 text-[11px] font-medium transition-colors ${
                             videoMode === vm
-                              ? "bg-white text-foreground shadow-2xs"
-                              : "text-muted-foreground hover:text-foreground"
+                              ? "bg-primary text-primary-foreground shadow-2xs"
+                              : "text-foreground/70 hover:text-foreground"
                           }`}
                         >
                           {vLabel}
@@ -620,31 +687,28 @@ export function WorkspacePanel({
                     rows={2}
                     value={feedback}
                     onChange={(e) => onFeedbackChange(e.target.value)}
-                    placeholder="Düzeltme notu: “Ceketi deriydi, ışık daha sıcaktı…”"
-                    className="bg-white/80 text-xs"
+                    placeholder="Neyi değiştirelim? Örn. “Ceketi deriydi, ışık daha sıcaktı…”"
+                    className="bg-white/85 text-xs"
                   />
 
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <div className="flex gap-1">
-                      {(
-                        [
-                          ["auto", "Otomatik"],
-                          ["single", "Tek"],
-                          ["divergent", "Alternatif"],
-                        ] as const
-                      ).map(([mKey, mLabel]) => (
-                        <Button
-                          key={mKey}
-                          type="button"
-                          size="sm"
-                          variant={refineMode === mKey ? "secondary" : "ghost"}
-                          className="h-7 rounded-full text-[11px]"
-                          onClick={() => onRefineModeChange(mKey)}
-                        >
-                          {mLabel}
-                        </Button>
-                      ))}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onRefineModeChange(
+                          refineMode === "divergent" ? "single" : "divergent"
+                        )
+                      }
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                        refineMode === "divergent"
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-foreground/[0.06] text-foreground/75 hover:bg-foreground/[0.1]"
+                      }`}
+                    >
+                      {refineMode === "divergent"
+                        ? "2 alternatif üret ✓"
+                        : "2 alternatif üret"}
+                    </button>
 
                     {imageRefs.length > 0 && (
                       <Button

@@ -243,18 +243,13 @@ def _paint_boxes(
 def _organic_focus_map(
     h: int, w: int, base_weight: float, look_k: float
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Build low-frequency drifting mist weight map and normalized radius map."""
-    rng = np.random.default_rng(19)
-    coarse = rng.uniform(-1.0, 1.0, (4, 6)).astype(np.float32)
-    drift = cv2.resize(coarse, (w, h), interpolation=cv2.INTER_CUBIC)
-    drift = cv2.GaussianBlur(drift, (0, 0), sigmaX=max(8.0, w / 12.0), sigmaY=max(8.0, h / 12.0))
-
+    """Build smooth radial optical depth-of-field map (crisp center, soft periphery)."""
     yy, xx = np.mgrid[0:h, 0:w]
     r = np.sqrt(((xx - w / 2) / max(w / 2, 1)) ** 2 + ((yy - h / 2) / max(h / 2, 1)) ** 2).astype(
         np.float32
     )
-    periphery = 0.16 * look_k * (np.clip((r - 0.38) / 0.62, 0.0, 1.0) ** 1.7)
-    focus_map = np.clip(base_weight + drift * (0.08 * look_k) + periphery, 0.04, 0.65)
+    periphery = 0.22 * look_k * (np.clip((r - 0.35) / 0.65, 0.0, 1.0) ** 1.6)
+    focus_map = np.clip(base_weight + periphery, 0.04, 0.65)
     return focus_map, r
 
 
@@ -456,20 +451,20 @@ def apply_array(
     a = soft_rgb.astype(np.float32) / 255.0
 
     # 5) Subtle Pro-Mist golden bloom, warm amber veil, gentle vignette, and fine 35mm film grain.
-    bright = np.clip((a - 0.62) / 0.38, 0, 1)
+    bright = np.clip((a - 0.64) / 0.36, 0, 1)
     glow_sigma = max(6.0, max(w, h) / 32.0)
     glow = cv2.GaussianBlur(bright, (0, 0), sigmaX=glow_sigma, sigmaY=glow_sigma)
-    a = 1.0 - (1.0 - a) * (1.0 - glow * 0.21 * look_k)
+    a = 1.0 - (1.0 - a) * (1.0 - glow * 0.18 * look_k)
 
     haze = np.array([1.0, 0.96, 0.87], dtype=np.float32)
-    a = a * (1.0 - 0.065 * look_k) + haze * (0.065 * look_k)
+    a = a * (1.0 - 0.035 * look_k) + haze * (0.035 * look_k)
     a = a * (1.0 - preset.vignette * look_k * np.clip(r - 0.55, 0, 1)[..., None])
 
     rng = np.random.default_rng(7)
     a = a + rng.normal(0, 0.008 * look_k, a.shape[:2])[..., None]
 
     out_pil = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
-    out_pil = ImageEnhance.Color(out_pil).enhance(1.0 - 0.06 * look_k)
+    out_pil = ImageEnhance.Color(out_pil).enhance(1.0 - 0.03 * look_k)
     out = np.asarray(out_pil)
 
     # 6) Global sharpness ceiling gate.

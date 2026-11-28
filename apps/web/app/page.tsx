@@ -67,11 +67,14 @@ export default function Page() {
   const [picked, setPicked] = useState<string>()
   const [feedback, setFeedback] = useState("")
   const [refineMode, setRefineMode] = useState<"auto" | "single" | "divergent">(
-    "auto"
+    "single"
   )
   const [selectedRefIds, setSelectedRefIds] = useState<string[]>([])
   const [useRefsInRefine, setUseRefsInRefine] = useState(false)
   const [videoMode, setVideoMode] = useState<"short" | "story30">("short")
+  const [nodeOffsets, setNodeOffsets] = useState<
+    Record<string, { dx: number; dy: number }>
+  >({})
 
   const [view, setView] = useState<ViewMode>("home")
   const [panel, setPanel] = useState<PanelKind>(null)
@@ -224,7 +227,7 @@ export default function Page() {
       syncMemory(updated)
     })
 
-  const graph = useMemo(
+  const baseGraph = useMemo(
     () =>
       buildSky(
         memories,
@@ -234,6 +237,17 @@ export default function Page() {
       ),
     [memories, mem?.id, mem?.jobs?.taslak?.status, gathered, moment]
   )
+
+  const graph = useMemo(() => {
+    if (Object.keys(nodeOffsets).length === 0) return baseGraph
+    return {
+      ...baseGraph,
+      nodes: baseGraph.nodes.map((n) => {
+        const off = nodeOffsets[n.id]
+        return off ? { ...n, x: n.x + off.dx, y: n.y + off.dy } : n
+      }),
+    }
+  }, [baseGraph, nodeOffsets])
 
   const rightOffset =
     panel && typeof window !== "undefined" && window.innerWidth >= 768
@@ -558,10 +572,21 @@ export default function Page() {
           flying={flying}
           focusId={focusId}
           travelEdgeId={travelEdgeId}
+          hasMovedNodes={Object.keys(nodeOffsets).length > 0}
           activeCardRef={activeCardRef}
           onCameraChange={setCamera}
           onStopFlying={() => setFlying(false)}
           onFocusNode={focusNode}
+          onMoveNode={(nodeId, dx, dy) =>
+            setNodeOffsets((prev) => {
+              const cur = prev[nodeId] ?? { dx: 0, dy: 0 }
+              return {
+                ...prev,
+                [nodeId]: { dx: cur.dx + dx, dy: cur.dy + dy },
+              }
+            })
+          }
+          onResetNodes={() => setNodeOffsets({})}
           onTravelEdge={travelEdge}
           onFitCluster={() => fitCluster()}
         />
@@ -710,7 +735,7 @@ export default function Page() {
               style,
               blur_level: blurLevel,
               moment,
-              count: 4,
+              count: 1,
               ref_input_ids: selectedRefIds,
             })
           }

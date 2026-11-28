@@ -88,8 +88,8 @@ export function PieMenu({
                     className={cn(
                       "transition-transform duration-300 group-hover:scale-110",
                       primary
-                        ? "size-7 text-primary-foreground"
-                        : "size-6 text-foreground/80"
+                        ? "size-7 text-foreground"
+                        : "size-6 text-foreground/85"
                     )}
                     stroke={1.6}
                   />
