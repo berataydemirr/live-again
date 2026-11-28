@@ -67,11 +67,17 @@ R2 değişkenleri (`R2_*`) doluysa üretilen medya Cloudflare R2'ye (S3 uyumlu) 
 
 Anahtar şeması `media/<memory_id>/<dosya adı>`dır. Her yükleme kural #2 gereği `memory.egress`'e yazılır (`endpoint=r2://<bucket>`, örn. amaç "medya arşivi", "Temizlenmiş fotoğraf arşivi") ve arayüz panelinde görünür. Bucket erişimi private'dır; public taraf yalnızca CDN okuma adresidir.
 
+## Kayıt yedeği (`app/core/backup.py`)
+
+Deploy'da sunucu diski geçicidir. R2 açıksa kişi ve anı kayıtları her kayıtta **AES-GCM ile şifrelenip** `records/` altına yazılır; sunucu yeniden başlayınca geri yüklenir. Anahtar sunucudaki gizli R2 anahtarından türetilir ve hiçbir yere yazılmaz. Kova herkese açık olsa da bu dosyalar anahtarsız okunamaz. Yarım kalan işler açılışta "tekrar deneyin" hatasına çevrilir.
+
+Tarayıcılar medyayı `*.r2.dev` yerine API üzerinden (`/api/r2/...`) alır, çünkü bazı ağlar (Türkiye'deki internet sağlayıcıları) `r2.dev`'i engelliyor.
+
 ## Bilinen boşluklar
 
 - Yerel Türkçe kişi adı modeli kasada bulunmayan adları da tarar. Küçük harfle yazılmış, sıradan sözcük olarak da kullanılan adları kaçırabilir. Model kurulmamışsa kural tabanlı maskeleme çalışır. [Test sonuçları ve kurulum](maskeleme-testleri.md)
 - Temizleme, sesteki kimlik bilgilerini veya ses izini anonimleştirmez. Bulut dökümüne izin verildiğinde sağlayıcı konuşmayı duyabilir.
 - Haar cascade küçük ya da profil yüzleri kaçırabilir.
-- Deploy'da kayıtlar replika diskinde durur ve restart'ta silinir; R2'de medya kalır ama kaydı olmayan yetim dosyalar birikir (temizlik politikası kapsam dışı).
+- R2'de silme politikası yok: silinen kayıtların medyası ve yedekleri birikir (temizlik kapsam dışı).
 - Yerel kayıtlar şifresiz durur. Disk şifrelemesi ya da dosya düzeyinde şifreleme eklenmeli.
 - fal tarafında saklama süresi hesabın varsayılanına bağlıdır. Üretim ortamında saklama ayarı ve veri işleme sözleşmesi gerekir.

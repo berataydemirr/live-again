@@ -88,7 +88,7 @@ Ekip linkleri:
 - Web: https://live-again.netlify.app
 - API docs: https://live-again-main.fastapicloud.dev/docs
 
-Deployed API'de kayıtlar replika restart'ında silinir (medya R2'de kalır); bilinen kısıtlar için [`docs/architecture.md`](docs/architecture.md), veri akışı için [`docs/kvkk.md`](docs/kvkk.md). Uzun işler için `.github/workflows/keep-warm.yml` opsiyoneldir (repo değişkenleriyle açılır).
+Kayıtlar R2'de şifreli yedeklenir ve sunucu yeniden başlayınca geri yüklenir; `keep-warm` iş akışı açık (API uyumasın diye 5 dakikada bir ping). bilinen kısıtlar için [`docs/architecture.md`](docs/architecture.md), veri akışı için [`docs/kvkk.md`](docs/kvkk.md). Uzun işler için `.github/workflows/keep-warm.yml` opsiyoneldir (repo değişkenleriyle açılır).
 
 ## Maliyet
 
