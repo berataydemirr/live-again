@@ -11,10 +11,10 @@ dependencies = [
     "httpx",
     "pillow",
     "numpy",
-    "opencv-python-headless>=4.10,<5",
-    "imageio-ffmpeg",
     "onnxruntime>=1.20,<2",
     "tokenizers>=0.21,<1",
+    "opencv-python-headless>=4.10,<5",
+    "imageio-ffmpeg",
 ]
 
 [dependency-groups]

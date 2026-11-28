@@ -46,6 +46,7 @@ PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
         "[TELEFON]",
     ),
     ("kimlik/numara", re.compile(r"(?<!\d)\d{11}(?!\d)"), "[NUMARA]"),
+    ("kimlik/numara", re.compile(r"(?<!\d)\d{3}[ -]\d{3}[ -]\d{3}[ -]\d{2}(?!\d)"), "[NUMARA]"),
     ("plaka", re.compile(r"\b(?:0[1-9]|[1-7]\d|8[01])\s?[A-Z]{1,3}\s?\d{2,4}\b"), "[PLAKA]"),
     (
         "adres",
@@ -55,8 +56,6 @@ PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
         ),
         "[ADRES]",
     ),
-    ("adres", re.compile(r"\b(?:No|Daire|D)\s*[:.]?\s*\d+(?:/\d+)?\b"), "[ADRES]"),
-    ("kimlik/numara", re.compile(r"(?<!\d)\d{3}[ -]\d{3}[ -]\d{3}[ -]\d{2}(?!\d)"), "[NUMARA]"),
     (
         "adres",
         re.compile(rf"\b{PROPER_PHRASE}(?:Mahallesi|Sokağı|Caddesi|Bulvarı|Apartmanı|Sitesi)\b"),
@@ -71,6 +70,7 @@ PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
     ),
     ("köy", re.compile(rf"\b{PROPER_PHRASE}Köyü\b"), "[KÖY]"),
     ("lakap", re.compile(rf"\b(?:Topal|Kara|Sarı|Uzun|Küçük) {PROPER}\b"), "[LAKAP]"),
+    ("adres", re.compile(r"\b(?:No|Daire|D)\s*[:.]?\s*\d+(?:/\d+)?\b"), "[ADRES]"),
 ]
 
 DATE = re.compile(

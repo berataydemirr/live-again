@@ -34,6 +34,8 @@ Görsel modeline giden İngilizce tariflerde jetonlar da kalmaz; "the main perso
 
 ## Dosyalar (`app/privacy/media.py`)
 
+Yerel YuNet modeli küçük, profilden ve kısmen örtülü yüzler için kullanılır. Modeller kurulmamışsa Haar çalışır. İki yöntem de bazı yüzleri kaçırabilir.
+
 - **Fotoğraf:** yeniden kodlanır, böylece EXIF (GPS, cihaz, tarih) gider. Kenar uzunluğu en fazla 1280 piksele indirilir. Yüzler OpenCV ile yerelde bulunup bulanıklaştırılır. Görsel modeline yalnızca dönem ipuçlarını (giyim, mekân, renk) okuması söylenir.
 - **Video:** yüklenmez. Üç kare ve ses izi yerelde ayrılır (paketli ffmpeg). Kareler fotoğraf gibi, ses de ses kaydı gibi işlenir.
 - **Ses:** onay yoksa reddedilir. Onay varsa meta verisi silinmiş, mono, 16 kHz bir kopya yazıya dökülür ve döküm maskelenir.
@@ -45,7 +47,7 @@ Her çağrı `memory.egress` listesine yazılır: zaman, endpoint, amaç, gönde
 ## Bilinen boşluklar
 
 - Yerel Türkçe kişi adı modeli kasada bulunmayan adları da tarar. Küçük harfle yazılmış, sıradan sözcük olarak da kullanılan adları kaçırabilir. Model kurulmamışsa kural tabanlı maskeleme çalışır. [Test sonuçları ve kurulum](maskeleme-testleri.md)
-- Temizleme, sesteki kimlik bilgilerini veya ses izini anonimleştirmez. Bulut dökümüne izin verildiğinde sağlayıcı konuşmayı duyabilir.
-- Yerel YuNet modeli küçük, profilden ve kısmen örtülü yüzler için kullanılır. Modeller kurulmamışsa Haar çalışır. İki yöntem de bazı yüzleri kaçırabilir.
+- Ses onayı verildiğinde ham ses fal'a gider. Tam yerel çözüm için yerel Whisper gerekir.
+- Haar cascade küçük ya da profil yüzleri kaçırabilir.
 - Yerel kayıtlar şifresiz durur. Disk şifrelemesi ya da dosya düzeyinde şifreleme eklenmeli.
 - fal tarafında saklama süresi hesabın varsayılanına bağlıdır. Üretim ortamında saklama ayarı ve veri işleme sözleşmesi gerekir.
