@@ -17,6 +17,7 @@ from app.pipeline import (
     ingest,
     jobs,
     memory,
+    prompt_strength,
     speech,
     tree,
     video,
@@ -40,6 +41,8 @@ from app.schemas.models import (
     ModelInfo,
     Person,
     PersonIn,
+    PromptAnswerRequest,
+    PromptStrengthResponse,
     RedactPreview,
     RefineRequest,
     SelectRequest,
@@ -271,9 +274,33 @@ async def build_card(mid: str) -> Memory:
 
     async def run() -> None:
         await memory.build_card(mid, person)
-        await memory.research(mid, person)
+        try:
+            await memory.research(mid, person)
+        except Exception:
+            pass
 
     return await _start(mid, "kart", run)
+
+
+@router.get("/memories/{mid}/prompt-strength", response_model=PromptStrengthResponse)
+def get_prompt_strength(mid: str) -> PromptStrengthResponse:
+    m = _memory(mid)
+    if m.card is None:
+        raise HTTPException(409, "Önce anı kartını oluşturun")
+    return prompt_strength.evaluate(m, store.get_person(m.person_id))
+
+
+@router.post("/memories/{mid}/prompt-strength/answer", response_model=PromptStrengthResponse)
+async def answer_prompt_strength(mid: str, body: PromptAnswerRequest) -> PromptStrengthResponse:
+    m = _memory(mid)
+    if m.card is None:
+        raise HTTPException(409, "Önce anı kartını oluşturun")
+    try:
+        return await prompt_strength.apply_answer(
+            mid, body.question_key, body.option_id, store.get_person(m.person_id)
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @router.post("/memories/{mid}/drafts")
@@ -291,6 +318,7 @@ async def drafts(mid: str, body: DraftRequest) -> Memory:
             person,
             blur_level=body.blur_level,
             ref_input_ids=body.ref_input_ids,
+            auto_research=True,
         ),
     )
 

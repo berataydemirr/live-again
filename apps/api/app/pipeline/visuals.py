@@ -9,7 +9,17 @@ import asyncio
 from app.core import objectstore, store
 from app.integrations.fal import client
 from app.integrations.fal.registry import DRAFT, REFINE, Model, estimate
-from app.pipeline import ambient, anachronism, branching, dream, image_input, prompts, tree, video
+from app.pipeline import (
+    ambient,
+    anachronism,
+    branching,
+    dream,
+    image_input,
+    memory,
+    prompts,
+    tree,
+    video,
+)
 from app.privacy.text import redact
 from app.schemas.models import BlurLevel, GenImage, Memory, MemoryCard, Person, RefineMode
 
@@ -119,6 +129,13 @@ async def _safe_ambient(memory_id: str, card: MemoryCard, person: Person | None)
         return ""
 
 
+async def _safe_research(memory_id: str, person: Person | None) -> None:
+    try:
+        await asyncio.wait_for(memory.research(memory_id, person), timeout=35.0)
+    except Exception:
+        pass
+
+
 async def drafts(
     memory_id: str,
     moment: int,
@@ -129,8 +146,12 @@ async def drafts(
     blur_level: BlurLevel | None = None,
     with_ambient: bool = True,
     ref_input_ids: list[str] | None = None,
+    auto_research: bool = False,
 ) -> None:
     m = _need_card(memory_id)
+    if auto_research and m.research is None and (person is None or person.consent.research):
+        await _safe_research(memory_id, person)
+        m = _need_card(memory_id)
     assert m.card is not None
     level: BlurLevel = blur_level or m.blur_level
     moment = min(moment, max(0, len(m.card.moments) - 1))

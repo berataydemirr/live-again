@@ -5,14 +5,17 @@ aile üyesi bir sonraki sohbette bu soruları sorar, cevaplar yeni girdi olur, k
 """
 
 import asyncio
+import tempfile
+from pathlib import Path
 
 from app.core import store
+from app.integrations.fal import client
 from app.integrations.web import period_sources, wikipedia
 from app.pipeline import era
-from app.pipeline.era_glossary import lookup_era_profile, nearest_decade
-from app.pipeline.llm import ask, parse_json
+from app.pipeline.era_glossary import lookup_era_profile, lookup_setting_pack, nearest_decade
+from app.pipeline.llm import ask, look, parse_json
 from app.privacy.text import assert_clean, redact
-from app.schemas.models import Egress, MemoryCard, Moment, Person, Research
+from app.schemas.models import Egress, MemoryCard, Moment, Person, Research, Source
 
 CARD_SYSTEM = (
     "Aile büyüklerinin anlattığı anıları dinleyen sıcak bir anı derleyicisi ve görsel yönetmensin. "
@@ -87,6 +90,17 @@ async def build_card(memory_id: str, person: Person | None) -> MemoryCard:
     )
     if not fragments:
         raise ValueError("Önce en az bir girdi ekleyin")
+    input_word_count = len(fragments.split())
+    sparse_directive = ""
+    if input_word_count < 25:
+        sparse_directive = (
+            "\n- KISA GİRDİ ZENGİNLEŞTİRMESİ: Girdi çok kısa olduğu için paylaşılan tarihsel çevreyi "
+            "(dönemin mimarisi, zemin/iç mekan dokusu, doğal ışık, mevsimsel renk paleti) sahneye uygun biçimde "
+            "zenginleştir; sensory.light, sensory.colors ve sensory.weather alanlarını boş bırakma. "
+            "Ancak anlatılmayan kişisel detayları (özel eşya, kıyafet rengi, yeni olay) uydurma; "
+            "varsa diğer kişileri arkadan veya yan profilden, döneme uygun nötr giysilerle tarif et. "
+            "search_queries alanına yer + dönem içeren 1-3 temiz sorgu yaz."
+        )
     prompt = (
         f"{_context(person)}\nGörüşmeden gelen anı parçaları:\n{fragments}\n\n"
         "Bunları tek bir anı sahnesinde birleştir. 1-3 an (moments) çıkar: aynı anının farklı kareleri.\n"
@@ -94,7 +108,8 @@ async def build_card(memory_id: str, person: Person | None) -> MemoryCard:
         "doğum yılı bağlamıyla mutlak yıla (era_year) çevir.\n"
         "- place alanı yalnızca semt ve şehir düzeyinde olsun; sokak, cadde, apartman veya kapı numarası yazma.\n"
         "- Görsel tarifler (visual_en, motion_en) kesinlikle birinci kişi bakış açısıyla (kişinin kendi gözünden) yazılmalı; [KİŞİ] sahnede dışarıdan görünmemeli; kişinin kendi ayakları, ayakkabıları veya bacakları kadrajda yer almamalı ve tüm hareketler doğal yerçekimine ve gerçekçi insan yürüyüşü fiziğine uymalı.\n"
-        "- visual_en içinde tabela, dükkan veya bina üzerindeki hiçbir yazıyı tırnak içinde veya harf harf yazma (ör. 'GAMA', 'KIZILAY' yazma); yalnızca sisli, okunaksız tabela silueti olarak tarif et.\n"
+        "- visual_en içinde tabela, dükkan veya bina üzerindeki hiçbir yazıyı tırnak içinde veya harf harf yazma (ör. 'GAMA', 'KIZILAY' yazma); yalnızca sisli, okunaksız tabela silueti olarak tarif et."
+        f"{sparse_directive}\n"
         f"Şema:\n{CARD_SCHEMA}"
     )
     out = await ask(memory_id, prompt, CARD_SYSTEM, "Anı kartı çıkarma", person)
@@ -129,6 +144,91 @@ RESEARCH_SYSTEM = (
     "Kaynakta olmayanı uydurmazsın. Sadece geçerli JSON döndür."
 )
 
+VISION_RESEARCH_SYSTEM = (
+    "Tarihsel görsel araştırmacısın. Verilen arşiv fotoğraflarının hedef dönem ve yer ile "
+    "uyumlu olup olmadığını kontrol eder, yalnızca somut mimari, sokak/iskele malzemesi, dönem "
+    "araçları ve renk paleti detaylarını çıkarırsın. İnsan yüzlerini ve kamera açısını yok say. "
+    "Sadece geçerli JSON döndür."
+)
+
+
+async def _search_commons_safe(queries: list[str], target_year: int | None) -> list[Source]:
+    try:
+        return await period_sources.search_commons_photos(queries, limit=3, target_year=target_year)
+    except TypeError:
+        return await period_sources.search_commons_photos(queries, limit=3)
+
+
+async def _inspect_commons_visuals(
+    memory_id: str,
+    sources: list[Source],
+    card: MemoryCard,
+    safe_place: str,
+    person: Person | None,
+) -> str:
+    """Download up to 2 Commons archival photos, filter modern false positives via llm.look, and extract visual facts."""
+    refs = period_sources.extract_visual_refs(sources, max_refs=2)
+    if not refs:
+        return ""
+
+    tmp_paths: list[Path] = []
+    uploaded_urls: list[str] = []
+    titles: list[str] = []
+    try:
+        downloaded = await asyncio.gather(
+            *(period_sources.download_visual_ref(url) for _, url in refs),
+            return_exceptions=True,
+        )
+        for (title, _), item in zip(refs, downloaded, strict=False):
+            if isinstance(item, BaseException) or item is None:
+                continue
+            data, ext = item
+            with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tf:
+                tf.write(data)
+                p = Path(tf.name)
+            tmp_paths.append(p)
+            uploaded_urls.append(await client.upload(p))
+            titles.append(title[:60])
+
+        if not uploaded_urls:
+            return ""
+
+        era_desc = card.era_label or (str(card.era_year) if card.era_year else "belirtilen dönem")
+        vision_prompt = (
+            f"Hedef yer: {safe_place or 'Türkiye'}. Hedef dönem: {era_desc}.\n"
+            "Bu arşiv fotoğraf(lar)ı gerçekten bu döneme (veya en fazla ±12 yıl yakınına) mi ait, "
+            "yoksa modern (2000 sonrası) bir fotoğraf mı?\n"
+            'Sadece JSON döndür: {"period_match": true/false, '
+            '"visual_facts_en": "period_match true ise 1-3 kısa İngilizce cümle ile somut mimari, '
+            'zemin/iskele dokusu, dönemin araç/vapur tipleri, tabela tarzı ve renk paleti; false ise boş string", '
+            '"rejected_reason": "false ise kısa neden"}'
+        )
+        out = await asyncio.wait_for(
+            look(
+                memory_id,
+                uploaded_urls,
+                vision_prompt,
+                VISION_RESEARCH_SYSTEM,
+                "Arşiv görseli dönem analizi",
+                person,
+                titles,
+            ),
+            timeout=25.0,
+        )
+        data = parse_json(out)
+        if not bool(data.get("period_match", False)):
+            return ""
+        facts = str(data.get("visual_facts_en", "")).strip()
+        return redact(facts, person).text if facts else ""
+    except Exception:
+        return ""
+    finally:
+        for p in tmp_paths:
+            try:
+                p.unlink(missing_ok=True)
+            except Exception:
+                pass
+
 
 async def research(memory_id: str, person: Person | None) -> Research:
     m = store.get_memory(memory_id)
@@ -141,10 +241,16 @@ async def research(memory_id: str, person: Person | None) -> Research:
         era_hint = f"{decade}'lar" if decade else card.era_label
         queries = [f"{safe_place} {era_hint}".strip()]
 
-    sources = []
+    setting_text = " ".join(x for x in (safe_place, card.scene, card.action, *card.objects) if x)
+    setting_pack = lookup_setting_pack(setting_text, card.era_year)
+    is_indoor = bool(setting_pack and setting_pack.is_indoor)
+
+    sources: list[Source] = []
+    commons_sources: list[Source] = []
     if queries and (person is None or person.consent.research):
         for q in queries:
             assert_clean(q, person)
+        commons_queries = period_sources.build_commons_queries(safe_place, card.era_year, queries)
         async with store.mutate(memory_id) as mm:
             mm.egress.append(
                 Egress(
@@ -156,7 +262,7 @@ async def research(memory_id: str, person: Person | None) -> Research:
             )
         wiki_sources, commons_sources = await asyncio.gather(
             wikipedia.research(queries),
-            period_sources.search_commons_photos(queries),
+            _search_commons_safe(commons_queries or queries, card.era_year),
         )
         sources = [*wiki_sources, *commons_sources]
 
@@ -165,18 +271,33 @@ async def research(memory_id: str, person: Person | None) -> Research:
 
     profile, extra_en, extra_tr, extra_nyb = lookup_era_profile(safe_place, card.era_year)
     glossary_bits = []
-    if profile:
-        glossary_bits.append(f"Glossary EN: {profile.notes_en}")
-        glossary_bits.append(f"Glossary TR: {profile.notes_tr}")
-        if profile.not_yet_built or extra_nyb:
+    if setting_pack:
+        glossary_bits.append(f"Setting EN: {setting_pack.notes_en}")
+        glossary_bits.append(f"Setting TR: {setting_pack.notes_tr}")
+    if is_indoor:
+        if profile:
             glossary_bits.append(
-                "Not yet built: " + ", ".join((*profile.not_yet_built, *extra_nyb))
+                f"Era clothing/photo: {profile.clothing}; {profile.colors_and_photo}"
             )
-    if extra_en:
-        glossary_bits.append(f"District EN: {extra_en}")
-    if extra_tr:
-        glossary_bits.append(f"District TR: {extra_tr}")
+    else:
+        if profile:
+            glossary_bits.append(f"Glossary EN: {profile.notes_en}")
+            glossary_bits.append(f"Glossary TR: {profile.notes_tr}")
+            if profile.not_yet_built or extra_nyb:
+                glossary_bits.append(
+                    "Not yet built: " + ", ".join((*profile.not_yet_built, *extra_nyb))
+                )
+        if extra_en:
+            glossary_bits.append(f"District EN: {extra_en}")
+        if extra_tr:
+            glossary_bits.append(f"District TR: {extra_tr}")
     glossary_ctx = "\n".join(glossary_bits)
+
+    visual_facts_en = ""
+    if commons_sources and not is_indoor and (person is None or person.consent.research):
+        visual_facts_en = await _inspect_commons_visuals(
+            memory_id, commons_sources, card, safe_place, person
+        )
 
     corpus = "\n\n".join(f"[{s.title}] {s.extract}" for s in sources)[:7000]
     # Kaynakta yakınlarla aynı adı taşıyan biri geçebilir (ör. "Hüsnü"); göndermeden maskele
@@ -184,22 +305,43 @@ async def research(memory_id: str, person: Person | None) -> Research:
     prompt = (
         f"Anı: {card.scene} Yer: {safe_place}. Dönem: {card.era_label or card.era_year}.\n"
         + (f"Dönem sözlüğü:\n{glossary_ctx}\n\n" if glossary_ctx else "")
+        + (
+            f"Arşiv fotoğrafı görsel gözlemleri (dönem doğrulandı):\n{visual_facts_en}\n\n"
+            if visual_facts_en
+            else ""
+        )
         + f"Kaynaklar:\n{corpus or '(kaynak bulunamadı, dönem sözlüğü ve genel dönem bilgisini kullan)'}\n\n"
         'Şema: {"era_notes_en": "görsel modeli için 2-4 cümle İngilizce dönem detayı: giyim, araçlar, '
         'mimari, eşyalar, renkler", "era_notes_tr": "aynı bilginin 2-3 cümle Türkçe özeti"}'
     )
-    out = await ask(memory_id, prompt, RESEARCH_SYSTEM, "Dönem ve yer araştırması", person, 0.2)
-    data = parse_json(out)
+    fallback_en = (
+        setting_pack.notes_en
+        if (is_indoor and setting_pack)
+        else (
+            f"{profile.notes_en if profile else ''} {setting_pack.notes_en if setting_pack else ''}".strip()
+        )
+    )
+    fallback_tr = (
+        setting_pack.notes_tr
+        if (is_indoor and setting_pack)
+        else (
+            f"{profile.notes_tr if profile else ''} {setting_pack.notes_tr if setting_pack else ''}".strip()
+        )
+    )
+    try:
+        out = await ask(memory_id, prompt, RESEARCH_SYSTEM, "Dönem ve yer araştırması", person, 0.2)
+        data = parse_json(out)
+        notes_en = data.get("era_notes_en", "") or fallback_en
+        notes_tr = data.get("era_notes_tr", "") or fallback_tr
+    except Exception:
+        notes_en = fallback_en
+        notes_tr = fallback_tr
     res = Research(
         queries=queries,
         sources=sources[:10],
         # Dönem notunda yakınla aynı adlı bir şey geçebilir (ör. "Murat 124" araba); maskele
-        era_notes_en=redact(
-            data.get("era_notes_en", "") or (profile.notes_en if profile else ""), person
-        ).text,
-        era_notes_tr=redact(
-            data.get("era_notes_tr", "") or (profile.notes_tr if profile else ""), person
-        ).text,
+        era_notes_en=redact(notes_en, person).text,
+        era_notes_tr=redact(notes_tr, person).text,
     )
     async with store.mutate(memory_id) as mm:
         mm.research = res

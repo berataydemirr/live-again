@@ -258,6 +258,9 @@ class Memory(BaseModel):
     tokens: dict[str, str] = Field(
         default={}, description="Maske jetonu -> gerçek değer. Sadece yerelde."
     )
+    prompt_answers: dict[str, str] = Field(
+        default_factory=dict, description="Prompt gücü sorularına verilen cevaplar."
+    )
     cost_usd: float = 0
     jobs: dict[str, Job] = {}
 
@@ -376,3 +379,43 @@ class Config(BaseModel):
     styles: dict[str, str]
     blur_levels: dict[str, str] = {}
     models: list[ModelInfo]
+
+
+class PromptOption(BaseModel):
+    id: str
+    label: str
+
+
+class PromptQuestion(BaseModel):
+    key: str
+    label_tr: str
+    question_tr: str
+    impact: int
+    options: list[PromptOption]
+    unsure_id: str = "unsure"
+    unsure_label: str = "Emin değilim"
+
+
+class PromptStrengthItem(BaseModel):
+    key: str
+    label_tr: str
+    score: int
+    max_score: int
+    status: Literal["present", "answered", "unsure", "missing"]
+
+
+class PromptStrengthResponse(BaseModel):
+    memory_id: str
+    score: int
+    target_score: int = 70
+    ready: bool
+    answered_count: int = 0
+    max_questions: int = 4
+    breakdown: list[PromptStrengthItem] = []
+    next_question: PromptQuestion | None = None
+    remaining_questions: list[PromptQuestion] = []
+
+
+class PromptAnswerRequest(BaseModel):
+    question_key: str
+    option_id: str
