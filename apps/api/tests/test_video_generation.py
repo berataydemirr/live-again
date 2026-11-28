@@ -338,3 +338,97 @@ def test_video_routes_validation_and_dispatch(
         monkeypatch.setattr(video, "generate_direct_video", AsyncMock(return_value=None))
         ok_direct = tc.post("/api/memories/m_vid/videos/direct", json={"motion_hint": "dalga"})
         assert ok_direct.status_code == 200
+
+
+def test_stitch_story_clips_crossfades_and_muxes_audio(tmp_path: Path) -> None:
+    clips = [tmp_path / f"c{i}.mp4" for i in range(3)]
+    for c in clips:
+        _make_mp4(c, frames=16)  # 2.0s each at 8 fps
+    wav = tmp_path / "amb.wav"
+    _make_wav(wav, seconds=6.0)
+    out = tmp_path / "story.mp4"
+
+    video._stitch_story_clips(clips, out, wav, fade_sec=0.5)
+    assert out.is_file()
+    dur_ms = video._video_duration_ms(out)
+    # 3 * 2.0s - 2 * 0.5s = ~5.0s
+    assert 4200 <= dur_ms <= 5800
+
+    exe = imageio_ffmpeg.get_ffmpeg_exe()
+    probe = subprocess.run(
+        [exe, "-i", str(out)], capture_output=True, text=True, encoding="utf-8", errors="ignore"
+    )
+    assert "Audio:" in probe.stderr
+
+
+async def test_animate_from_tree_story30_generates_3_angles_and_10s_clips(
+    env: tuple[Person, Memory], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    p, m = env
+    d = store.media_dir("m_vid")
+    d.mkdir(parents=True, exist_ok=True)
+    img_path = d / "b1.jpg"
+    img_path.write_bytes(_make_jpeg_bytes())
+    raw_angle = d / "angle_raw.jpg"
+    raw_angle.write_bytes(_make_jpeg_bytes((320, 180)))
+    amb_path = d / "amb_story.wav"
+    _make_wav(amb_path, seconds=4.0)
+    raw_vid = d / "raw_story.mp4"
+    _make_mp4(raw_vid, frames=16)
+
+    m.ambient_sounds = [
+        AmbientSound(
+            id="amb_s",
+            url=store.media_url(amb_path),
+            prompt="sea waves",
+            description_tr="Deniz dalgası",
+        )
+    ]
+    m.images = [
+        GenImage(
+            id="b1",
+            kind="refine",
+            moment=0,
+            branch_label="Güneşli",
+            depth=1,
+            url=store.media_url(img_path),
+            ambient_id="amb_s",
+        )
+    ]
+    m.selected = {0: "b1"}
+    store.save_memory(m)
+
+    calls: list[tuple[str, dict]] = []
+
+    async def fake_call(mid, model, args, purpose, cost, person, files=None):
+        calls.append((model.endpoint, args))
+        if model.endpoint == video.REFINE.endpoint:
+            return {"images": [{"url": "https://fal.invalid/angle.jpg"}]}
+        return {"video": {"url": "https://fal.invalid/clip.mp4"}}
+
+    async def fake_persist(remote: str, mid: str, name: str) -> str:
+        if "story_wide_" in name or "story_close_" in name:
+            return store.media_url(raw_angle)
+        return store.media_url(raw_vid)
+
+    monkeypatch.setattr(video.client, "upload", AsyncMock(return_value="https://fal.invalid/u"))
+    monkeypatch.setattr(video.client, "call", fake_call)
+    monkeypatch.setattr(video.client, "persist", fake_persist)
+    monkeypatch.setattr(objectstore, "upload", AsyncMock(return_value=None))
+
+    gen = await video.animate_from_tree(
+        "m_vid",
+        None,
+        p,
+        moment=0,
+        duration_mode="story30",
+    )
+    refine_calls = [c for c in calls if c[0] == video.REFINE.endpoint]
+    video_calls = [c for c in calls if c[0] == video.VIDEO.endpoint]
+    mmaudio_calls = [c for c in calls if "mmaudio" in c[0]]
+    assert len(refine_calls) == 2
+    assert len(video_calls) == 3
+    assert all(c[1]["duration"] == video.STORY_CLIP_SECONDS for c in video_calls)
+    assert len(mmaudio_calls) == 0
+    assert gen.duration_mode == "story30"
+    assert gen.ambient_id == "amb_s"

@@ -393,6 +393,7 @@ async def animate(
     motion_hint: str = "",
     blur_level: BlurLevel | None = None,
     with_ambient: bool = True,
+    duration_mode: str = "short",
 ) -> None:
     await video.animate_from_tree(
         memory_id,
@@ -402,4 +403,5 @@ async def animate(
         motion_hint=motion_hint,
         blur_level=blur_level,
         with_ambient=with_ambient,
+        duration_mode=duration_mode,  # type: ignore[arg-type]
     )

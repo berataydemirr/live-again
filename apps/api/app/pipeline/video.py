@@ -1,29 +1,43 @@
-"""Video generation pipeline: tree-based animation and direct-to-video with ambient audio."""
+"""Video generation pipeline: tree-based animation, direct-to-video, and 3-shot story30 mode."""
 
 from __future__ import annotations
 
 import asyncio
+import subprocess
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Literal
 
 import cv2
+import imageio_ffmpeg
 
 from app.core import objectstore, store
 from app.integrations.fal import client
-from app.integrations.fal.registry import AMBIENT, DRAFT, REFINE, VIDEO, VIDEO_SECONDS, estimate
-from app.pipeline import ambient, dream, image_input, memory, prompts, tree
+from app.integrations.fal.registry import (
+    AMBIENT,
+    DRAFT,
+    REFINE,
+    STORY_CLIP_SECONDS,
+    VIDEO,
+    VIDEO_SECONDS,
+    estimate,
+)
+from app.pipeline import ambient, dream, era, image_input, memory, prompts, tree
 from app.privacy.text import redact
 from app.schemas.models import (
     BlurLevel,
     GenImage,
     GenVideo,
     Memory,
+    MemoryCard,
     Person,
     Style,
+    VideoDurationMode,
     VideoSource,
 )
 
 
-def _video_duration_ms(path: Path) -> int:
+def _video_duration_ms(path: Path, fallback_seconds: int = VIDEO_SECONDS) -> int:
     cap = cv2.VideoCapture(str(path))
     try:
         fps = float(cap.get(cv2.CAP_PROP_FPS) or 25.0)
@@ -32,7 +46,19 @@ def _video_duration_ms(path: Path) -> int:
             return int(round((frames / fps) * 1000))
     finally:
         cap.release()
-    return VIDEO_SECONDS * 1000
+    return fallback_seconds * 1000
+
+
+def _clip_duration_sec(path: Path, fallback: float = float(STORY_CLIP_SECONDS)) -> float:
+    cap = cv2.VideoCapture(str(path))
+    try:
+        fps = float(cap.get(cv2.CAP_PROP_FPS) or 25.0)
+        frames = float(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0.0)
+        if fps > 0 and frames > 0:
+            return frames / fps
+    finally:
+        cap.release()
+    return fallback
 
 
 async def _resolve_ambient_audio(
@@ -69,6 +95,285 @@ async def _resolve_ambient_audio(
     return "", None
 
 
+def _build_angle_prompt(
+    shot: Literal["establishing", "closeup"],
+    card: MemoryCard,
+    moment: int,
+    style: str,
+    lineage_ctx: str,
+) -> str:
+    """Build a branch-faithful camera reframing prompt for 3-shot story coverage."""
+    safe_place = era.sanitize_place(card.place)
+    m_obj = card.moments[moment] if card.moments else None
+    scene_desc = m_obj.visual_en if m_obj else card.scene
+    style_desc = prompts.style_text(style, card.era_year)
+    negatives = era.era_negatives(card.era_year, safe_place)
+    ctx_note = f" Preserve chosen branch details: {lineage_ctx}." if lineage_ctx else ""
+
+    if shot == "establishing":
+        framing = (
+            "Reframe this exact memory scene as a wider establishing view from first-person POV: "
+            "step back slightly to reveal more of the surrounding architecture, trees, street/sea, "
+            "and nostalgic atmosphere while keeping the exact same weather, golden light, clothing, "
+            "and companions seen from behind or soft side profile."
+        )
+    else:
+        framing = (
+            "Reframe this exact memory scene as an intimate first-person POV close-up detail shot: "
+            "focus closely on the hands, table, tea glasses, or key objects in the foreground with "
+            "the exact same weather, warm light, and soft-focused background."
+        )
+
+    return prompts.detoken(
+        f"{framing} Scene: {scene_desc}.{ctx_note} Style: {style_desc}. {negatives}"
+    )[:3500]
+
+
+def _stitch_story_clips(
+    clips: list[Path],
+    out: Path,
+    audio_track: Path | None,
+    fade_sec: float = 1.2,
+) -> None:
+    """Cross-dissolve multiple softened video clips into a single continuous ~28s film."""
+    if not clips:
+        raise ValueError("Birleştirilecek video karesi yok")
+
+    durs = [_clip_duration_sec(c) for c in clips]
+    n = len(clips)
+    eff_fade = min(fade_sec, max(0.2, min(durs) * 0.4)) if n > 1 else 0.0
+    total = max(1.0, sum(durs) - eff_fade * max(0, n - 1))
+
+    exe = imageio_ffmpeg.get_ffmpeg_exe()
+    cmd: list[str] = [exe, "-y", "-loglevel", "error"]
+    for c in clips:
+        cmd += ["-i", str(c)]
+    if audio_track is not None and audio_track.is_file():
+        cmd += ["-stream_loop", "-1", "-i", str(audio_track)]
+
+    filters: list[str] = []
+    for idx in range(n):
+        filters.append(
+            f"[{idx}:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,"
+            f"fps=25,format=yuv420p,setsar=1[v{idx}]"
+        )
+
+    last = "v0"
+    offset = 0.0
+    for idx in range(1, n):
+        offset += durs[idx - 1] - eff_fade
+        filters.append(
+            f"[{last}][v{idx}]xfade=transition=fade:duration={eff_fade:.2f}:offset={max(0.0, offset):.2f}[x{idx}]"
+        )
+        last = f"x{idx}"
+
+    fade_out_v = max(0.0, total - 1.2)
+    filters.append(f"[{last}]fade=t=in:st=0:d=0.8,fade=t=out:st={fade_out_v:.2f}:d=1.2[vout]")
+
+    if audio_track is not None and audio_track.is_file():
+        fade_out_a = max(0.0, total - 1.5)
+        filters.append(
+            f"[{n}:a]atrim=0:{total:.2f},afade=t=in:st=0:d=0.8,"
+            f"afade=t=out:st={fade_out_a:.2f}:d=1.5,volume=0.85[aout]"
+        )
+        cmd += [
+            "-filter_complex",
+            ";".join(filters),
+            "-map",
+            "[vout]",
+            "-map",
+            "[aout]",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+        ]
+    else:
+        cmd += ["-filter_complex", ";".join(filters), "-map", "[vout]"]
+
+    cmd += [
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "20",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        "-shortest",
+        str(out),
+    ]
+    subprocess.run(cmd, check=True)
+
+
+async def _generate_story30_from_image(
+    memory_id: str,
+    m: Memory,
+    src: GenImage,
+    person: Person | None,
+    *,
+    source: VideoSource,
+    level: BlurLevel,
+    lineage_ctx: str,
+    clean_hint: str,
+    motion_txt: str,
+    with_ambient: bool,
+) -> GenVideo:
+    assert m.card is not None
+    anchor_local = await objectstore.ensure_local(src.url)
+    anchor_url = await client.upload(anchor_local)
+
+    # 1) Generate 2 complementary camera angles anchored on the chosen image.
+    wide_prompt = _build_angle_prompt("establishing", m.card, src.moment, m.style, lineage_ctx)
+    close_prompt = _build_angle_prompt("closeup", m.card, src.moment, m.style, lineage_ctx)
+    angle_results = await asyncio.gather(
+        client.call(
+            memory_id,
+            REFINE,
+            {
+                "prompt": wide_prompt,
+                "image_urls": [anchor_url],
+                "aspect_ratio": "16:9",
+                "resolution": "1K",
+                "output_format": "jpeg",
+            },
+            "Anı klibi geniş açı karesi",
+            estimate("refine"),
+            person,
+        ),
+        client.call(
+            memory_id,
+            REFINE,
+            {
+                "prompt": close_prompt,
+                "image_urls": [anchor_url],
+                "aspect_ratio": "16:9",
+                "resolution": "1K",
+                "output_format": "jpeg",
+            },
+            "Anı klibi yakın plan karesi",
+            estimate("refine"),
+            person,
+        ),
+    )
+
+    with TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        shot_urls: list[str] = []
+        shot_prompts: list[str] = []
+
+        # Apply matching Pro-Mist dreamy filter to generated angle frames before I2V.
+        wide_imgs = angle_results[0].get("images") or []
+        if wide_imgs:
+            wide_raw_url = await client.persist(
+                wide_imgs[0]["url"], memory_id, f"story_wide_{src.id}_ham"
+            )
+            wide_raw_path = await objectstore.ensure_local(wide_raw_url)
+            wide_dream = tmp_dir / "wide_dream.jpg"
+            await asyncio.to_thread(dream.apply, wide_raw_path, wide_dream, m.style, level)
+            shot_urls.append(await client.upload(wide_dream))
+            shot_prompts.append(
+                prompts.motion_prompt(
+                    m.card,
+                    src.moment,
+                    lineage_context=lineage_ctx,
+                    motion_hint="slow wide establishing drift across the scene",
+                )
+            )
+
+        shot_urls.append(anchor_url)
+        shot_prompts.append(motion_txt)
+
+        close_imgs = angle_results[1].get("images") or []
+        if close_imgs:
+            close_raw_url = await client.persist(
+                close_imgs[0]["url"], memory_id, f"story_close_{src.id}_ham"
+            )
+            close_raw_path = await objectstore.ensure_local(close_raw_url)
+            close_dream = tmp_dir / "close_dream.jpg"
+            await asyncio.to_thread(dream.apply, close_raw_path, close_dream, m.style, level)
+            shot_urls.append(await client.upload(close_dream))
+            shot_prompts.append(
+                prompts.motion_prompt(
+                    m.card,
+                    src.moment,
+                    lineage_context=lineage_ctx,
+                    motion_hint="intimate subtle detail shimmer on foreground objects and light",
+                )
+            )
+
+        # 2) Animate all keyframes with 10s I2V clips (paced by fal_max_concurrency semaphore).
+        video_results = await asyncio.gather(
+            *[
+                client.call(
+                    memory_id,
+                    VIDEO,
+                    {
+                        "prompt": p_txt,
+                        "image_url": u_str,
+                        "duration": STORY_CLIP_SECONDS,
+                        "resolution": "768P",
+                        "prompt_expansion_mode": "disabled",
+                    },
+                    f"Anı klibi çekimi {idx + 1}/{len(shot_urls)}",
+                    estimate("video", seconds=STORY_CLIP_SECONDS),
+                    person,
+                )
+                for idx, (u_str, p_txt) in enumerate(zip(shot_urls, shot_prompts, strict=True))
+            ]
+        )
+
+        # 3) Fast dream softening pass per clip (~5-6s each).
+        soft_clips: list[Path] = []
+        last_remote_url = ""
+        for idx, v_res in enumerate(video_results):
+            last_remote_url = v_res["video"]["url"]
+            raw_v_url = await client.persist(last_remote_url, memory_id, f"story_clip_{idx}_ham")
+            raw_v_path = await objectstore.ensure_local(raw_v_url)
+            soft_v_path = tmp_dir / f"soft_{idx}.mp4"
+            await asyncio.to_thread(dream.soften_video, raw_v_path, soft_v_path, m.style, level)
+            soft_clips.append(soft_v_path)
+
+        # 4) Reuse/ensure continuous ambient sound ONCE ($0 local mux) and stitch ~28s MP4.
+        extra_audio = " ".join(part for part in (lineage_ctx, clean_hint) if part)
+        resolved_ambient_id, ambient_path = await _resolve_ambient_audio(
+            memory_id,
+            m,
+            src,
+            person,
+            with_ambient=with_ambient,
+            extra_text=extra_audio,
+        )
+
+        vid = store.new_id()
+        out_path = store.media_dir(memory_id) / f"video_{vid}.mp4"
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        await asyncio.to_thread(_stitch_story_clips, soft_clips, out_path, ambient_path)
+
+    duration_ms = _video_duration_ms(out_path, fallback_seconds=28)
+    uploaded = await objectstore.upload(out_path, memory_id, "Anı klibi arşivi")
+    local = uploaded or store.media_url(out_path)
+    gen = GenVideo(
+        id=vid,
+        image_id=src.id,
+        moment=src.moment,
+        source=source,
+        duration_mode="story30",
+        ambient_id=resolved_ambient_id,
+        prompt=motion_txt,
+        url=local,
+        remote_url=last_remote_url,
+        duration_ms=duration_ms,
+    )
+    async with store.mutate(memory_id) as mm:
+        mm.videos.append(gen)
+        if source == "direct":
+            mm.selected.setdefault(src.moment, src.id)
+    return gen
+
+
 async def _generate_video_from_image(
     memory_id: str,
     m: Memory,
@@ -79,6 +384,7 @@ async def _generate_video_from_image(
     motion_hint: str = "",
     blur_level: BlurLevel | None = None,
     with_ambient: bool = True,
+    duration_mode: VideoDurationMode = "short",
 ) -> GenVideo:
     assert m.card is not None
     level: BlurLevel = blur_level or m.blur_level
@@ -90,6 +396,20 @@ async def _generate_video_from_image(
         lineage_context=lineage_ctx,
         motion_hint=clean_hint,
     )
+
+    if duration_mode == "story30":
+        return await _generate_story30_from_image(
+            memory_id,
+            m,
+            src,
+            person,
+            source=source,
+            level=level,
+            lineage_ctx=lineage_ctx,
+            clean_hint=clean_hint,
+            motion_txt=motion_txt,
+            with_ambient=with_ambient,
+        )
 
     url = await client.upload(await objectstore.ensure_local(src.url))
     res = await client.call(
@@ -161,6 +481,7 @@ async def _generate_video_from_image(
         image_id=src.id,
         moment=src.moment,
         source=source,
+        duration_mode="short",
         ambient_id=resolved_ambient_id,
         prompt=motion_txt,
         url=local,
@@ -183,6 +504,7 @@ async def animate_from_tree(
     motion_hint: str = "",
     blur_level: BlurLevel | None = None,
     with_ambient: bool = True,
+    duration_mode: VideoDurationMode = "short",
 ) -> GenVideo:
     """Animate a selected branch (or explicit node) from the memory image tree."""
     m = store.get_memory(memory_id)
@@ -198,6 +520,7 @@ async def animate_from_tree(
         motion_hint=motion_hint,
         blur_level=blur_level,
         with_ambient=with_ambient,
+        duration_mode=duration_mode,
     )
 
 
@@ -211,6 +534,7 @@ async def generate_direct_video(
     motion_hint: str = "",
     ref_input_ids: list[str] | None = None,
     with_ambient: bool = True,
+    duration_mode: VideoDurationMode = "short",
 ) -> GenVideo:
     """Generate a dreamy video directly from memory inputs via a single pre-blurred anchor frame."""
     m = store.get_memory(memory_id)
@@ -318,4 +642,5 @@ async def generate_direct_video(
         motion_hint=motion_hint,
         blur_level=blur_level,
         with_ambient=with_ambient,
+        duration_mode=duration_mode,
     )

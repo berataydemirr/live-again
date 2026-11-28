@@ -52,7 +52,7 @@ BLUR_PRESETS: dict[str, BlurPreset] = {
         l0_sigma_div=1800.0,
         l1_sigma_div=520.0,
         l2_sigma_div=170.0,
-        base_blur_weight=0.16,
+        base_blur_weight=0.19,
         vignette=0.09,
         face_sharpness_max=60.0,
         global_sharpness_max=620.0,
@@ -253,7 +253,7 @@ def _organic_focus_map(
     r = np.sqrt(((xx - w / 2) / max(w / 2, 1)) ** 2 + ((yy - h / 2) / max(h / 2, 1)) ** 2).astype(
         np.float32
     )
-    periphery = 0.14 * look_k * (np.clip((r - 0.45) / 0.55, 0.0, 1.0) ** 1.8)
+    periphery = 0.16 * look_k * (np.clip((r - 0.38) / 0.62, 0.0, 1.0) ** 1.7)
     focus_map = np.clip(base_weight + drift * (0.08 * look_k) + periphery, 0.04, 0.65)
     return focus_map, r
 
@@ -455,14 +455,14 @@ def apply_array(
     soft_rgb, max_face_var = _soften_face_regions(soft_rgb, face_boxes, preset)
     a = soft_rgb.astype(np.float32) / 255.0
 
-    # 5) Subtle golden bloom, light warm tone, gentle vignette, and fine 35mm film grain.
-    bright = np.clip((a - 0.68) / 0.32, 0, 1)
-    glow_sigma = max(4.0, max(w, h) / 45.0)
+    # 5) Subtle Pro-Mist golden bloom, warm amber veil, gentle vignette, and fine 35mm film grain.
+    bright = np.clip((a - 0.62) / 0.38, 0, 1)
+    glow_sigma = max(6.0, max(w, h) / 32.0)
     glow = cv2.GaussianBlur(bright, (0, 0), sigmaX=glow_sigma, sigmaY=glow_sigma)
-    a = 1.0 - (1.0 - a) * (1.0 - glow * 0.14 * look_k)
+    a = 1.0 - (1.0 - a) * (1.0 - glow * 0.21 * look_k)
 
-    haze = np.array([1.0, 0.96, 0.88], dtype=np.float32)
-    a = a * (1.0 - 0.045 * look_k) + haze * (0.045 * look_k)
+    haze = np.array([1.0, 0.96, 0.87], dtype=np.float32)
+    a = a * (1.0 - 0.065 * look_k) + haze * (0.065 * look_k)
     a = a * (1.0 - preset.vignette * look_k * np.clip(r - 0.55, 0, 1)[..., None])
 
     rng = np.random.default_rng(7)

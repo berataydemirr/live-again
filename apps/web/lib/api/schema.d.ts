@@ -515,6 +515,12 @@ export interface components {
        * @default true
        */
       with_ambient: boolean
+      /**
+       * Duration Mode
+       * @default short
+       * @enum {string}
+       */
+      duration_mode: "short" | "story30"
     }
     /** Body_add_file_api_memories__mid__inputs_file_post */
     Body_add_file_api_memories__mid__inputs_file_post: {
@@ -635,6 +641,12 @@ export interface components {
        * @default true
        */
       with_ambient: boolean
+      /**
+       * Duration Mode
+       * @default short
+       * @enum {string}
+       */
+      duration_mode: "short" | "story30"
     }
     /** DraftRequest */
     DraftRequest: {
@@ -805,6 +817,12 @@ export interface components {
        * @enum {string}
        */
       source: "tree" | "direct"
+      /**
+       * Duration Mode
+       * @default short
+       * @enum {string}
+       */
+      duration_mode: "short" | "story30"
       /**
        * Ambient Id
        * @default

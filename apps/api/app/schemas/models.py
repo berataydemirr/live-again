@@ -12,6 +12,7 @@ Style = Literal["ruya", "analog", "suluboya"]
 BlurLevel = Literal["light", "medium", "heavy"]
 RefineMode = Literal["auto", "single", "divergent"]
 VideoSource = Literal["tree", "direct"]
+VideoDurationMode = Literal["short", "story30"]
 JobStatus = Literal["idle", "running", "done", "error"]
 
 
@@ -190,6 +191,7 @@ class GenVideo(BaseModel):
     image_id: str
     moment: int = 0
     source: VideoSource = "tree"
+    duration_mode: VideoDurationMode = "short"
     ambient_id: str = ""
     prompt: str = ""
     url: str
@@ -335,6 +337,7 @@ class AnimateRequest(BaseModel):
     motion_hint: str = Field(default="", description="Optional motion/atmosphere direction.")
     blur_level: BlurLevel | None = None
     with_ambient: bool = True
+    duration_mode: VideoDurationMode = "short"
 
 
 class DirectVideoRequest(BaseModel):
@@ -347,6 +350,7 @@ class DirectVideoRequest(BaseModel):
         description="Selected reference image input IDs. None = default image inputs.",
     )
     with_ambient: bool = True
+    duration_mode: VideoDurationMode = "short"
 
 
 class AmbientRequest(BaseModel):

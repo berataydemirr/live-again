@@ -360,6 +360,7 @@ async def animate(mid: str, body: AnimateRequest) -> Memory:
             motion_hint=body.motion_hint,
             blur_level=body.blur_level,
             with_ambient=body.with_ambient,
+            duration_mode=body.duration_mode,
         ),
     )
 
@@ -382,6 +383,7 @@ async def generate_direct_video(mid: str, body: DirectVideoRequest) -> Memory:
             motion_hint=body.motion_hint,
             ref_input_ids=body.ref_input_ids,
             with_ambient=body.with_ambient,
+            duration_mode=body.duration_mode,
         ),
     )
 

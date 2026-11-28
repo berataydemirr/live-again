@@ -1405,6 +1405,15 @@
             "type": "boolean",
             "title": "With Ambient",
             "default": true
+          },
+          "duration_mode": {
+            "type": "string",
+            "enum": [
+              "short",
+              "story30"
+            ],
+            "title": "Duration Mode",
+            "default": "short"
           }
         },
         "type": "object",
@@ -1622,6 +1631,15 @@
             "type": "boolean",
             "title": "With Ambient",
             "default": true
+          },
+          "duration_mode": {
+            "type": "string",
+            "enum": [
+              "short",
+              "story30"
+            ],
+            "title": "Duration Mode",
+            "default": "short"
           }
         },
         "type": "object",
@@ -1879,6 +1897,15 @@
             ],
             "title": "Source",
             "default": "tree"
+          },
+          "duration_mode": {
+            "type": "string",
+            "enum": [
+              "short",
+              "story30"
+            ],
+            "title": "Duration Mode",
+            "default": "short"
           },
           "ambient_id": {
             "type": "string",
