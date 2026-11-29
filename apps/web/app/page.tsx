@@ -265,7 +265,7 @@ function Studio() {
     setMoment(0)
     setPicked(undefined)
     setView("sky")
-    setPanel("workspace")
+    setPanel(null)
     setWorkspaceTab(m.images.length > 0 ? "gorseller" : "ekle")
     void run(() => refresh(m.id))
   }
@@ -504,7 +504,7 @@ function Studio() {
           onAction={handlePieAction}
           onEnterSky={() => {
             setView("sky")
-            setPanel("workspace")
+            setPanel(null)
           }}
         />
       ) : (
@@ -513,11 +513,9 @@ function Studio() {
           bg="#f7f4fb"
           showSyntheticBadge={(mem?.images.length ?? 0) > 0}
           emptyMessage="Bu anıda henüz görsel yok · + kartına tıklayıp başlayın"
-          editCardLabel={(mem?.images.length ?? 0) > 0 ? "Düzenle" : "Başla"}
+          editCardLabel="Ekle"
           onEditClick={() => {
-            setWorkspaceTab(
-              (mem?.images.length ?? 0) > 0 ? "gorseller" : "ekle"
-            )
+            setWorkspaceTab("ekle")
             setPanel("workspace")
           }}
           onCardClick={(idx, src) => {

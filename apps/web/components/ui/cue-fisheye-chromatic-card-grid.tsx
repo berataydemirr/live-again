@@ -109,6 +109,8 @@ function createRoundedAlphaMask(
 }
 
 const EDIT_CARD = "__edit__"
+const EDIT_CARD_IMAGE = "/cards/add-card.webp"
+const EDIT_CARD_IMAGE_ASPECT = 1432 / 2000
 
 /** "+" işaretli düzenleme kartı dokusu (görsellerle aynı oranda, yumuşak renk). */
 function createEditCardTexture(label: string): THREE.CanvasTexture {
@@ -215,9 +217,24 @@ export default function EdgeDistortionGallery({
     // Düzenleme kartı görsel dizisinin sonuna eklenir; ızgara döngüsel dolduğu için
     // kartların arasında düzenli aralıklarla görünür.
     const slots = hasEditCard ? [...images, EDIT_CARD] : images
-    const editTexture = hasEditCard
-      ? createEditCardTexture(editCardLabel)
-      : null
+    let editTexture: THREE.Texture | null = null
+    if (hasEditCard) {
+      // Ekleme kartı görseli; yüklenemezse çizilmiş "+" kart kullanılır
+      editTexture = loader.load(EDIT_CARD_IMAGE, undefined, undefined, () => {
+        const fallback = createEditCardTexture(editCardLabel)
+        cards.forEach((card) => {
+          if ((card.userData as { src?: string }).src !== EDIT_CARD) return
+          const mat = card.material as THREE.MeshBasicMaterial
+          mat.map = fallback
+          mat.needsUpdate = true
+        })
+      })
+      editTexture.colorSpace = THREE.SRGBColorSpace
+      // Görsel, kart oranından (600x750) biraz daha uzun: dikeyde ortadan kırpılır
+      const cropY = EDIT_CARD_IMAGE_ASPECT / (600 / 750)
+      editTexture.repeat.set(1, cropY)
+      editTexture.offset.set(0, (1 - cropY) / 2)
+    }
 
     if (slots.length > 0) {
       for (let i = 0; i < gridSize; i++) {
