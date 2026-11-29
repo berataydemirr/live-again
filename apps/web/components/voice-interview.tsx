@@ -371,8 +371,7 @@ export function VoiceInterview({
 
   const startRecording = useCallback(
     async (autoArmed: boolean) => {
-      if (recordingRef.current || busyRef.current || completedRef.current)
-        return
+      if (recordingRef.current || busyRef.current) return
       clearAutoListenTimer()
       stopPlayback()
       setError("")
@@ -630,7 +629,7 @@ export function VoiceInterview({
 
   async function handleTextSubmit() {
     const trimmed = text.trim()
-    if (!trimmed || busy || recording || completed) return
+    if (!trimmed || busy || recording) return
     stopPlayback()
     await submitTurn({
       text: trimmed,
@@ -641,6 +640,10 @@ export function VoiceInterview({
   async function handleMicToggle() {
     if (recording) {
       stopActiveRecorder(false)
+      return
+    }
+    if (isPlaying && busy) {
+      stopPlayback()
       return
     }
     await startRecording(false)
@@ -1101,82 +1104,85 @@ export function VoiceInterview({
             </div>
           )}
 
-          {/* Voice Mic Orb + Text fallback */}
-          {!completed && (
-            <div className="flex flex-col gap-3 border-t border-border/50 pt-3">
-              <div className="flex items-center justify-center gap-3">
-                <div className="relative flex items-center justify-center">
-                  {recording && (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 rounded-full bg-destructive/25 transition-transform duration-75"
-                      style={{
-                        transform: `scale(${1 + voiceLevel * 0.45})`,
-                      }}
-                    />
-                  )}
-                  <Button
-                    type="button"
-                    size="lg"
-                    variant={recording ? "destructive" : "default"}
-                    disabled={busy}
-                    onClick={() => void handleMicToggle()}
-                    className="relative z-10 rounded-full px-6"
-                  >
-                    {recording ? (
-                      <>
-                        <IconPlayerStop className="size-4" />
-                        Durdur ve gönder
-                      </>
-                    ) : submitting ? (
-                      <>
-                        <IconLoader2 className="size-4 animate-spin" />
-                        İşleniyor…
-                      </>
-                    ) : (
-                      <>
-                        <IconMicrophone className="size-4" />
-                        {isPlaying ? "Böl ve konuş" : "Konuş"}
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-
-              <div className="flex items-end gap-2">
-                <Textarea
-                  ref={textareaRef}
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault()
-                      void handleTextSubmit()
-                    }
-                  }}
-                  disabled={busy || recording}
-                  rows={2}
-                  placeholder={
-                    actionMode === "reason_no"
-                      ? "Neresi farklıydı? Yazabilirsiniz…"
-                      : "İsterseniz yazarak da yanıt verebilirsiniz…"
-                  }
-                  className="min-h-11 resize-none rounded-2xl bg-white/80 text-sm"
-                />
+          {/* Voice Mic Orb + Text fallback — her zaman ekranda kalır */}
+          <div className="flex flex-col gap-3 border-t border-border/50 pt-3">
+            <div className="flex items-center justify-center gap-3">
+              <div className="relative flex items-center justify-center">
+                {recording && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-full bg-destructive/25 transition-transform duration-75"
+                    style={{
+                      transform: `scale(${1 + voiceLevel * 0.45})`,
+                    }}
+                  />
+                )}
                 <Button
                   type="button"
-                  size="icon-lg"
-                  variant="secondary"
-                  disabled={busy || recording || !text.trim()}
-                  aria-label="Gönder"
-                  onClick={() => void handleTextSubmit()}
-                  className="shrink-0 rounded-full"
+                  size="lg"
+                  variant={recording ? "destructive" : "default"}
+                  disabled={busy && !isPlaying}
+                  onClick={() => void handleMicToggle()}
+                  className="relative z-10 rounded-full px-6"
                 >
-                  <IconSend className="size-4" />
+                  {recording ? (
+                    <>
+                      <IconPlayerStop className="size-4" />
+                      Durdur ve gönder
+                    </>
+                  ) : isPlaying ? (
+                    <>
+                      <IconMicrophone className="size-4" />
+                      {busy ? "Sesi sustur" : "Böl ve konuş"}
+                    </>
+                  ) : submitting ? (
+                    <>
+                      <IconLoader2 className="size-4 animate-spin" />
+                      İşleniyor…
+                    </>
+                  ) : (
+                    <>
+                      <IconMicrophone className="size-4" />
+                      {completed ? "Konuşmaya devam et" : "Konuş"}
+                    </>
+                  )}
                 </Button>
               </div>
             </div>
-          )}
+
+            <div className="flex items-end gap-2">
+              <Textarea
+                ref={textareaRef}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault()
+                    void handleTextSubmit()
+                  }
+                }}
+                disabled={busy || recording}
+                rows={2}
+                placeholder={
+                  actionMode === "reason_no"
+                    ? "Neresi farklıydı? Yazabilirsiniz…"
+                    : "İsterseniz yazarak da yanıt verebilirsiniz…"
+                }
+                className="min-h-11 resize-none rounded-2xl bg-white/80 text-sm"
+              />
+              <Button
+                type="button"
+                size="icon-lg"
+                variant="secondary"
+                disabled={busy || recording || !text.trim()}
+                aria-label="Gönder"
+                onClick={() => void handleTextSubmit()}
+                className="shrink-0 rounded-full"
+              >
+                <IconSend className="size-4" />
+              </Button>
+            </div>
+          </div>
 
           {(error || jobError) && (
             <div
