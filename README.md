@@ -1,62 +1,64 @@
 # Live Again
 
-Aileler için **anı hatırlama** uygulaması. Aile büyüğünün anlattığı bir anıyı metin, fotoğraf, ses veya video olarak girersiniz; uygulama onu **bulut gökyüzü** içinde rüyamsı görsellere ve kısa bir anı filmine dönüştürür. Birlikte bakıp konuşmak, hatırlamak ve aile hafızasını saklamak için.
+Many family memories were never photographed. For people living with dementia this is a hard reality: as memories fade, families are left with stories told in pieces and nothing to look at together.
 
-Fotoğrafı hiç çekilmemiş anılar da görünür hale gelir. Görseller bilerek yumuşak odaklı ve belirsiz yüzlü tutulur; amaç gerçek bir fotoğrafın yerine geçmek değil, hatırayı tetiklemektir.
+Live Again turns those fragmented stories into dreamlike images, short clips and a narrated film. You type, speak or upload an old photo, and the app builds a scene you can correct in plain words until it feels right. Each correction adds a detail and the scene becomes a gentle cue for remembering. The idea comes from reminiscence work, where a single photo, sound or place can bring a forgotten moment back.
 
-- **Canlı Site:** https://live-again.netlify.app
-- **API Docs:** https://live-again-main.fastapicloud.dev/docs
+Live Again is built with dementia in mind, but it is open to anyone who wants to preserve a memory or relive a cherished moment. It is a family companion, **not a medical product**, and makes no diagnosis or treatment claims.
 
-## Nasıl çalışır
+- **Live site:** https://live-again.netlify.app
+- **API docs:** https://live-again-main.fastapicloud.dev/docs
 
-```
-1. Ekle                  KVKK (yerelde)              2. Görsel                    3. Film
-Metin, fotoğraf,   ───►  İsimler jetonlanır,   ───►  Sahneye göre rüyamsı   ───►  Canlandırma (6 sn / 28 sn)
-ses veya video           yüzler yumuşatılır,         tek görsel + sözlü           + ortam sesi + anlatıcı
-                         EXIF silinir                düzeltme bulutları           + dönem müziği
-```
+## How it works
 
-1. **1. Ekle:** Metin, referans fotoğraf, ses kaydı (yerel Whisper veya onaylı bulut dökümü) ya da video eklenir. **Sahneyi hazırla** düğmesi girdilerden dönem, mekân ve anları çıkarır.
-2. **2. Görsel:** Seçilen an için rüyamsı bir görsel üretilir (`Nano Banana 2.1`). Üretilen her görsel gökyüzünde ayrı bir bulutun üzerinde açılır; bulutları sürükleyebilir, çift tıklayıp tam ekran görebilir veya *"ceketi deriydi"* gibi sözlü notlarla yeni alt bulutlar oluşturabilirsiniz.
-3. **3. Film:** Seçilen görsel `H3 Max Turbo` ile canlandırılır (`6 sn` klip veya `28 sn` çok açılı hikâye), ardından anlatıcı ve dönem müziğiyle tek bir anı filminde birleşir.
+1. **Tell:** type, speak or upload a photo or video. Speech is transcribed straight into the text box.
+2. **See:** the app extracts the era, place and moments, fills gaps from period archives and draws a soft, dreamlike image. Say *"it was evening, not morning"* and it redraws.
+3. **Watch:** the chosen image becomes a 6 second clip, then a short film with period sounds, narration and music.
 
-## KVKK ve gizlilik
+A voice mode lets an older relative build the scene just by talking.
 
-Aile kayıtları yerelde kalır; dışarıya yalnızca maskelenmiş içerik gider.
+## Privacy
 
-| Veri | Ne olur |
-|---|---|
-| İsimler (kişi ve yakınlar) | Geri açılabilir jetonlara çevrilir (`[KİŞİ]`, `[BABASI]`). Gerçek adlar sadece yerel ekranda açılır. |
-| TC kimlik, telefon, e-posta, IBAN, adres, plaka | Maskelenir; tam tarih yalnızca yıla indirilir. |
-| Fotoğraf | EXIF (konum, cihaz) silinir; onay yoksa yüzler yerelde bulanıklaştırılır. |
-| Video | Asla dışarı gönderilmez; kareler ve ses yerelde ayrılır. |
-| Ses kaydı | Varsayılan olarak cihazda yerel Whisper ile yazıya dökülür; bulut dökümü için açık onay gerekir. |
-| Üretilen medya ve yedek | Sentetik çıktılar R2 açıksa Cloudflare R2'ye arşivlenir; kayıtlar R2'de şifreli yedeklenir. |
+- Names, ID numbers, phones, addresses and IBANs are masked before anything leaves the server.
+- Photo metadata is removed and faces are blurred unless the family allows otherwise. Raw video never leaves.
+- Every outside call is logged and visible in the app. Records are backed up encrypted.
+- The site is protected by a shared family access key, with rate limits and a daily spending cap.
 
-Her dış çağrı öncesi `assert_clean` son taraması çalışır ve gönderilen tüm içerik arayüzdeki **Dışarı giden veri** panelinde şeffaf biçimde listelenir. Ayrıntılar için [`docs/kvkk.md`](docs/kvkk.md).
+Details: [`docs/kvkk.md`](docs/kvkk.md).
 
-## Kurulum (yerel)
+## Models on fal
 
-Gerekenler: Node 22+, [`uv`](https://docs.astral.sh/uv/) ve bir `fal.ai` anahtarı. Windows'ta 260 karakter sınırına takılmamak için repoyu kısa bir yola klonlayın (ör. `C:\code\live-again`).
+We picked each model for quality at a fair price.
+
+| Role | Model | Why |
+|---|---|---|
+| Story and scene | Gemini 2.5 Flash | Fast, good Turkish, about 1 cent per call |
+| Images and edits | Nano Banana 2.1 | Consistent edits, 4 cents per image |
+| Animation | MiniMax H3 Max Turbo | Slow dreamy motion at half the price of H3 Max |
+| Narration | MiniMax Speech 2.8 Turbo | Warm Turkish voice, cheaper than HD |
+| Music | MiniMax Music 2.6 | 15 cents per track |
+| Ambient sound | ElevenLabs SFX, MMAudio | Looping period soundscapes |
+
+A full narrated film costs under two dollars. More in [`docs/fal-models.md`](docs/fal-models.md).
+
+## Run locally
+
+Needs Node 22+, [`uv`](https://docs.astral.sh/uv/) and a fal.ai key. On Windows, clone to a short path such as `C:\code\live-again`.
 
 ```powershell
 npm ci
 uv sync --project apps/api
-Copy-Item apps/api/.env.example apps/api/.env      # FAL_KEY ekle
+Copy-Item apps/api/.env.example apps/api/.env      # add FAL_KEY
 Copy-Item apps/web/.env.example apps/web/.env.local
 npm run dev
 ```
 
-Web arayüzü `http://localhost:3000`, API `http://localhost:8000` adresinde açılır.
+Web runs on `http://localhost:3000`, API on `http://localhost:8000`.
 
-## Mimari ve deploy
+## Stack and deploy
 
-- **Web (`apps/web`):** Next.js 16, Tailwind 4, shadcn. Netlify `main`'e `[deploy]` içeren push'larda derler.
-- **API (`apps/api`):** FastAPI (Python 3.11+). FastAPI Cloud `main`'e her push'ta otomatik deploy eder.
-- **Erişim:** tüm `/api` uçları ortak erişim anahtarı ister (`ACCESS_KEY`); site açılışta anahtarı sorar. Günlük harcama tavanı `DAILY_BUDGET_USD`. Ayrıntı: [docs/kvkk.md](docs/kvkk.md).
-- **Belgeler:** [`docs/architecture.md`](docs/architecture.md), [`docs/fal-models.md`](docs/fal-models.md), [`docs/kvkk.md`](docs/kvkk.md).
+- **Web (`apps/web`):** Next.js 16, Tailwind 4, shadcn. Netlify builds `main` on commits containing `[deploy]`.
+- **API (`apps/api`):** FastAPI, Python 3.11+. FastAPI Cloud deploys every push to `main`.
+- **Docs:** [`docs/architecture.md`](docs/architecture.md), [`docs/fal-models.md`](docs/fal-models.md), [`docs/kvkk.md`](docs/kvkk.md).
 
-## Sınırlar
-
-- Bu bir aile uygulamasıdır; **sağlık ürünü değildir**, tanı, terapi ya da tedavi iddiası taşımaz ([`docs/mevzuat.md`](docs/mevzuat.md)).
-- Üretilen her görsel ve film **sentetik anı**dır, gerçek belge değildir; arayüzde her zaman `"Sentetik anı"` etiketiyle gösterilir.
+Every generated image and film is a **synthetic memory**, not a real record, and is always labelled as such.
