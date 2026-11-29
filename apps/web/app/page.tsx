@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { IconChevronDown, IconPencil, IconX } from "@tabler/icons-react"
+import { IconChevronDown, IconPlus, IconX } from "@tabler/icons-react"
 
 import { PhotoAmbience } from "@/components/photo-ambience"
 import { AccessGate } from "@/components/access-gate"
@@ -22,6 +22,11 @@ import {
   post,
   uploadInterview,
 } from "@/lib/api/client"
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@workspace/ui/components/dialog"
 import { isTypingTarget } from "@/lib/sky/dom"
 
 type ViewMode = "home" | "sky"
@@ -57,6 +62,15 @@ function Studio() {
   const personReqRef = useRef(0)
 
   const [view, setView] = useState<ViewMode>("home")
+  const addButton = useRef<HTMLButtonElement>(null)
+  const [editorOrigin, setEditorOrigin] = useState({ x: 0, y: 0 })
+  function openEditor(x: number, y: number) {
+    setEditorOrigin({
+      x: x - window.innerWidth / 2,
+      y: y - window.innerHeight / 2,
+    })
+    setPanel("workspace")
+  }
   const [panel, setPanel] = useState<PanelKind>(null)
   const lastMemIdRef = useRef<string | undefined>(undefined)
   const seenImageIdsRef = useRef<Set<string>>(new Set())
@@ -220,14 +234,19 @@ function Studio() {
     return items
   }, [mem])
 
+  const gallerySources = useMemo(
+    () => activeMemoryImages.map((item) => item.src),
+    [activeMemoryImages]
+  )
+
   // Klavye: Esc önizlemeyi, açık paneli ya da anıyı kapatır
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (preview || panel === "workspace") return
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
       if (isTypingTarget(e.target)) return
       if (e.key !== "Escape") return
-      if (preview) setPreview(null)
-      else if (panel) setPanel(null)
+      if (panel) setPanel(null)
       else {
         setView("home")
         setPanel(null)
@@ -259,7 +278,7 @@ function Studio() {
   return (
     <main className="relative min-h-screen overflow-hidden">
       {/* Hata bildirimi */}
-      {error && (
+      {error && panel !== "workspace" && (
         <div
           role="alert"
           className="fixed top-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white/90 px-4 py-2 text-xs text-destructive shadow-md backdrop-blur-md"
@@ -304,14 +323,16 @@ function Studio() {
             )}
           </div>
           <button
-            aria-label="Anıyı düzenle"
+            ref={addButton}
+            aria-label="Anıya ekle"
             aria-haspopup="dialog"
-            aria-expanded={panel === "workspace"}
-            onClick={() => setPanel(panel === "workspace" ? null : "workspace")}
-            className="pointer-events-auto inline-flex items-center gap-2 justify-self-end rounded-full bg-white/90 p-2.5 text-sm sm:px-4"
+            onClick={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect()
+              openEditor(rect.left + rect.width / 2, rect.top + rect.height / 2)
+            }}
+            className="pointer-events-auto fixed bottom-5 left-1/2 grid size-11 -translate-x-1/2 place-items-center rounded-full bg-white/95 shadow-md hover:bg-white"
           >
-            <IconPencil size={17} />
-            <span className="hidden sm:inline">Düzenle</span>
+            <IconPlus size={21} />
           </button>
         </header>
       )}
@@ -330,13 +351,10 @@ function Studio() {
         />
       ) : (
         <EdgeDistortionGallery
-          images={activeMemoryImages.map((item) => item.src)}
+          images={gallerySources}
           bg="#f7f4fb"
-          emptyMessage="Bu anıda henüz görsel yok · + kartına tıklayıp başlayın"
           editCardLabel="Ekle"
-          onEditClick={() => {
-            setPanel("workspace")
-          }}
+          onEditClick={openEditor}
           onCardClick={(idx, src) => {
             const target = activeMemoryImages[idx]
             if (target) {
@@ -390,6 +408,9 @@ function Studio() {
       {view === "sky" && mem && panel === "workspace" && (
         <WorkspacePanel
           key={mem.id}
+          origin={editorOrigin}
+          error={error}
+          onReturnFocus={() => addButton.current?.focus()}
           mem={mem}
           person={person}
           text={text}
@@ -485,16 +506,18 @@ function Studio() {
 
       {/* Tam ekran görsel önizleme */}
       {preview && (
-        <div
-          role="dialog"
-          aria-label="Tam ekran önizleme"
-          onClick={() => setPreview(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setPreview(null)
+          }}
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative max-h-[90vh] max-w-5xl overflow-hidden rounded-3xl bg-black shadow-2xl"
+          <DialogContent
+            aria-describedby={undefined}
+            showCloseButton={false}
+            className="w-fit max-w-[94vw] gap-0 overflow-hidden rounded-3xl bg-black p-0 sm:max-w-[min(94vw,72rem)]"
           >
+            <DialogTitle className="sr-only">Tam ekran önizleme</DialogTitle>
             <img
               src={preview.src}
               alt={preview.id ? "Sentetik anı" : "Anı fotoğrafı"}
@@ -523,8 +546,8 @@ function Studio() {
             >
               <IconX className="size-4" />
             </button>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </main>
   )

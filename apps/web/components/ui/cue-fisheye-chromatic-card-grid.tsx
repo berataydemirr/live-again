@@ -32,11 +32,9 @@ export interface EdgeDistortionGalleryProps {
   drift?: [number, number]
   /** Optional callback fired when a card is tapped/clicked without dragging */
   onCardClick?: (index: number, src: string) => void
-  /** Optional message shown when images array is explicitly empty */
-  emptyMessage?: string
   /** Görsellerin arasına "+" düzenleme kartı ekler; tıklanınca onEditClick çağrılır */
   editCardLabel?: string
-  onEditClick?: () => void
+  onEditClick?: (x: number, y: number) => void
   className?: string
 }
 
@@ -157,7 +155,6 @@ export default function EdgeDistortionGallery({
   gridSize = 5,
   drift = [1.0, -0.5],
   onCardClick,
-  emptyMessage,
   editCardLabel = "Düzenle",
   onEditClick,
   className,
@@ -355,7 +352,7 @@ export default function EdgeDistortionGallery({
         const hit = pickCard(x, y)
         if (hit) {
           const { index, src } = hit.userData as { index: number; src: string }
-          if (src === EDIT_CARD) onEditClickRef.current?.()
+          if (src === EDIT_CARD) onEditClickRef.current?.(x, y)
           else onCardClickRef.current(index, src)
         }
       }
@@ -474,13 +471,7 @@ export default function EdgeDistortionGallery({
         className="h-full w-full cursor-grab overflow-hidden"
         aria-label="Rüyamsı anı kartları galerisi"
       />
-      {images.length === 0 && emptyMessage && (
-        <div className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center px-6">
-          <div className="rounded-full bg-white/80 px-5 py-2.5 text-xs font-medium text-muted-foreground shadow-xs backdrop-blur-md">
-            {emptyMessage}
-          </div>
-        </div>
-      )}
+
 
     </div>
   )
