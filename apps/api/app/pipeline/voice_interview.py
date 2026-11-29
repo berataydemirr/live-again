@@ -50,6 +50,31 @@ DECISION_SYSTEM = (
     "Sadece geçerli JSON döndür."
 )
 
+GREETING_EMPTY_TR = (
+    "Selam, anıyı anlatın dinleyelim. O gün neredeydiniz, aklınızda kalan ilk ayrıntılar neler?"
+)
+GREETING_EXISTING_TR = (
+    "Selam, anıyı anlatın dinleyelim. Notlarınızın üzerine eklemek istediğiniz ayrıntılar var mı, "
+    "yoksa hemen sahneyi kuralım mı?"
+)
+
+
+def _append_interview_input(mm: Memory, raw_text: str, person: Person | None) -> None:
+    if not raw_text.strip():
+        return
+    r = redact(raw_text, person)
+    mm.inputs.append(
+        MemoryInput(
+            id=store.new_id(),
+            kind="text",
+            local_text=raw_text,
+            redacted_text=r.text,
+            findings=r.findings,
+            note="Sesli röportaj",
+        )
+    )
+    _merge_tokens(mm.tokens, r.tokens)
+
 
 def _person_for_speech(m: Memory, person: Person | None) -> Person:
     return person if person is not None else Person(id=m.person_id or "anon", display_name="")
@@ -368,26 +393,34 @@ async def start_session(
         raise KeyError(memory_id)
 
     has_inputs = any(i.redacted_text.strip() and i.speaker != "facilitator" for i in m.inputs)
-    if m.card is None and not has_inputs:
-        greeting = "Merhaba, hangi anıyı canlandıralım? Aklında kalanları kısaca anlatır mısın?"
+    if not raw_text and not m.interview.current_attempt_id:
+        if (
+            m.interview.turns
+            and m.interview.turns[-1].role == "ai"
+            and m.interview.turns[-1].verdict == "start"
+        ):
+            async with store.mutate(memory_id) as mm:
+                mm.interview.active = True
+                mm.interview.completed = False
+                existing = mm.interview.turns[-1]
+            return InterviewReplyResponse(memory=mm, reply_turn=existing, job_started=False)
+
+        greeting = GREETING_EXISTING_TR if (has_inputs or m.card is not None) else GREETING_EMPTY_TR
         clip = await _safe_tts(
             memory_id, greeting, _person_for_speech(m, person), "Röportaj karşılama"
         )
         async with store.mutate(memory_id) as mm:
             mm.interview.active = True
             mm.interview.completed = False
-            if not mm.interview.turns or mm.interview.turns[-1].verdict != "start":
-                turn = InterviewTurn(
-                    id=store.new_id(),
-                    role="ai",
-                    text=greeting,
-                    verdict="start",
-                    audio_url=clip.url if clip else "",
-                    duration_ms=clip.duration_ms if clip else 0,
-                )
-                mm.interview.turns.append(turn)
-            else:
-                turn = mm.interview.turns[-1]
+            turn = InterviewTurn(
+                id=store.new_id(),
+                role="ai",
+                text=greeting,
+                verdict="start",
+                audio_url=clip.url if clip else "",
+                duration_ms=clip.duration_ms if clip else 0,
+            )
+            mm.interview.turns.append(turn)
         return InterviewReplyResponse(memory=mm, reply_turn=turn, job_started=False)
 
     if m.card is None:
@@ -556,6 +589,7 @@ async def handle_reply(
             if cur_a is None:
                 raise ValueError("Aktif görsel bulunamadı.")
             if raw_text:
+                _append_interview_input(mm, raw_text, person)
                 mm.interview.turns.append(
                     InterviewTurn(
                         id=store.new_id(),
@@ -669,6 +703,7 @@ async def handle_reply(
             if cur_a is None:
                 raise ValueError("Aktif görsel bulunamadı.")
             if raw_text:
+                _append_interview_input(mm, raw_text, person)
                 mm.interview.turns.append(
                     InterviewTurn(
                         id=store.new_id(),
@@ -708,6 +743,7 @@ async def handle_reply(
             _merge_tokens(mm.tokens, tokens)
             _apply_card_updates(mm, updates_dict, person, mm.tokens)
             if raw_text:
+                _append_interview_input(mm, raw_text, person)
                 mm.interview.turns.append(
                     InterviewTurn(
                         id=store.new_id(),
@@ -794,6 +830,8 @@ async def handle_reply(
         else:
             cur_a.status = "accepted"
             mm.interview.last_accepted_attempt_id = cur_a.id
+        if raw_text:
+            _append_interview_input(mm, raw_text, person)
         mm.interview.turns.append(
             InterviewTurn(
                 id=store.new_id(),

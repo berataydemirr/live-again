@@ -38,7 +38,7 @@ function fnv1a(input: string): number {
 
 export function PixelAsciiMedia({
   src,
-  alt = "Sentetik anı",
+  alt = "Anı görseli",
   kind = "image",
   variant = "sky",
   seed = 0,
@@ -80,7 +80,8 @@ export function PixelAsciiMedia({
     }
   }, [])
 
-  const effectiveSeed = (Math.imul(Math.trunc(seed), 2654435761) ^ fnv1a(src)) >>> 0
+  const effectiveSeed =
+    (Math.imul(Math.trunc(seed), 2654435761) ^ fnv1a(src)) >>> 0
   const maskUrl = useMemo(
     () =>
       size.w > 0 && size.h > 0
@@ -130,7 +131,7 @@ export function PixelAsciiMedia({
             alt={alt}
             draggable={false}
             className={cn(
-              "h-full w-full select-none object-cover",
+              "h-full w-full object-cover select-none",
               mediaClassName
             )}
           />
@@ -138,10 +139,7 @@ export function PixelAsciiMedia({
       </div>
 
       {innerOverlay != null && (
-        <div
-          className="pointer-events-none absolute z-[1]"
-          style={insetStyle}
-        >
+        <div className="pointer-events-none absolute z-[1]" style={insetStyle}>
           {innerOverlay}
         </div>
       )}

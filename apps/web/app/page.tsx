@@ -76,6 +76,7 @@ function Studio() {
     setPanel("workspace")
   }
   const [panel, setPanel] = useState<PanelKind>(null)
+  const afterCreateViewRef = useRef<"sky" | "interview">("sky")
   const lastMemIdRef = useRef<string | undefined>(undefined)
   const seenImageIdsRef = useRef<Set<string>>(new Set())
 
@@ -151,6 +152,36 @@ function Studio() {
     setForm(p)
     setRelText(p.relatives.map((r) => `${r.name}=${r.role}`).join("\n"))
   }, [])
+
+  const activePerson = useMemo(
+    () =>
+      person ?? (mem ? persons.find((p) => p.id === mem.person_id) : undefined),
+    [person, persons, mem]
+  )
+
+  const enableAudioConsent = useCallback(async () => {
+    const owner =
+      person ?? (mem ? persons.find((p) => p.id === mem.person_id) : undefined)
+    if (!owner) throw new Error("Önce bir kişi kartı seçin.")
+    const body: PersonIn = {
+      display_name: owner.display_name,
+      birth_year: owner.birth_year ?? null,
+      hometown: owner.hometown ?? "",
+      relatives: owner.relatives,
+      sensitive_terms: owner.sensitive_terms,
+      consent: {
+        ...EMPTY_PERSON.consent!,
+        ...owner.consent,
+        audio: true,
+      },
+    }
+    const updated = await api<Person>(`/api/persons/${owner.id}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    })
+    setPersons((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+    updatePersonForm(updated)
+  }, [person, persons, mem, updatePersonForm])
 
   const choosePerson = useCallback(
     (p: Person) => {
@@ -283,19 +314,49 @@ function Studio() {
     ? mem?.ambient_sounds?.find((sound) => sound.id === previewImage.ambient_id)
     : undefined
 
-  // Sesli röportaj açık anı üzerinde yürür; anı yoksa önce anı oluşturma paneli açılır
-  const openVoiceInterview = () => {
-    const target = mem ?? memories[0]
-    if (!target) {
-      setError("Sesli röportaj için önce bir anı oluşturun.")
-      setPanel("new")
+  // Sesli röportaj açık anı üzerinde yürür; yoksa kişi veya boş anı otomatik seçilir
+  const openVoiceInterview = async () => {
+    setError("")
+    if (mem) {
+      const owner = persons.find((p) => p.id === mem.person_id)
+      if (owner && owner.id !== person?.id) updatePersonForm(owner)
+      setMoment(0)
+      setPicked(undefined)
+      setPanel(null)
+      setView("interview")
       return
     }
-    if (!mem || mem.id !== target.id) setMem(target)
-    setMoment(0)
-    setPicked(undefined)
-    setPanel(null)
-    setView("interview")
+    if (persons.length > 0) {
+      const owner = person ?? persons[0]!
+      if (owner.id !== person?.id) updatePersonForm(owner)
+      try {
+        const list = await loadMemories(owner.id)
+        let target =
+          list.find(
+            (m) =>
+              !m.interview?.completed &&
+              m.inputs.length === 0 &&
+              m.images.length === 0
+          ) ?? list[0]
+        if (!target) {
+          target = await post<Memory>("/api/memories", {
+            person_id: owner.id,
+            title: "Sesli anı",
+          })
+          await loadMemories(owner.id)
+        }
+        setMem(target)
+        setMoment(0)
+        setPicked(undefined)
+        setPanel(null)
+        setView("interview")
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e))
+      }
+      return
+    }
+    afterCreateViewRef.current = "interview"
+    setPanel("new")
   }
 
   return (
@@ -350,14 +411,9 @@ function Studio() {
                 setPanel("new")
               }}
             />
-            {!!mem.images.length && (
-              <span className="rounded-full bg-white/85 px-2 text-[10px] text-stone-600">
-                Sentetik anı
-              </span>
-            )}
           </div>
           <button
-            onClick={openVoiceInterview}
+            onClick={() => void openVoiceInterview()}
             className="pointer-events-auto inline-flex items-center gap-1.5 justify-self-end rounded-full bg-white/90 px-3 py-2 text-xs font-medium text-stone-800 shadow-xs hover:bg-white"
           >
             <IconMicrophone size={15} />
@@ -380,7 +436,10 @@ function Studio() {
       {view === "home" ? (
         <Home
           onOpenArchive={() => setPanel("memories")}
-          onCreate={() => setPanel("new")}
+          onCreate={() => {
+            afterCreateViewRef.current = "sky"
+            setPanel("new")
+          }}
           onResume={
             mem
               ? () => {
@@ -389,7 +448,7 @@ function Studio() {
                 }
               : undefined
           }
-          onInterview={openVoiceInterview}
+          onInterview={() => void openVoiceInterview()}
         />
       ) : view === "interview" ? (
         mem && (
@@ -397,7 +456,8 @@ function Studio() {
             <SkyBackground />
             <VoiceInterview
               mem={mem}
-              person={person}
+              person={activePerson}
+              onEnableAudioConsent={enableAudioConsent}
               onMemoryChange={(next) => {
                 setMem(next)
                 setMemories((prev) =>
@@ -451,7 +511,16 @@ function Studio() {
                 ...(title ? { title } : {}),
               })
               await loadMemories(person!.id)
-              openMemoryInSky(created)
+              if (afterCreateViewRef.current === "interview") {
+                afterCreateViewRef.current = "sky"
+                setMem(created)
+                setMoment(0)
+                setPicked(undefined)
+                setPanel(null)
+                setView("interview")
+              } else {
+                openMemoryInSky(created)
+              }
             })
           }
           onClose={() => setPanel(null)}
@@ -478,7 +547,8 @@ function Studio() {
           error={error}
           onReturnFocus={() => addButton.current?.focus()}
           mem={mem}
-          person={person}
+          person={activePerson}
+          onEnableAudioConsent={enableAudioConsent}
           text={text}
           onTextChange={setText}
           moment={moment}
@@ -597,14 +667,9 @@ function Studio() {
             <DialogTitle className="sr-only">Tam ekran önizleme</DialogTitle>
             <img
               src={preview.src}
-              alt={preview.id ? "Sentetik anı" : "Anı fotoğrafı"}
+              alt="Anı fotoğrafı"
               className="max-h-[88vh] w-auto object-contain"
             />
-            {preview.id && (
-              <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/60 px-3 py-1 text-xs font-medium text-white backdrop-blur-xs">
-                Sentetik anı
-              </span>
-            )}
             {previewSound?.url && (
               <div className="absolute right-3 bottom-3">
                 <PhotoAmbience

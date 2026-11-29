@@ -38,6 +38,11 @@ export interface EdgeDistortionGalleryProps {
   className?: string
 }
 
+const FISHEYE_EDGE_START = 0.86
+const FISHEYE_EDGE_END = 1.04
+const FISHEYE_STRENGTH = 0.22
+const FISHEYE_CHROMA_OFFSET = 0.0055
+
 const EDGE_DISTORTION_SHADER = {
   uniforms: { tDiffuse: { value: null } },
   vertexShader: `
@@ -54,16 +59,20 @@ const EDGE_DISTORTION_SHADER = {
       vec2 uv  = vUv;
       vec2 pos = uv * 2.0 - 1.0;
       float r  = max(abs(pos.x), abs(pos.y));
-      float edgeStrength = smoothstep(0.75, 1.05, r);
-      float k = 0.3 * edgeStrength;
+      float edgeStrength = smoothstep(${FISHEYE_EDGE_START.toFixed(4)}, ${FISHEYE_EDGE_END.toFixed(4)}, r);
+      float k = ${FISHEYE_STRENGTH.toFixed(4)} * edgeStrength;
       vec2 distortedPos = pos / (1.0 + k * r * r);
       vec2 warpUv = distortedPos * 0.5 + 0.5;
-      float offsetAmount = edgeStrength * 0.008;
+      float offsetAmount = edgeStrength * ${FISHEYE_CHROMA_OFFSET.toFixed(4)};
       vec2 offset = length(pos) > 0.0001 ? normalize(pos) * offsetAmount : vec2(0.0);
       float red   = texture2D(tDiffuse, warpUv + offset).r;
       float green = texture2D(tDiffuse, warpUv).g;
       float blue  = texture2D(tDiffuse, warpUv - offset).b;
-      gl_FragColor = vec4(red, green, blue, 1.0);
+      vec3 color = vec3(red, green, blue);
+      float mist = smoothstep(0.8200, 1.0200, r) * 0.3800;
+      vec3 mistColor = vec3(0.9850, 0.9800, 0.9950);
+      color = mix(color, mistColor, mist);
+      gl_FragColor = vec4(color, 1.0);
     }
   `,
 }
@@ -105,8 +114,8 @@ function createRoundedAlphaMask(
 }
 
 const EDIT_CARD = "__edit__"
-const EDIT_CARD_IMAGE = "/cards/add-card.webp"
-const EDIT_CARD_IMAGE_ASPECT = 1432 / 2000
+const EDIT_CARD_IMAGE = "/cards/add-card.png"
+const EDIT_CARD_IMAGE_ASPECT = 764 / 1024
 
 /** "+" işaretli düzenleme kartı dokusu (görsellerle aynı oranda, yumuşak renk). */
 function createEditCardTexture(label: string): THREE.CanvasTexture {
@@ -153,7 +162,7 @@ export default function EdgeDistortionGallery({
   corsProxy = "",
   bg = "#f7f4fb",
   gridSize = 5,
-  drift = [1.0, -0.5],
+  drift = [0.35, -0.18],
   onCardClick,
   editCardLabel = "Düzenle",
   onEditClick,
@@ -308,8 +317,14 @@ export default function EdgeDistortionGallery({
       // Ekrandaki nokta, kenar kırılması shader'ında sahnenin başka bir noktasını gösterir;
       // tıklama da aynı dönüşümle doğru karta denk gelir.
       const r = Math.max(Math.abs(px), Math.abs(py))
-      const t = Math.min(1, Math.max(0, (r - 0.75) / 0.3))
-      const k = 0.3 * t * t * (3 - 2 * t)
+      const t = Math.min(
+        1,
+        Math.max(
+          0,
+          (r - FISHEYE_EDGE_START) / (FISHEYE_EDGE_END - FISHEYE_EDGE_START)
+        )
+      )
+      const k = FISHEYE_STRENGTH * t * t * (3 - 2 * t)
       const scale = 1 / (1 + k * r * r)
       pointerNdc.set(px * scale, py * scale)
       raycaster.setFromCamera(pointerNdc, camera)
@@ -471,8 +486,6 @@ export default function EdgeDistortionGallery({
         className="h-full w-full cursor-grab overflow-hidden"
         aria-label="Rüyamsı anı kartları galerisi"
       />
-
-
     </div>
   )
 }

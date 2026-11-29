@@ -108,7 +108,7 @@ export type ImageStreamHeroProps = {
 export function ImageStreamHero({
   images,
   cards = 9,
-  speed = 18,
+  speed = 32,
   axis = 55,
   path,
   children,

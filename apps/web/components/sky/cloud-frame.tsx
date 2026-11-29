@@ -55,9 +55,7 @@ export function CloudFrame({
       }
       className={cn(
         "group relative flex flex-col items-center justify-center text-left transition-transform duration-300 focus-visible:outline-none",
-        isDissolveMedia
-          ? "aspect-[4/3] overflow-visible"
-          : "aspect-[578/432]",
+        isDissolveMedia ? "aspect-[4/3] overflow-visible" : "aspect-[578/432]",
         "hover:scale-[1.03]",
         focused && "scale-[1.04]",
         className
@@ -81,7 +79,7 @@ export function CloudFrame({
             variant="sky"
             kind={variant === "image" ? "image" : "video"}
             src={src}
-            alt={label || "Sentetik anı"}
+            alt={label || "Anı görseli"}
             seed={seed}
             autoPlay={variant !== "image"}
             loop
@@ -89,11 +87,6 @@ export function CloudFrame({
             playsInline
             innerOverlay={
               <div className="relative h-full w-full">
-                {/* Sentetik anı etiketi (Kural #7) */}
-                <span className="absolute top-1.5 left-1.5 bg-black/55 px-1.5 py-0.5 font-mono text-[9px] font-medium tracking-wide text-white backdrop-blur-xs">
-                  Sentetik anı
-                </span>
-
                 {(selected || focused || pendingChoice) && (
                   <>
                     <span
@@ -235,13 +228,6 @@ export function CloudFrame({
                 flipCloud && "-scale-x-100"
               )}
             />
-          )}
-
-          {/* Sentetik anı etiketi (Kural #7) */}
-          {(variant === "image" || variant === "film" || variant === "video") && (
-            <span className="pointer-events-none absolute bottom-[22%] left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-medium tracking-wide text-white shadow-xs backdrop-blur-xs">
-              Sentetik anı
-            </span>
           )}
         </div>
       )}

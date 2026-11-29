@@ -35,12 +35,19 @@ import { cn } from "@workspace/ui/lib/utils"
 export type VoiceInterviewProps = {
   mem: Memory
   person?: Person
+  onEnableAudioConsent?: () => Promise<void>
   onMemoryChange: (next: Memory) => void
   onExitToSky: () => void
   onBackHome: () => void
 }
 
 type ActionMode = "idle" | "yes_choice" | "yes_detail" | "reason_no"
+
+type PendingAudio = {
+  blob: Blob
+  filename: string
+  verdictHint: "auto" | "yes" | "no"
+}
 
 const MIME_CANDIDATES = [
   "audio/webm;codecs=opus",
@@ -62,25 +69,43 @@ function isAbortError(err: unknown): boolean {
   return err instanceof DOMException && err.name === "AbortError"
 }
 
+function formatDuration(sec: number): string {
+  const m = Math.floor(sec / 60)
+  const s = sec % 60
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+}
+
 export function VoiceInterview({
   mem,
   person,
+  onEnableAudioConsent,
   onMemoryChange,
   onExitToSky,
   onBackHome,
 }: VoiceInterviewProps) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const lastPlayedTurnIdRef = useRef<string | null>(null)
+  const greetedMemIdRef = useRef<string | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const aliveRef = useRef(true)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const chatEndRef = useRef<HTMLDivElement>(null)
+  const audioCtxRef = useRef<AudioContext | null>(null)
+  const rafRef = useRef<number | null>(null)
+  const autoListenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [text, setText] = useState("")
   const [recording, setRecording] = useState(false)
+  const [recordingSeconds, setRecordingSeconds] = useState(0)
+  const [micLevel, setMicLevel] = useState(0)
   const [submitting, setSubmitting] = useState(false)
+  const [greetingLoading, setGreetingLoading] = useState(false)
   const [resetting, setResetting] = useState(false)
+  const [enablingConsent, setEnablingConsent] = useState(false)
+  const [handsFree, setHandsFree] = useState(false)
+  const [pendingAudio, setPendingAudio] = useState<PendingAudio | null>(null)
   const [actionMode, setActionMode] = useState<ActionMode>("idle")
   const [isPlaying, setIsPlaying] = useState(false)
   const [autoplayBlocked, setAutoplayBlocked] = useState(false)
@@ -99,7 +124,19 @@ export function VoiceInterview({
     mem.jobs?.roportaj?.status === "error" ? mem.jobs.roportaj.error : ""
   const cloudAudioAllowed = Boolean(person?.consent?.audio)
   const audioMode: "auto" | "local" = cloudAudioAllowed ? "auto" : "local"
-  const busy = submitting || resetting
+  const busy = submitting || resetting || greetingLoading || enablingConsent
+
+  function cleanupMeter() {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+    }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => {})
+      audioCtxRef.current = null
+    }
+    setMicLevel(0)
+  }
 
   useEffect(() => {
     aliveRef.current = true
@@ -107,6 +144,10 @@ export function VoiceInterview({
     return () => {
       aliveRef.current = false
       abortRef.current?.abort()
+      if (autoListenTimerRef.current) {
+        clearTimeout(autoListenTimerRef.current)
+        autoListenTimerRef.current = null
+      }
       const active = recorderRef.current
       if (active && active.state !== "inactive") {
         try {
@@ -118,9 +159,67 @@ export function VoiceInterview({
       stopMediaStream(streamRef.current)
       streamRef.current = null
       recorderRef.current = null
+      cleanupMeter()
       audio?.pause()
     }
   }, [mem.id])
+
+  useEffect(() => {
+    if (!recording) {
+      setRecordingSeconds(0)
+      return
+    }
+    const id = setInterval(() => {
+      setRecordingSeconds((s) => s + 1)
+    }, 1000)
+    return () => clearInterval(id)
+  }, [recording])
+
+  const onMemoryChangeRef = useRef(onMemoryChange)
+  useEffect(() => {
+    onMemoryChangeRef.current = onMemoryChange
+  }, [onMemoryChange])
+
+  // Auto-greet on entry when there are no turns yet
+  useEffect(() => {
+    if (
+      turns.length > 0 ||
+      currentAttempt ||
+      isGenerating ||
+      completed ||
+      greetedMemIdRef.current === mem.id
+    ) {
+      return
+    }
+    greetedMemIdRef.current = mem.id
+    let finished = false
+    const controller = new AbortController()
+    setGreetingLoading(true)
+    setError("")
+    startVoiceInterview(mem.id, {}, controller.signal)
+      .then((res) => {
+        finished = true
+        if (!aliveRef.current || controller.signal.aborted) return
+        onMemoryChangeRef.current(res.memory)
+      })
+      .catch((err: unknown) => {
+        if (isAbortError(err) || controller.signal.aborted || !aliveRef.current)
+          return
+        greetedMemIdRef.current = null
+        setError(err instanceof Error ? err.message : "Asistan başlatılamadı.")
+      })
+      .finally(() => {
+        if (aliveRef.current) {
+          setGreetingLoading(false)
+        }
+      })
+    return () => {
+      controller.abort()
+      if (!finished) {
+        greetedMemIdRef.current = null
+      }
+    }
+  }, [mem.id, turns.length, currentAttempt, isGenerating, completed])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -137,6 +236,10 @@ export function VoiceInterview({
       if (isAbortError(err)) return
     })
   }, [latestAiTurn?.id, latestAiTurn?.audio_url])
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
+  }, [turns.length])
 
   async function handleReplayAudio() {
     const audio = audioRef.current
@@ -157,17 +260,25 @@ export function VoiceInterview({
     }
   }
 
+  function currentVerdictHint(): "auto" | "yes" | "no" {
+    if (actionMode === "reason_no") return "no"
+    if (actionMode === "yes_detail") return "yes"
+    return "auto"
+  }
+
   async function submitTurn(payload: {
     text?: string
     audio?: Blob
     filename?: string
     verdictHint?: "auto" | "yes" | "no" | "force_retry" | "done"
+    audioModeOverride?: "auto" | "local"
   }) {
     if (submitting || resetting) return
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
 
+    const resolvedMode = payload.audioModeOverride ?? audioMode
     setSubmitting(true)
     setError("")
     try {
@@ -180,7 +291,7 @@ export function VoiceInterview({
               audio: payload.audio,
               filename: payload.filename,
               verdictHint: payload.verdictHint ?? "auto",
-              audioMode,
+              audioMode: resolvedMode,
             },
             controller.signal
           )
@@ -190,7 +301,7 @@ export function VoiceInterview({
               text: payload.text,
               audio: payload.audio,
               filename: payload.filename,
-              audioMode,
+              audioMode: resolvedMode,
             },
             controller.signal
           )
@@ -198,10 +309,21 @@ export function VoiceInterview({
       if (!aliveRef.current || controller.signal.aborted) return
       onMemoryChange(res.memory)
       if (payload.text !== undefined) setText("")
+      if (payload.audio) setPendingAudio(null)
       setActionMode("idle")
     } catch (err) {
       if (isAbortError(err) || controller.signal.aborted || !aliveRef.current) {
         return
+      }
+      if (payload.audio) {
+        setPendingAudio({
+          blob: payload.audio,
+          filename: payload.filename ?? "roportaj.webm",
+          verdictHint:
+            payload.verdictHint === "yes" || payload.verdictHint === "no"
+              ? payload.verdictHint
+              : "auto",
+        })
       }
       setError(err instanceof Error ? err.message : "Yanıt gönderilemedi.")
     } finally {
@@ -211,11 +333,14 @@ export function VoiceInterview({
     }
   }
 
-  function currentVerdictHint(): "auto" | "yes" | "no" {
-    if (actionMode === "reason_no") return "no"
-    if (actionMode === "yes_detail") return "yes"
-    return "auto"
-  }
+  const submitTurnRef = useRef(submitTurn)
+  const verdictHintRef = useRef(currentVerdictHint)
+  const cloudAudioAllowedRef = useRef(cloudAudioAllowed)
+  useEffect(() => {
+    submitTurnRef.current = submitTurn
+    verdictHintRef.current = currentVerdictHint
+    cloudAudioAllowedRef.current = cloudAudioAllowed
+  })
 
   async function handleTextSubmit() {
     const trimmed = text.trim()
@@ -230,12 +355,24 @@ export function VoiceInterview({
     if (recording) {
       const active = recorderRef.current
       if (active && active.state !== "inactive") {
+        if (active.state === "recording") {
+          try {
+            active.requestData()
+          } catch {
+            /* ignore unsupported requestData */
+          }
+        }
         active.stop()
       }
       return
     }
 
     if (busy || completed) return
+    if (autoListenTimerRef.current) {
+      clearTimeout(autoListenTimerRef.current)
+      autoListenTimerRef.current = null
+    }
+    audioRef.current?.pause()
     setError("")
 
     if (
@@ -262,6 +399,35 @@ export function VoiceInterview({
         : new MediaRecorder(stream)
       recorderRef.current = recorder
 
+      // Local-only audio level meter (no external egress)
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext })
+            .webkitAudioContext
+        if (AudioCtx) {
+          const ctx = new AudioCtx()
+          audioCtxRef.current = ctx
+          const src = ctx.createMediaStreamSource(stream)
+          const analyser = ctx.createAnalyser()
+          analyser.fftSize = 256
+          src.connect(analyser)
+          const data = new Uint8Array(analyser.frequencyBinCount)
+          const tick = () => {
+            if (!aliveRef.current || !audioCtxRef.current) return
+            analyser.getByteFrequencyData(data)
+            let sum = 0
+            for (let i = 0; i < data.length; i += 1) sum += data[i] ?? 0
+            const avg = sum / Math.max(1, data.length)
+            setMicLevel(Math.min(1, avg / 75))
+            rafRef.current = requestAnimationFrame(tick)
+          }
+          rafRef.current = requestAnimationFrame(tick)
+        }
+      } catch {
+        /* meter is decorative only */
+      }
+
       const chunks: Blob[] = []
       let failed = false
 
@@ -274,6 +440,7 @@ export function VoiceInterview({
         stopMediaStream(recorder.stream)
         streamRef.current = null
         recorderRef.current = null
+        cleanupMeter()
         if (aliveRef.current) {
           setRecording(false)
           setError("Kayıt sırasında bir sorun oluştu. Tekrar deneyin.")
@@ -284,23 +451,35 @@ export function VoiceInterview({
         stopMediaStream(recorder.stream)
         streamRef.current = null
         recorderRef.current = null
+        cleanupMeter()
         if (!aliveRef.current) return
         setRecording(false)
         if (failed) return
-        if (chunks.length === 0) {
-          setError(
-            "Ses kaydı boş görünüyor; biraz daha uzun konuşmayı deneyin."
-          )
-          return
-        }
+
         const resolvedType =
           recorder.mimeType || chunks[0]?.type || "audio/webm"
         const ext = resolvedType.includes("mp4") ? "m4a" : "webm"
         const blob = new Blob(chunks, { type: resolvedType })
-        void submitTurn({
+
+        if (chunks.length === 0 || blob.size < 256) {
+          setError(
+            "Ses kaydı çok kısa veya boş; mikrofona biraz daha uzun konuşun."
+          )
+          return
+        }
+
+        const hint = verdictHintRef.current()
+        const filename = `roportaj.${ext}`
+
+        if (!cloudAudioAllowedRef.current) {
+          setPendingAudio({ blob, filename, verdictHint: hint })
+          return
+        }
+
+        void submitTurnRef.current({
           audio: blob,
-          filename: `roportaj.${ext}`,
-          verdictHint: currentVerdictHint(),
+          filename,
+          verdictHint: hint,
         })
       }
 
@@ -309,10 +488,61 @@ export function VoiceInterview({
     } catch {
       stopMediaStream(stream)
       streamRef.current = null
+      cleanupMeter()
       if (aliveRef.current) {
         setRecording(false)
         setError("Mikrofon izni alınamadı. Tarayıcı ayarlarını kontrol edin.")
       }
+    }
+  }
+
+  const micToggleRef = useRef(handleMicToggle)
+  const handsFreeStateRef = useRef({
+    handsFree,
+    cloudAudioAllowed,
+    completed,
+    isGenerating,
+    latestVerdict: latestAiTurn?.verdict,
+    recording,
+    busy,
+  })
+  useEffect(() => {
+    micToggleRef.current = handleMicToggle
+    handsFreeStateRef.current = {
+      handsFree,
+      cloudAudioAllowed,
+      completed,
+      isGenerating,
+      latestVerdict: latestAiTurn?.verdict,
+      recording,
+      busy,
+    }
+  })
+
+  async function handleEnableConsentAndSend() {
+    if (!onEnableAudioConsent || enablingConsent) return
+    setEnablingConsent(true)
+    setError("")
+    try {
+      await onEnableAudioConsent()
+      if (pendingAudio && aliveRef.current) {
+        const clip = pendingAudio
+        setEnablingConsent(false)
+        await submitTurn({
+          audio: clip.blob,
+          filename: clip.filename,
+          verdictHint: clip.verdictHint,
+          audioModeOverride: "auto",
+        })
+      }
+    } catch (err) {
+      if (aliveRef.current) {
+        setError(
+          err instanceof Error ? err.message : "Ses izni güncellenemedi."
+        )
+      }
+    } finally {
+      if (aliveRef.current) setEnablingConsent(false)
     }
   }
 
@@ -321,10 +551,12 @@ export function VoiceInterview({
     abortRef.current?.abort()
     setResetting(true)
     setError("")
+    setPendingAudio(null)
     try {
       const next = await resetVoiceInterview(mem.id)
       if (!aliveRef.current) return
       lastPlayedTurnIdRef.current = null
+      greetedMemIdRef.current = null
       setActionMode("idle")
       setText("")
       onMemoryChange(next)
@@ -347,8 +579,20 @@ export function VoiceInterview({
     : ""
   const proposals = latestAiTurn?.proposals ?? []
 
+  const agentStatusText = isPlaying
+    ? "Asistan konuşuyor…"
+    : recording
+      ? `Sizi dinliyorum · ${formatDuration(recordingSeconds)}`
+      : submitting
+        ? "Konuşmanız yazıya dökülüp kaydediliyor…"
+        : isGenerating
+          ? "Anı sahnesi hazırlanıyor…"
+          : greetingLoading
+            ? "Asistan bağlanıyor…"
+            : "Dinlemeye hazır — konuşmak için mikrofona dokunun"
+
   return (
-    <div className="relative mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-4xl flex-col gap-5 px-4 py-6 md:px-6">
+    <div className="relative mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-4xl flex-col gap-4 px-4 py-5 md:px-6">
       <audio
         ref={audioRef}
         className="hidden"
@@ -357,7 +601,23 @@ export function VoiceInterview({
           setAutoplayBlocked(false)
         }}
         onPause={() => setIsPlaying(false)}
-        onEnded={() => setIsPlaying(false)}
+        onEnded={() => {
+          setIsPlaying(false)
+          const st = handsFreeStateRef.current
+          if (
+            st.handsFree &&
+            st.cloudAudioAllowed &&
+            !st.completed &&
+            !st.isGenerating &&
+            st.latestVerdict !== "yes_done" &&
+            !st.recording &&
+            !st.busy
+          ) {
+            autoListenTimerRef.current = setTimeout(() => {
+              if (aliveRef.current) void micToggleRef.current()
+            }, 350)
+          }
+        }}
         onError={() => setIsPlaying(false)}
       />
 
@@ -379,16 +639,29 @@ export function VoiceInterview({
           </span>
         </div>
 
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={onExitToSky}
-          className="rounded-full bg-white/75 shadow-xs backdrop-blur-sm hover:bg-white"
-        >
-          <IconCloud className="size-4" />
-          Gökyüzü
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={busy || recording || turns.length === 0}
+            onClick={() => void handleReset()}
+            className="rounded-full bg-white/60 text-xs backdrop-blur-sm hover:bg-white/90"
+          >
+            <IconRotateClockwise className="size-3.5" />
+            {resetting ? "Sıfırlanıyor…" : "Baştan başla"}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={onExitToSky}
+            className="rounded-full bg-white/75 shadow-xs backdrop-blur-sm hover:bg-white"
+          >
+            <IconCloud className="size-4" />
+            Gökyüzü
+          </Button>
+        </div>
       </header>
 
       {/* Single-image stage */}
@@ -396,16 +669,18 @@ export function VoiceInterview({
         {currentAttempt && currentAttempt.url ? (
           <PixelAsciiMedia
             variant="sky"
-            className="mx-auto aspect-[4/3] w-full max-w-2xl"
+            className="mx-auto aspect-[16/10] w-full max-w-2xl"
             src={media(currentAttempt.url)}
             alt={restore(currentAttempt.summary_tr || displayTitle, mem.tokens)}
           >
-            <Badge
-              variant="secondary"
-              className="absolute top-3 left-3 z-10 rounded-full bg-white/80 text-foreground shadow-xs backdrop-blur-md"
-            >
-              Deneme {currentAttempt.index}
-            </Badge>
+            <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5">
+              <Badge
+                variant="secondary"
+                className="rounded-full bg-white/85 text-foreground shadow-xs backdrop-blur-md"
+              >
+                Deneme {currentAttempt.index}
+              </Badge>
+            </div>
 
             {isGenerating && (
               <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-3xl bg-white/60 backdrop-blur-md">
@@ -417,16 +692,7 @@ export function VoiceInterview({
             )}
           </PixelAsciiMedia>
         ) : (
-          <div className="mist-panel relative mx-auto flex aspect-[4/3] w-full max-w-2xl flex-col items-center justify-center gap-3 p-8 text-center">
-            {currentAttempt && (
-              <Badge
-                variant="secondary"
-                className="absolute top-4 left-4 rounded-full bg-white/85"
-              >
-                Deneme {currentAttempt.index}
-              </Badge>
-            )}
-
+          <div className="mist-panel relative mx-auto flex min-h-48 w-full max-w-2xl flex-col items-center justify-center gap-2.5 px-6 py-7 text-center">
             {isGenerating ? (
               <>
                 <IconLoader2 className="size-7 animate-spin text-primary" />
@@ -439,15 +705,15 @@ export function VoiceInterview({
               </>
             ) : (
               <>
-                <div className="grid size-12 place-items-center rounded-full bg-accent/80 text-foreground shadow-xs">
+                <div className="grid size-11 place-items-center rounded-full bg-accent/80 text-foreground shadow-xs">
                   <IconSparkles className="size-5" />
                 </div>
                 <h2 className="font-heading text-2xl text-foreground">
-                  Anıyı anlatın, sahneyi kuralım
+                  {subtitleText || "Selam, anıyı anlatın dinleyelim."}
                 </h2>
-                <p className="max-w-md text-sm text-muted-foreground">
-                  Mikrofon tuşuna dokunup anıyı sesle paylaşın ya da aşağıya
-                  kısaca yazın. İlk denemeyi birlikte şekillendireceğiz.
+                <p className="max-w-md text-xs text-muted-foreground sm:text-sm">
+                  Mikrofona dokunup konuşmaya başlayın; söyledikleriniz otomatik
+                  kaydedilir ve sahneye dönüşür.
                 </p>
               </>
             )}
@@ -455,78 +721,123 @@ export function VoiceInterview({
         )}
       </section>
 
-      {/* AI Voice strip */}
-      {(latestAiTurn || completed) && (
-        <section
-          aria-label="Asistan sesi ve öneriler"
-          className="mist-panel relative mx-auto flex w-full max-w-2xl flex-col gap-3 p-4 md:p-5"
-        >
-          {latestAiTurn && (
-            <div className="flex items-start justify-between gap-3">
-              <p className="text-sm leading-relaxed text-foreground md:text-base">
-                {subtitleText}
-              </p>
-              {latestAiTurn.audio_url && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={autoplayBlocked ? "default" : "outline"}
-                  onClick={handleReplayAudio}
-                  className="shrink-0 rounded-full"
-                >
-                  <IconVolume className="size-4" />
-                  {isPlaying
-                    ? "Dinleniyor"
-                    : autoplayBlocked
-                      ? "Dinle"
-                      : "Tekrar dinle"}
-                </Button>
+      {/* Live conversation stream + AI voice controls */}
+      <section
+        aria-label="Canlı sohbet"
+        className="mist-panel relative mx-auto flex w-full max-w-2xl flex-col gap-3 p-4 md:p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-foreground/85">
+            <span
+              className={cn(
+                "size-2 rounded-full",
+                recording
+                  ? "animate-ping bg-destructive"
+                  : isPlaying
+                    ? "animate-pulse bg-primary"
+                    : submitting || isGenerating || greetingLoading
+                      ? "animate-pulse bg-amber-500"
+                      : "bg-emerald-500"
               )}
-            </div>
-          )}
+            />
+            <span>{agentStatusText}</span>
+          </div>
 
-          {proposals.length > 0 && !completed && (
-            <div className="flex flex-wrap items-center gap-2">
-              {proposals.map((proposal, index) => (
-                <button
-                  key={`${index}-${proposal}`}
-                  type="button"
-                  disabled={busy || recording}
-                  onClick={() =>
-                    void submitTurn({
-                      text: proposal,
-                      verdictHint: currentAttempt ? "yes" : "auto",
-                    })
-                  }
-                  className="rounded-full border border-border/80 bg-white/80 px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50"
-                >
-                  {restore(proposal, mem.tokens)}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {completed && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-accent/55 px-4 py-3">
-              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-                <IconCheck className="size-4 text-primary" />
-                <span>Bu anı sahnesi kaydedildi ve gökyüzüne eklendi.</span>
-              </div>
+          <div className="flex items-center gap-2">
+            {latestAiTurn?.audio_url && (
               <Button
                 type="button"
                 size="sm"
-                onClick={onExitToSky}
-                className="rounded-full"
+                variant={autoplayBlocked ? "default" : "outline"}
+                onClick={() => void handleReplayAudio()}
+                className="h-8 rounded-full px-3 text-xs"
               >
-                <IconCloud className="size-4" />
-                Gökyüzünde gör
+                <IconVolume className="size-3.5" />
+                {isPlaying
+                  ? "Dinleniyor"
+                  : autoplayBlocked
+                    ? "Sesi dinle"
+                    : "Tekrar dinle"}
               </Button>
-            </div>
-          )}
-        </section>
-      )}
+            )}
+          </div>
+        </div>
 
-      {/* Action dock & input controls */}
+        {/* Always-visible conversation feed */}
+        {turns.length > 0 && (
+          <ul
+            aria-label="Konuşma akışı"
+            className="mist-scroll flex max-h-56 flex-col gap-2 overflow-y-auto pr-1"
+          >
+            {turns.map((turn) => (
+              <li
+                key={turn.id}
+                className={cn(
+                  "flex flex-col gap-1 rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
+                  turn.role === "ai"
+                    ? "self-start bg-secondary/75 text-foreground"
+                    : "self-end bg-white/90 text-foreground shadow-xs"
+                )}
+              >
+                <div className="flex items-center justify-between gap-3 text-[11px] font-medium text-muted-foreground">
+                  <span className="text-primary">
+                    {turn.role === "ai" ? "Asistan" : "Siz"}
+                  </span>
+                  {turn.role === "user" && (
+                    <span className="inline-flex items-center gap-0.5 text-emerald-700">
+                      <IconCheck className="size-3" />
+                      Kaydedildi
+                    </span>
+                  )}
+                </div>
+                <span>{restore(turn.text, mem.tokens)}</span>
+              </li>
+            ))}
+            <div ref={chatEndRef} />
+          </ul>
+        )}
+
+        {proposals.length > 0 && !completed && (
+          <div className="flex flex-wrap items-center gap-2">
+            {proposals.map((proposal, index) => (
+              <button
+                key={`${index}-${proposal}`}
+                type="button"
+                disabled={busy || recording}
+                onClick={() =>
+                  void submitTurn({
+                    text: proposal,
+                    verdictHint: currentAttempt ? "yes" : "auto",
+                  })
+                }
+                className="rounded-full border border-border/80 bg-white/85 px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+              >
+                {restore(proposal, mem.tokens)}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {completed && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-accent/55 px-4 py-3">
+            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+              <IconCheck className="size-4 text-primary" />
+              <span>Bu anı sahnesi kaydedildi ve gökyüzüne eklendi.</span>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={onExitToSky}
+              className="rounded-full"
+            >
+              <IconCloud className="size-4" />
+              Gökyüzünde gör
+            </Button>
+          </div>
+        )}
+      </section>
+
+      {/* Action dock & centered microphone */}
       {!completed && (
         <section
           aria-label="Yanıt ve mikrofon alanı"
@@ -648,77 +959,156 @@ export function VoiceInterview({
             </div>
           )}
 
-          {/* Mic + text fallback */}
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
-            <Button
-              type="button"
-              size="lg"
-              variant={recording ? "destructive" : "default"}
-              disabled={busy}
-              onClick={() => void handleMicToggle()}
-              className={cn(
-                "shrink-0 rounded-full px-5",
-                recording && "animate-pulse"
-              )}
-            >
-              {recording ? (
-                <>
-                  <IconPlayerStop className="size-4" />
-                  Durdur ve gönder
-                </>
-              ) : submitting ? (
-                <>
-                  <IconLoader2 className="size-4 animate-spin" />
-                  İşleniyor…
-                </>
-              ) : (
-                <>
-                  <IconMicrophone className="size-4" />
-                  Konuş
-                </>
-              )}
-            </Button>
+          {/* Pending recorded audio (waiting for consent or retry) */}
+          {pendingAudio && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/50 bg-amber-50/90 px-3.5 py-2.5 text-xs text-foreground">
+              <span>
+                {!cloudAudioAllowed
+                  ? "Konuşmanız hazır — yazıya dökülmesi için izin verin."
+                  : "Kaydınız hazır, tekrar gönderebilirsiniz."}
+              </span>
+              <div className="flex items-center gap-2">
+                {!cloudAudioAllowed && onEnableAudioConsent ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void handleEnableConsentAndSend()}
+                    className="rounded-full"
+                  >
+                    {enablingConsent ? "İzin veriliyor…" : "İzin ver ve gönder"}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() =>
+                      void submitTurn({
+                        audio: pendingAudio.blob,
+                        filename: pendingAudio.filename,
+                        verdictHint: pendingAudio.verdictHint,
+                      })
+                    }
+                    className="rounded-full"
+                  >
+                    Kaydı tekrar gönder
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => setPendingAudio(null)}
+                  className="rounded-full"
+                >
+                  Sil
+                </Button>
+              </div>
+            </div>
+          )}
 
-            <div className="flex flex-1 items-end gap-2">
-              <Textarea
-                ref={textareaRef}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault()
-                    void handleTextSubmit()
-                  }
-                }}
-                disabled={busy || recording}
-                rows={2}
-                placeholder={
-                  actionMode === "reason_no"
-                    ? "Neresi farklıydı? Yazabilirsiniz…"
-                    : "İsterseniz buraya yazarak da anlatabilirsiniz…"
-                }
-                className="min-h-11 resize-none rounded-2xl bg-white/80 text-sm"
-              />
+          {/* One-click consent prompt before recording */}
+          {!cloudAudioAllowed && !pendingAudio && onEnableAudioConsent && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/70 bg-white/75 px-3.5 py-2 text-xs text-foreground/85">
+              <span>
+                Sesli konuşmanızın yazıya dökülmesi için ses izni gerekir.
+              </span>
               <Button
                 type="button"
-                size="icon-lg"
-                variant="secondary"
-                disabled={busy || recording || !text.trim()}
-                aria-label="Gönder"
-                onClick={() => void handleTextSubmit()}
-                className="shrink-0 rounded-full"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void handleEnableConsentAndSend()}
+                className="h-7 rounded-full bg-white text-xs"
               >
-                <IconSend className="size-4" />
+                {enablingConsent ? "Kaydediliyor…" : "Ses dökümüne izin ver"}
               </Button>
             </div>
+          )}
+
+          {/* Primary Microphone Orb + Hands-free toggle */}
+          <div className="flex flex-col items-center gap-2.5 py-1">
+            <div className="relative flex items-center justify-center">
+              {recording && (
+                <span
+                  aria-hidden
+                  style={{ transform: `scale(${1.15 + micLevel * 0.45})` }}
+                  className="pointer-events-none absolute size-16 rounded-full bg-destructive/20 transition-transform duration-75"
+                />
+              )}
+              <Button
+                type="button"
+                size="lg"
+                variant={recording ? "destructive" : "default"}
+                disabled={busy}
+                onClick={() => void handleMicToggle()}
+                className="relative z-10 h-12 rounded-full px-6 shadow-md"
+              >
+                {recording ? (
+                  <>
+                    <IconPlayerStop className="size-4" />
+                    Durdur ve gönder ({formatDuration(recordingSeconds)})
+                  </>
+                ) : submitting ? (
+                  <>
+                    <IconLoader2 className="size-4 animate-spin" />
+                    Yazıya dökülüyor…
+                  </>
+                ) : (
+                  <>
+                    <IconMicrophone className="size-4" />
+                    Konuş
+                  </>
+                )}
+              </Button>
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground select-none">
+              <input
+                type="checkbox"
+                checked={handsFree}
+                onChange={(e) => setHandsFree(e.target.checked)}
+                className="accent-primary"
+              />
+              <span>Asistan konuşunca otomatik dinle</span>
+            </label>
           </div>
 
-          {!cloudAudioAllowed && (
-            <p className="text-[11px] text-muted-foreground">
-              Ses kaydını yazıya dökmek için kişi kartında ses gönderimine onay
-              verin; o zamana kadar cevabınızı yazarak gönderebilirsiniz.
-            </p>
-          )}
+          {/* Secondary text fallback */}
+          <div className="flex items-end gap-2 border-t border-border/40 pt-2.5">
+            <Textarea
+              ref={textareaRef}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault()
+                  void handleTextSubmit()
+                }
+              }}
+              disabled={busy || recording}
+              rows={1}
+              placeholder={
+                actionMode === "reason_no"
+                  ? "Neresi farklıydı? Yazabilirsiniz…"
+                  : "İsterseniz buraya yazarak da anlatabilirsiniz…"
+              }
+              className="min-h-10 resize-none rounded-2xl bg-white/80 text-sm"
+            />
+            <Button
+              type="button"
+              size="icon-lg"
+              variant="secondary"
+              disabled={busy || recording || !text.trim()}
+              aria-label="Gönder"
+              onClick={() => void handleTextSubmit()}
+              className="shrink-0 rounded-full"
+            >
+              <IconSend className="size-4" />
+            </Button>
+          </div>
         </section>
       )}
 
@@ -730,55 +1120,6 @@ export function VoiceInterview({
           {error || jobError}
         </div>
       )}
-
-      {/* Collapsible history & reset */}
-      <details className="mist-panel relative mx-auto w-full max-w-2xl px-5 py-3.5 text-sm">
-        <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-foreground/85 select-none">
-          <span>Konuşma geçmişi ({turns.length})</span>
-          <span className="text-xs text-muted-foreground">Aç / Kapat</span>
-        </summary>
-
-        <div className="mt-3 flex flex-col gap-2.5 border-t border-border/50 pt-3">
-          {turns.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              Henüz konuşma kaydı yok.
-            </p>
-          ) : (
-            <ul className="mist-scroll flex max-h-64 flex-col gap-2 overflow-y-auto pr-1">
-              {turns.map((turn) => (
-                <li
-                  key={turn.id}
-                  className={cn(
-                    "rounded-2xl px-3.5 py-2 text-xs leading-relaxed",
-                    turn.role === "ai"
-                      ? "bg-secondary/65 text-foreground"
-                      : "bg-white/80 text-foreground"
-                  )}
-                >
-                  <span className="mr-1.5 font-semibold text-primary">
-                    {turn.role === "ai" ? "Asistan:" : "Siz:"}
-                  </span>
-                  <span>{restore(turn.text, mem.tokens)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="flex justify-end pt-1">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={busy || recording}
-              onClick={() => void handleReset()}
-              className="rounded-full bg-white/75"
-            >
-              <IconRotateClockwise className="size-3.5" />
-              {resetting ? "Sıfırlanıyor…" : "Baştan başla"}
-            </Button>
-          </div>
-        </div>
-      </details>
     </div>
   )
 }

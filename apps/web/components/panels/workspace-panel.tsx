@@ -25,6 +25,7 @@ import {
 import { PixelAsciiMedia } from "@/components/sky/pixel-ascii-media"
 import {
   media,
+  restore,
   type GenImage,
   type Memory,
   type Person,
@@ -58,6 +59,7 @@ export function WorkspacePanel({
   error,
   mem,
   person,
+  onEnableAudioConsent,
   text,
   onTextChange,
   moment,
@@ -92,6 +94,7 @@ export function WorkspacePanel({
   error: string
   mem: Memory
   person?: Person
+  onEnableAudioConsent?: () => Promise<void>
   text: string
   onTextChange: (val: string) => void
   moment: number
@@ -340,6 +343,7 @@ export function WorkspacePanel({
                   <InterviewAudio
                     cloudAllowed={!!person?.consent.audio}
                     busy={inputBusy}
+                    onEnableAudioConsent={onEnableAudioConsent}
                     onSubmit={async (file, speaker, local) => {
                       setUploading(true)
                       try {
@@ -351,6 +355,33 @@ export function WorkspacePanel({
                   />
                 )}
               </div>
+              {mem.inputs.some(
+                (i) =>
+                  (i.kind === "audio" || i.note === "Sesli röportaj") &&
+                  (i.local_text || i.redacted_text)
+              ) && (
+                <div className="flex flex-col gap-1.5 rounded-2xl bg-white/65 px-3.5 py-2.5 text-xs">
+                  <span className="font-medium text-foreground/75">
+                    Kaydedilen konuşmalar
+                  </span>
+                  <ul className="flex flex-col gap-1 text-foreground/90">
+                    {mem.inputs
+                      .filter(
+                        (i) =>
+                          (i.kind === "audio" || i.note === "Sesli röportaj") &&
+                          (i.local_text || i.redacted_text)
+                      )
+                      .map((inp) => (
+                        <li
+                          key={inp.id}
+                          className="rounded-xl bg-white/80 px-2.5 py-1.5 leading-relaxed"
+                        >
+                          {restore(inp.local_text || inp.redacted_text, tok)}
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
               <input
                 ref={photoPicker}
                 hidden
@@ -577,13 +608,8 @@ export function WorkspacePanel({
                               seed={hashSeed(
                                 `${mem.id}:${img.moment}:${img.id || img.url}`
                               )}
-                              alt="Sentetik anı"
+                              alt="Anı görseli"
                               className="aspect-video w-full transition-transform duration-300 group-hover:scale-[1.02]"
-                              innerOverlay={
-                                <span className="pointer-events-none absolute top-1.5 left-1.5 z-10 rounded bg-black/55 px-1.5 py-0.5 text-[9px] text-white">
-                                  Sentetik anı
-                                </span>
-                              }
                             />
                           </button>
                           <Button
@@ -622,17 +648,12 @@ export function WorkspacePanel({
                         seed={hashSeed(
                           `${mem.id}:${activeImg.moment}:${activeImg.id || activeImg.url}`
                         )}
-                        alt="Sentetik anı"
+                        alt="Anı görseli"
                         className="aspect-video w-full transition-transform duration-300 group-hover:scale-[1.02]"
                         innerOverlay={
-                          <>
-                            <span className="pointer-events-none absolute top-2 left-2 z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] text-white">
-                              Sentetik anı
-                            </span>
-                            <span className="pointer-events-none absolute right-2 bottom-2 z-10 grid size-7 place-items-center rounded-full bg-black/50 text-white opacity-80 transition-opacity group-hover:opacity-100">
-                              <IconMaximize className="size-3.5" />
-                            </span>
-                          </>
+                          <span className="pointer-events-none absolute right-2 bottom-2 z-10 grid size-7 place-items-center rounded-full bg-black/50 text-white opacity-80 transition-opacity group-hover:opacity-100">
+                            <IconMaximize className="size-3.5" />
+                          </span>
                         }
                       />
                     </button>
@@ -744,9 +765,6 @@ export function WorkspacePanel({
                       controls
                       className="w-full rounded-2xl"
                     />
-                    <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] text-white">
-                      Sentetik anı
-                    </span>
                   </div>
                 )}
 
@@ -762,9 +780,6 @@ export function WorkspacePanel({
                           controls
                           className="aspect-video w-full object-cover"
                         />
-                        <span className="pointer-events-none absolute top-1.5 left-1.5 rounded bg-black/55 px-1.5 py-0.5 text-[9px] text-white">
-                          Sentetik anı
-                        </span>
                       </div>
                     ))}
                   </div>
