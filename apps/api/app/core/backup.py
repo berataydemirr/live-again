@@ -83,6 +83,30 @@ def push(kind: str, rid: str, text: str) -> None:
         _pool.submit(_put, kind, rid, text)
 
 
+def _remove(kind: str, rid: str, media_prefix: str | None) -> None:
+    from app.core import objectstore
+
+    s = get_settings()
+    client = objectstore._client()
+    try:
+        client.delete_object(Bucket=s.r2_bucket, Key=f"{PREFIX}/{kind}/{rid}.bin")
+        if media_prefix:
+            for page in client.get_paginator("list_objects_v2").paginate(
+                Bucket=s.r2_bucket, Prefix=media_prefix
+            ):
+                keys = [{"Key": o["Key"]} for o in page.get("Contents", [])]
+                if keys:
+                    client.delete_objects(Bucket=s.r2_bucket, Delete={"Objects": keys})
+    except Exception:  # silme başarısızlığı uygulamayı durdurmaz; kayıtta görünür
+        log.exception("R2 kaydı silinemedi: %s/%s", kind, rid)
+
+
+def remove(kind: str, rid: str, media_prefix: str | None = None) -> None:
+    """Kaydın şifreli yedeğini (ve istenirse R2 medyasını) siler. Yazımlarla aynı sırada çalışır."""
+    if enabled():
+        _pool.submit(_remove, kind, rid, media_prefix)
+
+
 def restore(data_dir: Path) -> int:
     """R2'deki şifreli kayıtları yerel diske geri yükler (yerelde olmayanları). Sayıyı döner."""
     if not enabled():

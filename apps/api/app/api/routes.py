@@ -103,6 +103,25 @@ def create_person(body: PersonIn) -> Person:
     return store.save_person(Person(id=store.new_id(), **body.model_dump()))
 
 
+@router.delete("/persons/{pid}")
+def delete_person(pid: str) -> dict[str, int]:
+    """Kişiyi ve tüm anılarını kalıcı olarak siler (geri alınamaz)."""
+    if store.get_person(pid) is None:
+        raise HTTPException(404, "Kişi bulunamadı")
+    if any(j.status == "running" for m in store.list_memories(pid) for j in m.jobs.values()):
+        raise HTTPException(409, "Devam eden bir işlem var; bitince tekrar deneyin.")
+    return {"deleted_memories": store.delete_person(pid)}
+
+
+@router.delete("/memories/{mid}")
+def delete_memory(mid: str) -> dict[str, bool]:
+    """Anıyı, medyasını ve yedeğini kalıcı olarak siler (geri alınamaz)."""
+    m = _memory(mid)
+    if any(j.status == "running" for j in m.jobs.values()):
+        raise HTTPException(409, "Devam eden bir işlem var; bitince tekrar deneyin.")
+    return {"deleted": store.delete_memory(mid)}
+
+
 @router.put("/persons/{pid}")
 def update_person(pid: str, body: PersonIn) -> Person:
     if store.get_person(pid) is None:

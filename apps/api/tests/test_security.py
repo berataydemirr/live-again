@@ -132,3 +132,25 @@ def test_opencv_runs_without_opencl():
     from app.pipeline import dream  # noqa: F401  (içe aktarım sınırları uygular)
 
     assert not cv2.ocl.useOpenCL()
+
+
+def test_delete_person_removes_memories_media_and_backups(tmp_path, monkeypatch):
+    from app.schemas.models import Person
+
+    monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
+    removed: list[tuple[str, str, str | None]] = []
+    monkeypatch.setattr(
+        backup, "remove", lambda k, r, media_prefix=None: removed.append((k, r, media_prefix))
+    )
+    store.save_person(Person(id="p1", display_name="Test"))
+    store.save_memory(Memory(id="m1", person_id="p1", created_at=store.now()))
+    media = store.media_dir("m1")
+    media.mkdir(parents=True)
+    (media / "taslak.jpg").write_bytes(b"x")
+
+    r = TestClient(app).delete("/api/persons/p1")
+    assert r.status_code == 200 and r.json() == {"deleted_memories": 1}
+    assert store.get_person("p1") is None and store.get_memory("m1") is None
+    assert not media.exists()
+    assert ("memories", "m1", "media/m1/") in removed and ("persons", "p1", None) in removed
+    assert TestClient(app).delete("/api/persons/p1").status_code == 404

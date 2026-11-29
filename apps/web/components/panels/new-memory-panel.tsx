@@ -56,14 +56,14 @@ export function NewMemoryPanel({
   return (
     <MistPanel
       title="Yeni anı yarat"
-      subtitle="Aile büyüğünü seç, anıya bir başlık ver ve başla."
+      subtitle="Kişiyi seç ya da ekle, anına bir başlık koy."
       onClose={onClose}
     >
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-2.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              1. Aile büyüğü
+              1. Kişi
             </span>
             {person && !editingPerson && (
               <button
@@ -124,10 +124,10 @@ export function NewMemoryPanel({
 
         <div className="flex flex-col gap-2.5">
           <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            2. Anı
+            2. Başlık
           </span>
           <Input
-            placeholder="Anı başlığı (ör. Boğaz vapuru, 1974 — isteğe bağlı)"
+            placeholder="Anınıza başlık koyun, ör. Boğaziçi Üniversitesi, Güney Kampüs, 1979"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => {
@@ -146,7 +146,7 @@ export function NewMemoryPanel({
           </Button>
           {!person && (
             <p className="text-xs text-muted-foreground">
-              Devam etmek için önce bir aile büyüğü seçin veya ekleyin.
+              Devam etmek için önce bir kişi seçin ya da ekleyin.
             </p>
           )}
         </div>

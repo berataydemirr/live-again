@@ -70,7 +70,32 @@ export interface paths {
     /** Update Person */
     put: operations["update_person_api_persons__pid__put"]
     post?: never
-    delete?: never
+    /**
+     * Delete Person
+     * @description Kişiyi ve tüm anılarını kalıcı olarak siler (geri alınamaz).
+     */
+    delete: operations["delete_person_api_persons__pid__delete"]
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/memories/{mid}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get Memory */
+    get: operations["get_memory_api_memories__mid__get"]
+    put?: never
+    post?: never
+    /**
+     * Delete Memory
+     * @description Anıyı, medyasını ve yedeğini kalıcı olarak siler (geri alınamaz).
+     */
+    delete: operations["delete_memory_api_memories__mid__delete"]
     options?: never
     head?: never
     patch?: never
@@ -108,23 +133,6 @@ export interface paths {
     put?: never
     /** Create Memory */
     post: operations["create_memory_api_memories_post"]
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/api/memories/{mid}": {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Get Memory */
-    get: operations["get_memory_api_memories__mid__get"]
-    put?: never
-    post?: never
     delete?: never
     options?: never
     head?: never
@@ -2035,6 +2043,103 @@ export interface operations {
       }
     }
   }
+  delete_person_api_persons__pid__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        pid: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            [key: string]: number
+          }
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  get_memory_api_memories__mid__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        mid: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["Memory"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  delete_memory_api_memories__mid__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        mid: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            [key: string]: boolean
+          }
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
   redact_preview_api_persons__pid__redact_preview_post: {
     parameters: {
       query?: never
@@ -2113,37 +2218,6 @@ export interface operations {
         "application/json": components["schemas"]["MemoryCreate"]
       }
     }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["Memory"]
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"]
-        }
-      }
-    }
-  }
-  get_memory_api_memories__mid__get: {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        mid: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
     responses: {
       /** @description Successful Response */
       200: {

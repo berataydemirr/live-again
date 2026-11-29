@@ -43,7 +43,7 @@ export function PersonForm({
   return (
     <div className="flex flex-col gap-2.5 rounded-2xl bg-white/55 p-3.5 text-sm">
       <Input
-        placeholder="Adı soyadı (yalnız bu cihazda kalır)"
+        placeholder="Ad soyad"
         value={form.display_name}
         onChange={(e) =>
           onChangeForm({ ...form, display_name: e.target.value })
@@ -61,7 +61,7 @@ export function PersonForm({
           }
         />
         <Input
-          placeholder="Memleket (şehir)"
+          placeholder="Doğduğu yer"
           value={form.hometown ?? ""}
           onChange={(e) => onChangeForm({ ...form, hometown: e.target.value })}
         />
@@ -69,7 +69,7 @@ export function PersonForm({
 
       <details className="rounded-xl bg-secondary/40 px-3 py-2 text-xs">
         <summary className="cursor-pointer font-medium text-foreground/80">
-          Yakınlar ve gizlilik izinleri
+          Yakınlar ve izinler
         </summary>
         <div className="mt-2.5 flex flex-col gap-2">
           <Textarea

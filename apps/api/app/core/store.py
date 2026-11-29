@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import tempfile
 import uuid
 from collections import defaultdict
@@ -166,6 +167,31 @@ async def mutate(mid: str) -> AsyncIterator[Memory]:
             raise KeyError(mid)
         yield m
         save_memory(m)
+
+
+def delete_memory(mid: str) -> bool:
+    """Anıyı kalıcı olarak siler: kayıt, yerel medya, R2 medyası ve şifreli yedek."""
+    if not _valid(mid):
+        return False
+    f = _mem_file(mid)
+    existed = f.exists()
+    f.unlink(missing_ok=True)
+    shutil.rmtree(media_dir(mid), ignore_errors=True)
+    backup.remove("memories", mid, media_prefix=f"media/{mid}/")
+    _locks.pop(mid, None)
+    return existed
+
+
+def delete_person(pid: str) -> int:
+    """Kişiyi ve tüm anılarını kalıcı olarak siler. Silinen anı sayısını döner."""
+    if not _valid(pid):
+        return 0
+    count = 0
+    for m in list_memories(pid):
+        count += delete_memory(m.id)
+    (_dir("persons") / f"{pid}.json").unlink(missing_ok=True)
+    backup.remove("persons", pid)
+    return count
 
 
 def dump(obj: object) -> str:
