@@ -341,12 +341,12 @@ def _typo(s: str, rng: random.Random) -> str:
 def mutate_bytes(b: bytes, rng: random.Random) -> bytes:
     if len(b) <= 128:
         return os.urandom(rng.randint(0, 64))
-    b = bytearray(b)
     if rng.random() < 0.5:
-        return bytes(b[: rng.randint(16, len(b) - 1)])
+        return b[: rng.randint(16, len(b) - 1)]
+    buf = bytearray(b)
     for _ in range(rng.randint(1, 30)):
-        b[rng.randrange(64, len(b))] = rng.randrange(256)  # başlığı koru, gövdeyi boz
-    return bytes(b)
+        buf[rng.randrange(64, len(buf))] = rng.randrange(256)  # başlığı koru, gövdeyi boz
+    return bytes(buf)
 
 
 def derived(cases: list[Case], rounds: int, rng: random.Random) -> list[Case]:
