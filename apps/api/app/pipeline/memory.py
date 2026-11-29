@@ -23,7 +23,7 @@ CARD_SYSTEM = (
 )
 
 CARD_SCHEMA = """{
- "title": "anının kısa Türkçe adı",
+ "title": "anının kısa Türkçe adı (kişi adı, soyadı, hitap ve tam tarih içermez)",
  "era_year": yıl (sayı) ya da null,
  "era_label": "ör. 1960'ların sonu",
  "place": "genel yer, ör. 'İstanbul, Kadıköy iskelesi' (açık adres yok)",
@@ -134,6 +134,8 @@ async def build_card(memory_id: str, person: Person | None) -> MemoryCard:
                 card.era_label = inferred_label
     safe_hometown = redact(person.hometown, person).text if person and person.hometown else None
     card.place = era.sanitize_place(card.place, safe_hometown)
+    if card.title:
+        card.title = redact(card.title, person).text
     _check_card(card.model_dump(), person)
     async with store.mutate(memory_id) as mm:
         mm.card = card
