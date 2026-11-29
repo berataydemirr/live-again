@@ -79,6 +79,7 @@ function Studio() {
   const afterCreateViewRef = useRef<"sky" | "interview">("sky")
   const lastMemIdRef = useRef<string | undefined>(undefined)
   const seenImageIdsRef = useRef<Set<string>>(new Set())
+  const pendingInterviewRef = useRef(false)
 
   const syncMemory = useCallback((updated: Memory) => {
     setMem((current) =>
@@ -457,7 +458,12 @@ function Studio() {
             <VoiceInterview
               mem={mem}
               person={activePerson}
-              onEnableAudioConsent={enableAudioConsent}
+              onPersonChange={(next) => {
+                updatePersonForm(next)
+                setPersons((prev) =>
+                  prev.map((p) => (p.id === next.id ? next : p))
+                )
+              }}
               onMemoryChange={(next) => {
                 setMem(next)
                 setMemories((prev) =>
@@ -523,7 +529,10 @@ function Studio() {
               }
             })
           }
-          onClose={() => setPanel(null)}
+          onClose={() => {
+            pendingInterviewRef.current = false
+            setPanel(null)
+          }}
         />
       )}
 
