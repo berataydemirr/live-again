@@ -2,7 +2,7 @@ import asyncio
 import hashlib
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
@@ -25,6 +25,7 @@ from app.pipeline import (
     tree,
     video,
     visuals,
+    voice_interview,
 )
 from app.pipeline.dream import BLUR_LABELS
 from app.pipeline.prompts import STYLE_LABELS
@@ -37,6 +38,7 @@ from app.schemas.models import (
     DirectVideoRequest,
     DraftRequest,
     ImageRole,
+    InterviewReplyResponse,
     Memory,
     MemoryCreate,
     MemoryInput,
@@ -528,3 +530,84 @@ async def make_ambient(mid: str, body: AmbientRequest) -> Memory:
             mid, person, narration=body.narration, duration=body.duration, muffled=body.muffled
         ),
     )
+
+
+async def _read_interview_audio(audio: UploadFile | None) -> tuple[bytes | None, str]:
+    if audio is None:
+        return None, ""
+    audio_bytes = await audio.read(voice_interview.MAX_SHORT_AUDIO_BYTES + 1)
+    if len(audio_bytes) > voice_interview.MAX_SHORT_AUDIO_BYTES:
+        raise HTTPException(413, "Ses kaydı en fazla 25 MB olabilir.")
+    return audio_bytes, audio.filename or ""
+
+
+@router.post("/memories/{mid}/interview/start")
+async def interview_start(
+    mid: str,
+    text: Annotated[str, Form()] = "",
+    audio_mode: Annotated[AudioMode, Form()] = "auto",
+    audio: Annotated[UploadFile | None, File()] = None,
+) -> InterviewReplyResponse:
+    m = _memory(mid)
+    person = store.get_person(m.person_id)
+    audio_bytes, filename = await _read_interview_audio(audio)
+    try:
+        return await voice_interview.start_session(
+            mid,
+            person,
+            text=text,
+            audio_bytes=audio_bytes,
+            filename=filename,
+            audio_mode=audio_mode,
+        )
+    except ingest.ConsentError as exc:
+        raise HTTPException(403, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(404, "Anı bulunamadı") from exc
+
+
+@router.post("/memories/{mid}/interview/reply")
+async def interview_reply(
+    mid: str,
+    text: Annotated[str, Form()] = "",
+    verdict_hint: Annotated[Literal["auto", "yes", "no", "force_retry", "done"], Form()] = "auto",
+    audio_mode: Annotated[AudioMode, Form()] = "auto",
+    audio: Annotated[UploadFile | None, File()] = None,
+) -> InterviewReplyResponse:
+    m = _memory(mid)
+    person = store.get_person(m.person_id)
+    audio_bytes, filename = await _read_interview_audio(audio)
+    try:
+        return await voice_interview.handle_reply(
+            mid,
+            person,
+            text=text,
+            audio_bytes=audio_bytes,
+            filename=filename,
+            verdict_hint=verdict_hint,
+            audio_mode=audio_mode,
+        )
+    except ingest.ConsentError as exc:
+        raise HTTPException(403, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(404, "Anı bulunamadı") from exc
+    except ValueError as exc:
+        status = 422 if "sınırına" in str(exc) else 400
+        raise HTTPException(status, str(exc)) from exc
+
+
+@router.post("/memories/{mid}/interview/reset")
+async def interview_reset(mid: str) -> Memory:
+    _memory(mid)
+    try:
+        return await voice_interview.reset_session(mid)
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(404, "Anı bulunamadı") from exc

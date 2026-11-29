@@ -6,6 +6,11 @@ export type Memory = components["schemas"]["Memory"]
 export type VoiceClip = components["schemas"]["VoiceClip"]
 export type GenImage = components["schemas"]["GenImage"]
 export type Config = components["schemas"]["Config"]
+export type VoiceInterview = components["schemas"]["VoiceInterview"]
+export type InterviewAttempt = components["schemas"]["InterviewAttempt"]
+export type InterviewTurn = components["schemas"]["InterviewTurn"]
+export type InterviewReplyResponse =
+  components["schemas"]["InterviewReplyResponse"]
 
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
 
@@ -146,4 +151,64 @@ export async function uploadInterview(
     `${path}/finish?digest=${digest}&speaker=${speaker}&audio_mode=${local ? "local" : "auto"}`
   )
   return result
+}
+
+function buildInterviewForm(payload: {
+  text?: string
+  audio?: Blob
+  filename?: string
+  verdictHint?: "auto" | "yes" | "no" | "force_retry" | "done"
+  audioMode?: "auto" | "local" | "cloud"
+}): FormData {
+  const form = new FormData()
+  if (payload.text) form.append("text", payload.text)
+  if (payload.verdictHint) form.append("verdict_hint", payload.verdictHint)
+  if (payload.audioMode) {
+    form.append("audio_mode", payload.audioMode === "local" ? "local" : "auto")
+  }
+  if (payload.audio) {
+    form.append("audio", payload.audio, payload.filename ?? "kayit.webm")
+  }
+  return form
+}
+
+export async function startVoiceInterview(
+  mid: string,
+  payload: {
+    text?: string
+    audio?: Blob
+    filename?: string
+    audioMode?: "auto" | "local" | "cloud"
+  },
+  signal?: AbortSignal
+): Promise<InterviewReplyResponse> {
+  return api<InterviewReplyResponse>(`/api/memories/${mid}/interview/start`, {
+    method: "POST",
+    body: buildInterviewForm(payload),
+    signal,
+  })
+}
+
+export async function replyVoiceInterview(
+  mid: string,
+  payload: {
+    text?: string
+    audio?: Blob
+    filename?: string
+    verdictHint?: "auto" | "yes" | "no" | "force_retry" | "done"
+    audioMode?: "auto" | "local" | "cloud"
+  },
+  signal?: AbortSignal
+): Promise<InterviewReplyResponse> {
+  return api<InterviewReplyResponse>(`/api/memories/${mid}/interview/reply`, {
+    method: "POST",
+    body: buildInterviewForm(payload),
+    signal,
+  })
+}
+
+export async function resetVoiceInterview(mid: string): Promise<Memory> {
+  return api<Memory>(`/api/memories/${mid}/interview/reset`, {
+    method: "POST",
+  })
 }

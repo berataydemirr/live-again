@@ -55,44 +55,10 @@ const JOB_LABELS: Record<string, string> = {
   video: "Canlandırma",
   film: "Film",
   ambient: "Ortam sesi",
+  roportaj: "Sesli röportaj",
 }
 
-export function WorkspacePanel({
-  mem,
-  person,
-  tab,
-  onTabChange,
-  text,
-  onTextChange,
-  moment,
-  onMomentChange,
-  picked,
-  onPick,
-  feedback,
-  onFeedbackChange,
-  selectedRefIds,
-  onToggleRefId,
-  useRefsInRefine,
-  onToggleUseRefsInRefine,
-  onAddText,
-  onUploadVideo,
-  onUploadImages,
-  onUploadAudio,
-  onDeleteInput,
-  onBuildCard,
-  onGenerateDrafts,
-  onRefine,
-  onSelectImage,
-  onAnimate,
-  onMakeAmbient,
-  ambientMuted,
-  ambientPlaying,
-  onToggleAmbient,
-  onMakeFilm,
-  onPreviewImage,
-  onRefresh,
-  onClose,
-}: {
+export type WorkspacePanelProps = {
   mem: Memory
   person?: Person
   tab: WorkspaceTab
@@ -129,9 +95,48 @@ export function WorkspacePanel({
   onToggleAmbient?: () => void
   onMakeFilm: () => Promise<void>
   onPreviewImage?: (src: string) => void
+  onOpenInterview?: () => void
   onRefresh: () => void
   onClose: () => void
-}) {
+}
+
+export function WorkspacePanel({
+  mem,
+  person,
+  tab,
+  onTabChange,
+  text,
+  onTextChange,
+  moment,
+  onMomentChange,
+  picked,
+  onPick,
+  feedback,
+  onFeedbackChange,
+  selectedRefIds,
+  onToggleRefId,
+  useRefsInRefine,
+  onToggleUseRefsInRefine,
+  onAddText,
+  onUploadVideo,
+  onUploadImages,
+  onUploadAudio,
+  onDeleteInput,
+  onBuildCard,
+  onGenerateDrafts,
+  onRefine,
+  onSelectImage,
+  onAnimate,
+  onMakeAmbient,
+  ambientMuted,
+  ambientPlaying,
+  onToggleAmbient,
+  onMakeFilm,
+  onPreviewImage,
+  onOpenInterview,
+  onRefresh,
+  onClose,
+}: WorkspacePanelProps) {
   const [inputMode, setInputMode] = useState<InputMode>("text")
   const job = (name: string) => mem.jobs?.[name]?.status
   const [dismissed, setDismissed] = useState<Set<string>>(new Set())
@@ -203,6 +208,20 @@ export function WorkspacePanel({
         ) : undefined
       }
     >
+      {onOpenInterview && (
+        <div className="mb-2.5 flex items-center justify-end">
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={onOpenInterview}
+            className="h-7 gap-1.5 rounded-full bg-white/80 px-3 text-xs shadow-2xs hover:bg-white"
+          >
+            <IconMicrophone className="size-3.5" />
+            Sesli Röportaj
+          </Button>
+        </div>
+      )}
       <Tabs
         value={tab}
         onValueChange={(v) => onTabChange(v as WorkspaceTab)}

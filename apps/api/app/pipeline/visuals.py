@@ -6,6 +6,7 @@ kısa video yalnızca seçilen ve onaylanan kare için H3 Max Image to Video ile
 
 import asyncio
 import logging
+from typing import Literal
 
 from app.core import objectstore, store
 from app.integrations.fal import client
@@ -22,7 +23,7 @@ from app.pipeline import (
     video,
 )
 from app.privacy.text import redact
-from app.schemas.models import BlurLevel, GenImage, Memory, MemoryCard, Person, RefineMode
+from app.schemas.models import BlurLevel, GenImage, Memory, MemoryCard, Person, RefineMode, Style
 
 
 async def _keep(
@@ -128,9 +129,17 @@ async def _fix_anachronisms_if_needed(
 log = logging.getLogger("live-again")
 
 
-async def _safe_ambient(memory_id: str, card: MemoryCard, person: Person | None) -> str:
+async def _safe_ambient(
+    memory_id: str,
+    card: MemoryCard,
+    person: Person | None,
+    *,
+    extra_text: str = "",
+) -> str:
     try:
-        sound = await ambient.ensure_ambient_for_scene(memory_id, card, person)
+        sound = await ambient.ensure_ambient_for_scene(
+            memory_id, card, person, extra_text=extra_text
+        )
         return sound.id if sound else ""
     except Exception as exc:
         log.warning("ortam sesi üretilemedi (%s): %s", memory_id, exc)
@@ -436,6 +445,122 @@ async def refine(
         if len(siblings) == 1:
             mm.selected[src.moment] = valid_fixes[0].id if valid_fixes else siblings[0].id
         mm.tokens.update({k: v for k, v in r.tokens.items() if k not in mm.tokens})
+
+
+async def generate_interview_frame(
+    memory_id: str,
+    m: Memory,
+    person: Person | None,
+    *,
+    strategy: Literal["draft", "edit"],
+    prompt_text: str,
+    anchor_remote_url: str = "",
+    style: Style | None = None,
+    blur_level: BlurLevel | None = None,
+    with_ambient: bool = True,
+) -> dict[str, str]:
+    """Generate or refine a single interview frame without mutating memory images."""
+    if m.card is None:
+        m = _need_card(memory_id)
+    card = m.card
+    if card is None:
+        raise ValueError("Önce anı kartını oluşturun")
+
+    use_style: Style = style or m.style
+    level: BlurLevel = blur_level or m.blur_level
+    safe_prompt_text = redact(prompt_text, person).text.strip()
+
+    refs = image_input.resolve_reference_images(m, None, default_all_images=True)
+    ref_urls = (
+        [
+            await client.upload(await objectstore.ensure_local(r.safe_file))
+            for r in refs
+            if r.safe_file
+        ]
+        if refs
+        else []
+    )
+    ref_files = [r.safe_file.rsplit("/", 1)[-1] for r in refs if r.safe_file]
+
+    if strategy == "edit":
+        if not anchor_remote_url:
+            raise ValueError("Düzenlenecek görsel bulunamadı")
+        ref_suffix = image_input.build_refine_ref_suffix(refs) if ref_urls else ""
+        full_prompt = (
+            prompts.refine_prompt(safe_prompt_text, use_style, card.era_year, card.place)
+            + ref_suffix
+        )[:3500]
+        used_model = REFINE
+        res = await client.call(
+            memory_id,
+            REFINE,
+            {
+                "prompt": full_prompt,
+                "image_urls": [anchor_remote_url, *ref_urls],
+                "num_images": 1,
+                "output_format": "jpeg",
+            },
+            "Röportaj görseli düzeltme",
+            estimate("refine", count=1),
+            person,
+            ref_files or None,
+        )
+    else:
+        base_prompt = prompts.image_prompt(card, 0, use_style, m.research)
+        if safe_prompt_text:
+            base_prompt = f"{base_prompt}\nEk yönlendirme: {prompts.detoken(safe_prompt_text)}"
+        if ref_urls:
+            full_prompt = image_input.build_draft_ref_prompt(refs, base_prompt)
+            used_model = REFINE
+            res = await client.call(
+                memory_id,
+                REFINE,
+                {
+                    "prompt": full_prompt,
+                    "image_urls": ref_urls,
+                    "num_images": 1,
+                    "output_format": "jpeg",
+                },
+                "Röportaj görseli taslağı",
+                estimate("refine", count=1),
+                person,
+                ref_files or None,
+            )
+        else:
+            full_prompt = base_prompt[:3500]
+            used_model = DRAFT
+            res = await client.call(
+                memory_id,
+                DRAFT,
+                {
+                    "prompt": full_prompt,
+                    "num_images": 1,
+                    "aspect_ratio": "4:3",
+                    "output_format": "jpeg",
+                },
+                "Röportaj görseli taslağı",
+                estimate("draft", count=1),
+                person,
+            )
+
+    imgs = res.get("images") or []
+    if not imgs:
+        raise ValueError("Görsel üretilemedi")
+    remote = str(imgs[0]["url"])
+    url, raw_url = await _keep(remote, memory_id, f"roportaj_{store.new_id()}", use_style, level)
+    ambient_id = (
+        await _safe_ambient(memory_id, card, person, extra_text=safe_prompt_text)
+        if with_ambient
+        else ""
+    )
+    return {
+        "url": url,
+        "raw_url": raw_url,
+        "remote_url": remote,
+        "prompt": full_prompt,
+        "model": used_model.endpoint,
+        "ambient_id": ambient_id,
+    }
 
 
 async def animate(

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { IconMicrophone } from "@tabler/icons-react"
 
 import { PieMenu, type PieAction } from "@/components/sky/pie-menu"
 import { Button } from "@workspace/ui/components/button"
@@ -10,11 +11,13 @@ export function Home({
   hasSky,
   onAction,
   onEnterSky,
+  onOpenInterview,
 }: {
   heroRef: React.RefObject<HTMLDivElement | null>
   hasSky: boolean
   onAction: (action: PieAction) => void
   onEnterSky: () => void
+  onOpenInterview?: () => void
 }) {
   const [cloudW, setCloudW] = useState(520)
 
@@ -65,16 +68,29 @@ export function Home({
             alt="Ana bulut"
             className="pointer-events-none relative h-full w-full object-contain"
           />
-          {hasSky && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={onEnterSky}
-                className="rounded-full bg-white/80 shadow-xs backdrop-blur-xs hover:bg-white"
-              >
-                Anıya dön
-              </Button>
+          {(hasSky || onOpenInterview) && (
+            <div className="absolute inset-0 flex flex-wrap items-center justify-center gap-2 px-4">
+              {hasSky && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={onEnterSky}
+                  className="rounded-full bg-white/80 shadow-xs backdrop-blur-xs hover:bg-white"
+                >
+                  Anıya dön
+                </Button>
+              )}
+              {onOpenInterview && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={onOpenInterview}
+                  className="rounded-full bg-white/80 shadow-xs backdrop-blur-xs hover:bg-white"
+                >
+                  <IconMicrophone className="mr-1.5 size-3.5" />
+                  Sesli Röportaj
+                </Button>
+              )}
             </div>
           )}
         </div>

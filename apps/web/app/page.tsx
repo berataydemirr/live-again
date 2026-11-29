@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   IconCloud,
+  IconMicrophone,
   IconVolume,
   IconVolumeOff,
   IconX,
@@ -20,6 +21,7 @@ import { Home } from "@/components/sky/home"
 import { type PieAction } from "@/components/sky/pie-menu"
 import { SkyBackground } from "@/components/sky/sky-background"
 import EdgeDistortionGallery from "@/components/ui/cue-fisheye-chromatic-card-grid"
+import { VoiceInterview } from "@/components/voice-interview"
 import {
   api,
   type Config,
@@ -34,7 +36,7 @@ import { isTypingTarget } from "@/lib/sky/dom"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 
-type ViewMode = "home" | "sky"
+type ViewMode = "home" | "sky" | "interview"
 type PanelKind = "new" | "memories" | "workspace" | null
 
 export default function Page() {
@@ -274,6 +276,43 @@ function Studio() {
     setPanel(action)
   }
 
+  const openVoiceInterview = () =>
+    void run(async () => {
+      let targetMem = mem ?? memories[0]
+      if (!targetMem) {
+        let targetPerson = person ?? persons[0]
+        if (!targetPerson) {
+          targetPerson = await post<Person>("/api/persons", {
+            ...EMPTY_PERSON,
+            display_name: "Aile Üyesi",
+          })
+          setPersons((prev) => [targetPerson!, ...prev])
+        }
+        if (!person || person.id !== targetPerson.id) {
+          setPerson(targetPerson)
+          setForm(targetPerson)
+          setRelText(
+            targetPerson.relatives.map((r) => `${r.name}=${r.role}`).join("\n")
+          )
+          const existingList = await loadMemories(targetPerson.id)
+          if (existingList[0]) {
+            targetMem = existingList[0]
+          }
+        }
+        if (!targetMem) {
+          targetMem = await post<Memory>("/api/memories", {
+            person_id: targetPerson.id,
+          })
+          await loadMemories(targetPerson.id)
+        }
+      }
+      setMem(targetMem)
+      setMoment(0)
+      setPicked(undefined)
+      setPanel(null)
+      setView("interview")
+    })
+
   const runningJobs = Object.entries(mem?.jobs ?? {}).filter(
     ([, j]) => j.status === "running"
   )
@@ -415,7 +454,7 @@ function Studio() {
         onPause={() => setAmbientPlaying(false)}
         className="sr-only"
       />
-      {view === "home" && <SkyBackground />}
+      {(view === "home" || view === "interview") && <SkyBackground />}
 
       {/* Hata bildirimi */}
       {error && (
@@ -487,6 +526,15 @@ function Studio() {
               size="sm"
               variant="ghost"
               className="rounded-full text-xs"
+              onClick={openVoiceInterview}
+            >
+              <IconMicrophone className="mr-1 size-3.5" />
+              Sesli Röportaj
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="rounded-full text-xs"
               onClick={() => setPanel("memories")}
             >
               <IconCloud className="mr-1 size-3.5" />
@@ -496,8 +544,8 @@ function Studio() {
         </header>
       )}
 
-      {/* Ana görünüm: Açılış bulutu veya Gökyüzü sahnesi */}
-      {view === "home" ? (
+      {/* Ana görünüm: Açılış bulutu, Gökyüzü sahnesi veya Sesli Röportaj */}
+      {view === "home" && (
         <Home
           heroRef={heroRef}
           hasSky={memories.some((m) => !gathered.has(m.id)) && !!mem}
@@ -506,8 +554,11 @@ function Studio() {
             setView("sky")
             setPanel("workspace")
           }}
+          onOpenInterview={openVoiceInterview}
         />
-      ) : (
+      )}
+
+      {view === "sky" && (
         <EdgeDistortionGallery
           images={activeMemoryImages.map((item) => item.src)}
           bg="#f7f4fb"
@@ -528,6 +579,25 @@ function Studio() {
               setWorkspaceTab("gorseller")
             }
             setPreviewSrc(src)
+          }}
+        />
+      )}
+
+      {view === "interview" && mem && (
+        <VoiceInterview
+          mem={mem}
+          person={person}
+          onMemoryChange={(next) => {
+            setMem(next)
+            setMemories((prev) => prev.map((x) => (x.id === next.id ? next : x)))
+          }}
+          onExitToSky={() => {
+            setView("sky")
+            setPanel(null)
+          }}
+          onBackHome={() => {
+            setView("home")
+            setPanel(null)
           }}
         />
       )}
@@ -680,6 +750,7 @@ function Studio() {
           onToggleAmbient={toggleAmbient}
           onMakeFilm={() => act("film")}
           onPreviewImage={setPreviewSrc}
+          onOpenInterview={openVoiceInterview}
           onRefresh={() => void run(() => refresh(mem.id))}
           onClose={() => setPanel(null)}
         />

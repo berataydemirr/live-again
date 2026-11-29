@@ -1355,6 +1355,141 @@
         }
       }
     },
+    "/api/memories/{mid}/interview/start": {
+      "post": {
+        "summary": "Interview Start",
+        "operationId": "interview_start_api_memories__mid__interview_start_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_interview_start_api_memories__mid__interview_start_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewReplyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories/{mid}/interview/reply": {
+      "post": {
+        "summary": "Interview Reply",
+        "operationId": "interview_reply_api_memories__mid__interview_reply_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_interview_reply_api_memories__mid__interview_reply_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewReplyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memories/{mid}/interview/reset": {
+      "post": {
+        "summary": "Interview Reset",
+        "operationId": "interview_reset_api_memories__mid__interview_reset_post",
+        "parameters": [
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -1625,6 +1760,82 @@
           "files"
         ],
         "title": "Body_add_images_api_memories__mid__inputs_images_post"
+      },
+      "Body_interview_reply_api_memories__mid__interview_reply_post": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "default": ""
+          },
+          "verdict_hint": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "yes",
+              "no",
+              "force_retry",
+              "done"
+            ],
+            "title": "Verdict Hint",
+            "default": "auto"
+          },
+          "audio_mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "local"
+            ],
+            "title": "Audio Mode",
+            "default": "auto"
+          },
+          "audio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio"
+          }
+        },
+        "type": "object",
+        "title": "Body_interview_reply_api_memories__mid__interview_reply_post"
+      },
+      "Body_interview_start_api_memories__mid__interview_start_post": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "default": ""
+          },
+          "audio_mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "local"
+            ],
+            "title": "Audio Mode",
+            "default": "auto"
+          },
+          "audio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio"
+          }
+        },
+        "type": "object",
+        "title": "Body_interview_start_api_memories__mid__interview_start_post"
       },
       "Body_upload_chunk_api_memories__mid__uploads__upload__post": {
         "properties": {
@@ -2114,6 +2325,94 @@
         "type": "object",
         "title": "ImageMeta"
       },
+      "InterviewAttempt": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "edit"
+            ],
+            "title": "Strategy",
+            "default": "draft"
+          },
+          "parent_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Attempt Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected"
+            ],
+            "title": "Status",
+            "default": "pending"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "default": ""
+          },
+          "summary_tr": {
+            "type": "string",
+            "title": "Summary Tr",
+            "default": ""
+          },
+          "feedback_tr": {
+            "type": "string",
+            "title": "Feedback Tr",
+            "default": ""
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "default": ""
+          },
+          "raw_url": {
+            "type": "string",
+            "title": "Raw Url",
+            "default": ""
+          },
+          "remote_url": {
+            "type": "string",
+            "title": "Remote Url",
+            "default": ""
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": ""
+          },
+          "ambient_id": {
+            "type": "string",
+            "title": "Ambient Id",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "index"
+        ],
+        "title": "InterviewAttempt"
+      },
       "InterviewCandidate": {
         "properties": {
           "memory_id": {
@@ -2153,6 +2452,33 @@
         ],
         "title": "InterviewCandidate"
       },
+      "InterviewReplyResponse": {
+        "properties": {
+          "memory": {
+            "$ref": "#/components/schemas/Memory"
+          },
+          "reply_turn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InterviewTurn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "job_started": {
+            "type": "boolean",
+            "title": "Job Started",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "memory"
+        ],
+        "title": "InterviewReplyResponse"
+      },
       "InterviewSegment": {
         "properties": {
           "start": {
@@ -2175,6 +2501,79 @@
           "text"
         ],
         "title": "InterviewSegment"
+      },
+      "InterviewTurn": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "ai",
+              "user"
+            ],
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "start",
+              "ask",
+              "yes_refine",
+              "yes_done",
+              "no_retry",
+              "clarify"
+            ],
+            "title": "Verdict",
+            "default": "ask"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          },
+          "proposals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Proposals"
+          },
+          "attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Id"
+          },
+          "audio_url": {
+            "type": "string",
+            "title": "Audio Url",
+            "default": ""
+          },
+          "duration_ms": {
+            "type": "integer",
+            "title": "Duration Ms",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "text"
+        ],
+        "title": "InterviewTurn"
       },
       "Job": {
         "properties": {
@@ -2338,6 +2737,9 @@
             "type": "object",
             "title": "Prompt Answers",
             "description": "Prompt g\u00fcc\u00fc sorular\u0131na verilen cevaplar."
+          },
+          "interview": {
+            "$ref": "#/components/schemas/VoiceInterview"
           },
           "cost_usd": {
             "type": "number",
@@ -3458,6 +3860,69 @@
           "duration_ms"
         ],
         "title": "VoiceClip"
+      },
+      "VoiceInterview": {
+        "properties": {
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "default": false
+          },
+          "completed": {
+            "type": "boolean",
+            "title": "Completed",
+            "default": false
+          },
+          "current_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Attempt Id"
+          },
+          "last_accepted_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Accepted Attempt Id"
+          },
+          "promoted_image_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoted Image Id"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewAttempt"
+            },
+            "type": "array",
+            "title": "Attempts"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewTurn"
+            },
+            "type": "array",
+            "title": "Turns"
+          }
+        },
+        "type": "object",
+        "title": "VoiceInterview"
       }
     }
   }
