@@ -34,7 +34,7 @@ CARD_SCHEMA = """{
  "sensory": {"light": "İngilizce", "weather": "İngilizce", "sounds": "Türkçe", "smells": "Türkçe", "colors": "İngilizce"},
  "emotion": "anının duygusu",
  "moments": [{"caption": "Türkçe kısa", "visual_en": "görsel modeli için birinci kişi bakış açısından (kişinin kendi gözünden, kişi kadrajda görünmeden) zengin İngilizce sahne tarifi; diğer kişileri arkadan, yan profilden veya uzaktan tarif et, eller, eşyalar ve çevreye odaklan, yüzleri keskinleştirme; tabela, marka veya bina üzerindeki yazıları birebir harf/kelime olarak yazma (sadece soluk siluet veya okunaksız eski tabela de); İngilizce rol kelimeleriyle yaz (his father, a friend), köşeli parantezli jeton kullanma; kişinin kendi ayaklarını, ayakkabılarını veya bacaklarını aşağı bakarak tarif etme; göz hizasından ileriye bakan gerçekçi bir açı yaz", "motion_en": "6 saniyelik birinci kişi bakış açısıyla yerçekimine ve gerçekçi fiziğe uygun yavaş hareket; uçma/süzülme yok, insanlar doğal adımlarla yürür veya yerinde durur, İngilizce"}],
- "follow_up_questions": ["bir torunun ya da çocuğun aile büyüğüne sorabileceği 3 nazik, açık uçlu soru; duyusal detaya yönelik"],
+ "follow_up_questions": ["bir torunun ya da çocuğun aile büyüğüne sorabileceği 3 nazik, açık uçlu soru; yer, kişiler, olaylar ve görsel ayrıntılara yönelik; koku sorma"],
  "search_queries": ["yer + dönem araştırma sorguları, isim içermez, en fazla 3"],
  "narration": "kişiye ikinci tekil şahısla seslenen, en fazla 35 kelimelik sıcak Türkçe anlatım. İsim ve jeton kullanma, rollerle konuş (baban, annen...)",
  "music_en": "döneme ve yere uygun enstrümantal müzik tarifi, İngilizce",

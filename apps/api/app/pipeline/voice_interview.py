@@ -38,8 +38,8 @@ log = logging.getLogger(__name__)
 PROBE_SYSTEM = (
     "Aile büyükleriyle sıcak, saygılı bir sesli anı röportajı yapan yardımcı yönetmensin. "
     "Üretilen kareye bakarak sahnede gördüklerini kısaca özetle ve kullanıcıya başka neleri "
-    "hatırladığını sor; görsel veya duyusal 2-3 somut seçenek öner ('böyle de olabilir, "
-    "şöyle de olabilir...'). Sadece geçerli JSON döndür."
+    "hatırladığını sor; 2-3 somut görsel seçenek öner ('böyle de olabilir, "
+    "şöyle de olabilir...'). Koku sorma. Sadece geçerli JSON döndür."
 )
 
 DECISION_SYSTEM = (
@@ -233,7 +233,7 @@ async def _probe_attempt(
         f"Üretilen deneme #{attempt.index} istemi: {safe_prompt_hint}\n\n"
         "Bu yeni görseli incele. Kısaca ne göründüğünü özetle, ardından kullanıcıya sıcak bir "
         "Türkçeyle bu karenin anısına ne kadar benzediğini ve başka neleri hatırladığını sor; "
-        "2-3 somut görsel/duyusal seçenek öner ('böyle de olabilir, şöyle de olabilir...').\n"
+        "2-3 somut görsel seçenek öner (koku sorma) ('böyle de olabilir, şöyle de olabilir...').\n"
         'Şema: {"summary_tr": "görselin 1-2 cümle Türkçe özeti", '
         '"spoken_tr": "kullanıcıya seslendirilecek sıcak Türkçe soru ve 2-3 öneri", '
         '"proposals": ["kısa öneri 1", "kısa öneri 2"]}'

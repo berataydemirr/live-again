@@ -51,39 +51,37 @@ export function Home({
 
         <nav
           aria-label="Aile arşivi"
-          className="album-cover-content flex flex-col items-center gap-3"
+          className="album-cover-content mb-[12vh] flex w-full max-w-[15rem] flex-col items-stretch gap-2.5 sm:mb-[14vh]"
         >
-          <div className="flex flex-wrap items-center justify-center gap-2 rounded-3xl border border-white/20 bg-[#191712]/55 p-2 shadow-[0_18px_50px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:gap-2.5 sm:rounded-full sm:p-2.5">
+          <button
+            type="button"
+            onClick={onCreate}
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#f1e6c4] px-5 py-3 text-sm font-medium text-stone-900 shadow-[0_10px_30px_rgba(0,0,0,0.35)] transition-colors hover:bg-[#f7eed5]"
+          >
+            <IconPlus size={16} /> Yeni anı
+          </button>
+          {onInterview && (
             <button
               type="button"
-              onClick={onCreate}
-              className="inline-flex items-center gap-2 rounded-full bg-stone-50 px-5 py-2.5 text-sm font-medium text-stone-900 transition-colors hover:bg-white"
+              onClick={onInterview}
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-[#f1e6c4]/30 bg-[#191712]/60 px-5 py-3 text-sm font-medium text-[#f1e6c4] backdrop-blur-md transition-colors hover:bg-[#2a2620]/80"
             >
-              <IconPlus size={16} /> Yeni anı
+              <IconMicrophone size={16} /> Sesli anlat
             </button>
-            {onInterview && (
-              <button
-                type="button"
-                onClick={onInterview}
-                className="inline-flex items-center gap-2 rounded-full bg-amber-100/95 px-5 py-2.5 text-sm font-medium text-stone-900 transition-colors hover:bg-amber-50"
-              >
-                <IconMicrophone size={16} /> Sesli anlat
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onOpenArchive}
-              className="inline-flex items-center gap-2.5 rounded-full border border-white/25 bg-white/10 px-5 py-2.5 text-sm font-medium text-stone-50 transition-colors hover:bg-white/20"
-            >
-              Anılarım <IconArrowUpRight size={17} />
-            </button>
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={onOpenArchive}
+            className="inline-flex items-center justify-center gap-2 rounded-full border border-[#f1e6c4]/30 bg-[#191712]/60 px-5 py-3 text-sm font-medium text-[#f1e6c4] backdrop-blur-md transition-colors hover:bg-[#2a2620]/80"
+          >
+            Anılarım <IconArrowUpRight size={16} />
+          </button>
 
           {onResume && (
             <button
               type="button"
               onClick={onResume}
-              className="px-3 py-1 text-xs text-stone-200/85 underline underline-offset-4 transition-colors hover:text-white"
+              className="mt-1 px-3 py-1 text-xs text-stone-300/80 underline underline-offset-4 transition-colors hover:text-white"
             >
               Son anıya dön
             </button>

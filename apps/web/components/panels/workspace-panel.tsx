@@ -274,7 +274,7 @@ export function WorkspacePanel({
                   value={text}
                   onChange={(event) => onTextChange(event.target.value)}
                   readOnly={sending}
-                  placeholder="O gün neredeydin, yanında kimler vardı? Aklında kalan bir ses, bir koku ya da küçük bir ayrıntıyla başlayabilirsin."
+                  placeholder="O gün neredeydin, yanında kimler vardı? Aklında kalan küçük bir ayrıntıyla başlayabilirsin."
                   rows={4}
                   className="min-h-32 resize-none rounded-none border-0 px-3 py-3 text-base shadow-none focus-visible:ring-0 sm:min-h-40 md:text-lg"
                 />
