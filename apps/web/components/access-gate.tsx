@@ -1,6 +1,6 @@
 "use client"
 
-import { IconLock } from "@tabler/icons-react"
+import { Wordmark } from "@/components/wordmark"
 import { type FormEvent, type ReactNode, useEffect, useState } from "react"
 
 import { AUTH_EVENT, hasAccessKey, login } from "@/lib/api/client"
@@ -64,14 +64,15 @@ export function AccessGate({ children }: { children: ReactNode }) {
   if (ready) return <>{children}</>
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4">
+    <main className="album-cover flex min-h-svh items-center justify-center px-4">
       <form
         onSubmit={submit}
-        className="w-full max-w-sm space-y-4 rounded-3xl bg-white/80 p-6 shadow-sm backdrop-blur-md"
+        className="w-full max-w-sm space-y-4 rounded-3xl bg-white/95 p-7 shadow-sm backdrop-blur-md"
       >
         <div className="flex items-center gap-2">
-          <IconLock className="size-5 text-foreground/70" />
-          <h1 className="font-heading text-2xl">Live Again</h1>
+          <h1 className="font-heading text-4xl">
+            <Wordmark />
+          </h1>
         </div>
         <p className="text-sm text-muted-foreground">
           Aile albümüne girmek için size verilen erişim anahtarını yazın.

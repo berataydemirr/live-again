@@ -88,17 +88,6 @@ def validate_image_bytes(data: bytes, filename: str = "image") -> tuple[int, int
         ) from exc
 
 
-def validate_image_caption(caption: str, filename: str = "image") -> str:
-    """Görsel girdisi için boş olmayan açıklama verildiğini doğrular."""
-    clean = caption.strip()
-    if not clean:
-        raise ImageValidationError(
-            f"Her fotoğraf için kısa bir açıklama gerekli ({filename}), ör. 'Arkadaşım Mehmet'.",
-            status_code=400,
-        )
-    return clean
-
-
 def resolve_batch_captions(
     files: list[tuple[str, bytes]],
     captions: list[str] | None,
@@ -111,16 +100,8 @@ def resolve_batch_captions(
                 "Her fotoğraf için bir açıklama girilmelidir.",
                 status_code=400,
             )
-        return [
-            validate_image_caption(cap, name)
-            for (name, _), cap in zip(files, captions, strict=True)
-        ]
-    if fallback_caption.strip():
-        return [validate_image_caption(fallback_caption, name) for name, _ in files]
-    raise ImageValidationError(
-        "Her fotoğraf için kısa bir açıklama gerekli (ör. 'Arkadaşım Mehmet').",
-        status_code=400,
-    )
+        return [cap.strip() for cap in captions]
+    return [fallback_caption.strip()] * len(files)
 
 
 def validate_image_batch(
@@ -142,8 +123,6 @@ def validate_image_batch(
                 "Her fotoğraf için bir açıklama girilmelidir.",
                 status_code=400,
             )
-        for (name, _), cap in zip(files, captions, strict=True):
-            validate_image_caption(cap, name)
     return dims
 
 
@@ -182,7 +161,7 @@ async def ingest_image(
 ) -> MemoryInput:
     """Tek görseli doğrular, yerelde temizler, görsel modelle okur, maskeler ve kaydeder."""
     validate_image_bytes(data, filename)
-    clean_caption = validate_image_caption(caption, filename)
+    clean_caption = caption.strip()
 
     d = store.media_dir(memory_id)
     d.mkdir(parents=True, exist_ok=True)
@@ -216,7 +195,9 @@ async def ingest_image(
             [safe.name],
         )
 
-        local_combined = f"Aile notu: {clean_caption}\n{vision_out}"
+        local_combined = (
+            f"Aile notu: {clean_caption}\n{vision_out}" if clean_caption else vision_out
+        )
 
         r = redact(local_combined, person)
         note = f"EXIF silindi, {faces} yüz bulanıklaştırıldı" if blur else "EXIF silindi"

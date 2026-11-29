@@ -15,8 +15,7 @@ export function InterviewAudio({
   busy: boolean
   onSubmit: (file: File, speaker: Speaker, local: boolean) => Promise<void>
 }) {
-  const [speaker, setSpeaker] = useState<Speaker>("narrator")
-  const [local, setLocal] = useState(!cloudAllowed)
+  const filePicker = useRef<HTMLInputElement>(null)
   const [phase, setPhase] = useState<
     "idle" | "starting" | "recording" | "sending"
   >("idle")
@@ -98,52 +97,28 @@ export function InterviewAudio({
     }
   }
 
-  async function submit() {
-    if (!clip) return
+  async function submit(file: File) {
     setPhase("sending")
     setError("")
     try {
-      await onSubmit(clip, speaker, local || !cloudAllowed)
+      await onSubmit(file, "narrator", !cloudAllowed)
       if (alive.current) setClip(undefined)
     } catch (e) {
-      if (alive.current)
+      if (alive.current) {
+        setClip(file)
         setError(e instanceof Error ? e.message : "Ses eklenemedi.")
+      }
     } finally {
       if (alive.current) setPhase("idle")
     }
   }
 
   return (
-    <fieldset className="flex flex-wrap items-center gap-2 rounded-md border p-3">
-      <legend className="px-1">Sesli görüşme</legend>
-      <label>
-        Konuşan{" "}
-        <select
-          value={speaker}
-          disabled={phase !== "idle"}
-          onChange={(e) =>
-            setSpeaker(
-              e.target.value === "facilitator" ? "facilitator" : "narrator"
-            )
-          }
-        >
-          <option value="narrator">Aile büyüğü (anlatan)</option>
-          <option value="facilitator">Aile üyesi (soru)</option>
-        </select>
-      </label>
-      {cloudAllowed ? (
-        <label>
-          <input
-            type="checkbox"
-            checked={local}
-            disabled={phase !== "idle"}
-            onChange={(e) => setLocal(e.target.checked)}
-          />{" "}
-          Yalnızca yerel Whisper kullan
-        </label>
-      ) : (
-        <span>Ses bu cihazda Whisper ile yazıya dökülür.</span>
-      )}
+    <div
+      role="group"
+      aria-label="Ses ekle"
+      className="flex flex-wrap items-center gap-2"
+    >
       {phase === "recording" ? (
         <Button onClick={() => recorder.current?.stop()}>Kaydı durdur</Button>
       ) : (
@@ -153,26 +128,35 @@ export function InterviewAudio({
           </Button>
         )
       )}
-      {!clip && (
-        <label>
-          Ses dosyası seç{" "}
-          <input
-            type="file"
-            accept="audio/*"
-            disabled={busy || phase !== "idle"}
-            onChange={(e) => {
-              setError("")
-              setClip(e.target.files?.[0])
-              e.target.value = ""
-            }}
-          />
-        </label>
+      {!clip && phase === "idle" && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => filePicker.current?.click()}
+        >
+          Ses kaydı seç
+        </Button>
       )}
+      <input
+        hidden
+        ref={filePicker}
+        type="file"
+        accept="audio/*"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ""
+          if (file) void submit(file)
+        }}
+      />
+      {phase === "sending" && <span role="status">Ses ekleniyor…</span>}
       {clip && (
         <>
           <span>{clip.name}</span>
-          <Button disabled={busy || phase !== "idle"} onClick={submit}>
-            Yazıya dök
+          <Button
+            disabled={busy || phase !== "idle"}
+            onClick={() => void submit(clip)}
+          >
+            Kaydı ekle
           </Button>
           <Button
             variant="outline"
@@ -188,6 +172,6 @@ export function InterviewAudio({
           {error}
         </p>
       )}
-    </fieldset>
+    </div>
   )
 }

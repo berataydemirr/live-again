@@ -1,6 +1,6 @@
 "use client"
 
-import { IconCloud, IconMovie, IconPhoto, IconPlus } from "@tabler/icons-react"
+import { IconMovie, IconPhoto, IconPlus } from "@tabler/icons-react"
 
 import { MistPanel } from "@/components/sky/mist-panel"
 import type { Memory, Person } from "@/lib/api/client"
@@ -11,7 +11,6 @@ export function MemoriesPanel({
   person,
   memories,
   activeMemoryId,
-  gathered,
   onSelectPerson,
   onOpenMemory,
   onNewMemory,
@@ -21,7 +20,6 @@ export function MemoriesPanel({
   person?: Person
   memories: Memory[]
   activeMemoryId?: string
-  gathered: Set<string>
   onSelectPerson: (p: Person) => void
   onOpenMemory: (m: Memory) => void
   onNewMemory: () => void
@@ -80,7 +78,6 @@ export function MemoriesPanel({
           <div className="flex flex-col gap-2">
             {memories.map((m) => {
               const isActive = m.id === activeMemoryId
-              const isGathered = gathered.has(m.id)
               return (
                 <button
                   key={m.id}
@@ -106,12 +103,6 @@ export function MemoriesPanel({
                         <span className="inline-flex items-center gap-1">
                           <IconMovie className="size-3.5" />
                           Film hazır
-                        </span>
-                      )}
-                      {isGathered && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[10px]">
-                          <IconCloud className="size-3" />
-                          Ufukta
                         </span>
                       )}
                     </div>

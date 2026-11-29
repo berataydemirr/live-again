@@ -1,20 +1,16 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { IconCloud, IconX } from "@tabler/icons-react"
+import { IconChevronDown, IconPencil, IconX } from "@tabler/icons-react"
 
 import { PhotoAmbience } from "@/components/photo-ambience"
 import { AccessGate } from "@/components/access-gate"
 import { MemoriesPanel } from "@/components/panels/memories-panel"
 import { NewMemoryPanel } from "@/components/panels/new-memory-panel"
 import { EMPTY_PERSON } from "@/components/panels/person-form"
-import {
-  WorkspacePanel,
-  type WorkspaceTab,
-} from "@/components/panels/workspace-panel"
+import { WorkspacePanel } from "@/components/panels/workspace-panel"
 import { Home } from "@/components/sky/home"
-import { type PieAction } from "@/components/sky/pie-menu"
-import { SkyBackground } from "@/components/sky/sky-background"
+import { Wordmark } from "@/components/wordmark"
 import EdgeDistortionGallery from "@/components/ui/cue-fisheye-chromatic-card-grid"
 import {
   api,
@@ -27,8 +23,6 @@ import {
   uploadInterview,
 } from "@/lib/api/client"
 import { isTypingTarget } from "@/lib/sky/dom"
-import { Badge } from "@workspace/ui/components/badge"
-import { Button } from "@workspace/ui/components/button"
 
 type ViewMode = "home" | "sky"
 type PanelKind = "new" | "memories" | "workspace" | null
@@ -64,11 +58,6 @@ function Studio() {
 
   const [view, setView] = useState<ViewMode>("home")
   const [panel, setPanel] = useState<PanelKind>(null)
-  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("ekle")
-  const [gathered, setGathered] = useState<Set<string>>(() => new Set())
-
-  const heroRef = useRef<HTMLDivElement | null>(null)
-
   const lastMemIdRef = useRef<string | undefined>(undefined)
   const seenImageIdsRef = useRef<Set<string>>(new Set())
 
@@ -146,7 +135,6 @@ function Studio() {
       setRelText(p.relatives.map((r) => `${r.name}=${r.role}`).join("\n"))
       setMem(undefined)
       setMemories([])
-      setGathered(new Set())
       // Panel açık kalır: kişinin anıları hemen aynı panelde listelenir
       setView("home")
       void loadMemories(p.id)
@@ -201,17 +189,16 @@ function Studio() {
       syncMemory(updated)
     })
 
-  const upload = (kind: string, file: File) =>
-    run(async () => {
-      const fd = new FormData()
-      fd.append("kind", kind)
-      fd.append("file", file)
-      const updated = await post<Memory>(
-        `/api/memories/${mem!.id}/inputs/file`,
-        fd
-      )
-      syncMemory(updated)
-    })
+  const uploadVideo = async (file: File) => {
+    const fd = new FormData()
+    fd.append("kind", "video")
+    fd.append("file", file)
+    const updated = await post<Memory>(
+      `/api/memories/${mem!.id}/inputs/file`,
+      fd
+    )
+    syncMemory(updated)
+  }
 
   // Aktif anının görselleri: galeride hareketli kartlar olarak gösterilir.
   // Henüz üretilmiş görsel yoksa yüklenen (temizlenmiş) fotoğraflar kullanılır.
@@ -235,7 +222,6 @@ function Studio() {
 
   // Klavye: Esc önizlemeyi, açık paneli ya da anıyı kapatır
   useEffect(() => {
-    if (view === "home") return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
       if (isTypingTarget(e.target)) return
@@ -252,27 +238,16 @@ function Studio() {
   }, [view, panel, preview])
 
   const openMemoryInSky = (m: Memory) => {
-    setGathered((prev) => {
-      const next = new Set(prev)
-      next.delete(m.id)
-      return next
-    })
+    setText("")
+    setFeedback("")
+    setPreview(null)
     setMem(m)
     setMoment(0)
     setPicked(undefined)
     setView("sky")
     setPanel(null)
-    setWorkspaceTab(m.images.length > 0 ? "gorseller" : "ekle")
     void run(() => refresh(m.id))
   }
-
-  const handlePieAction = (action: PieAction) => {
-    setPanel(action)
-  }
-
-  const runningJobs = Object.entries(mem?.jobs ?? {}).filter(
-    ([, j]) => j.status === "running"
-  )
 
   const previewImage = preview?.id
     ? mem?.images.find((img) => img.id === preview.id)
@@ -283,8 +258,6 @@ function Studio() {
 
   return (
     <main className="relative min-h-screen overflow-hidden">
-      {view === "home" && <SkyBackground />}
-
       {/* Hata bildirimi */}
       {error && (
         <div
@@ -303,65 +276,65 @@ function Studio() {
         </div>
       )}
 
-      {/* Gökyüzü üst çubuğu */}
       {view === "sky" && mem && (
-        <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-4 py-3 md:px-6">
-          <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-full bg-white/75 px-3.5 py-1.5 shadow-xs backdrop-blur-md">
+        <header className="pointer-events-none fixed inset-x-0 top-0 z-20 grid grid-cols-[1fr_minmax(0,1.3fr)_1fr] items-start gap-1 px-2 py-3 sm:px-6">
+          <button
+            className="pointer-events-auto justify-self-start rounded-full bg-white/90 px-2.5 py-2 text-sm sm:px-4 sm:text-xl"
+            onClick={() => {
+              setView("home")
+              setPanel(null)
+            }}
+          >
+            <Wordmark />
+          </button>
+          <div className="flex min-w-0 flex-col items-center gap-1">
             <button
-              type="button"
-              onClick={() => {
-                setView("home")
-                setPanel(null)
-              }}
-              className="font-heading text-lg whitespace-nowrap text-foreground hover:opacity-75"
+              aria-haspopup="dialog"
+              aria-expanded={panel === "memories"}
+              onClick={() => setPanel(panel === "memories" ? null : "memories")}
+              className="pointer-events-auto inline-flex max-w-full items-center gap-1 rounded-full bg-white/95 px-3 py-2 font-heading text-base shadow-sm sm:text-xl"
             >
-              Live Again
+              <span className="truncate">{mem.card?.title || mem.title}</span>
+              <IconChevronDown size={15} className="shrink-0" />
             </button>
-            <span className="text-muted-foreground/50">·</span>
-            <span className="truncate text-xs text-foreground/80">
-              {person?.display_name} · {mem.card?.title || mem.title}
-            </span>
-            {runningJobs.map(([k]) => (
-              <Badge key={k} variant="secondary" className="text-[10px]">
-                {k}…
-              </Badge>
-            ))}
+            {!!mem.images.length && (
+              <span className="rounded-full bg-white/85 px-2 text-[10px] text-stone-600">
+                Sentetik anı
+              </span>
+            )}
           </div>
-
-          <div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-white/75 p-1 shadow-xs backdrop-blur-md">
-            <Button
-              size="sm"
-              variant="ghost"
-              className="rounded-full text-xs"
-              onClick={() => setPanel("memories")}
-            >
-              <IconCloud className="mr-1 size-3.5" />
-              Anılarım
-            </Button>
-          </div>
+          <button
+            aria-label="Anıyı düzenle"
+            aria-haspopup="dialog"
+            aria-expanded={panel === "workspace"}
+            onClick={() => setPanel(panel === "workspace" ? null : "workspace")}
+            className="pointer-events-auto inline-flex items-center gap-2 justify-self-end rounded-full bg-white/90 p-2.5 text-sm sm:px-4"
+          >
+            <IconPencil size={17} />
+            <span className="hidden sm:inline">Düzenle</span>
+          </button>
         </header>
       )}
-
-      {/* Ana görünüm: Açılış bulutu veya Gökyüzü sahnesi */}
       {view === "home" ? (
         <Home
-          heroRef={heroRef}
-          hasSky={memories.some((m) => !gathered.has(m.id)) && !!mem}
-          onAction={handlePieAction}
-          onEnterSky={() => {
-            setView("sky")
-            setPanel(null)
-          }}
+          onOpenArchive={() => setPanel("memories")}
+          onCreate={() => setPanel("new")}
+          onResume={
+            mem
+              ? () => {
+                  setView("sky")
+                  setPanel(null)
+                }
+              : undefined
+          }
         />
       ) : (
         <EdgeDistortionGallery
           images={activeMemoryImages.map((item) => item.src)}
           bg="#f7f4fb"
-          showSyntheticBadge={(mem?.images.length ?? 0) > 0}
           emptyMessage="Bu anıda henüz görsel yok · + kartına tıklayıp başlayın"
           editCardLabel="Ekle"
           onEditClick={() => {
-            setWorkspaceTab("ekle")
             setPanel("workspace")
           }}
           onCardClick={(idx, src) => {
@@ -369,7 +342,6 @@ function Studio() {
             if (target) {
               setMoment(target.moment)
               if (target.id) setPicked(target.id)
-              setWorkspaceTab("gorseller")
             }
             setPreview({ src, id: target?.id })
           }}
@@ -396,7 +368,6 @@ function Studio() {
               })
               await loadMemories(person!.id)
               openMemoryInSky(created)
-              setWorkspaceTab("ekle")
             })
           }
           onClose={() => setPanel(null)}
@@ -409,7 +380,6 @@ function Studio() {
           person={person}
           memories={memories}
           activeMemoryId={mem?.id}
-          gathered={gathered}
           onSelectPerson={choosePerson}
           onOpenMemory={openMemoryInSky}
           onNewMemory={() => setPanel("new")}
@@ -419,10 +389,9 @@ function Studio() {
 
       {view === "sky" && mem && panel === "workspace" && (
         <WorkspacePanel
+          key={mem.id}
           mem={mem}
           person={person}
-          tab={workspaceTab}
-          onTabChange={setWorkspaceTab}
           text={text}
           onTextChange={setText}
           moment={moment}
@@ -446,14 +415,10 @@ function Studio() {
               await refresh(mem.id)
             })
           }
-          onUploadVideo={(file) => upload("video", file)}
-          onUploadImages={async (items, role) => {
+          onUploadVideo={uploadVideo}
+          onUploadImages={async (files) => {
             const fd = new FormData()
-            items.forEach((item) => {
-              fd.append("files", item.file)
-              fd.append("captions", item.caption)
-            })
-            fd.append("image_role", role)
+            files.forEach((file) => fd.append("files", file))
             const updated = await post<Memory>(
               `/api/memories/${mem.id}/inputs/images`,
               fd
@@ -464,15 +429,6 @@ function Studio() {
             const updated = await uploadInterview(mem.id, file, speaker, local)
             syncMemory(updated)
           }}
-          onDeleteInput={(inputId) =>
-            run(async () => {
-              const updated = await api<Memory>(
-                `/api/memories/${mem.id}/inputs/${inputId}`,
-                { method: "DELETE" }
-              )
-              syncMemory(updated)
-            })
-          }
           onBuildCard={() =>
             run(async () => {
               if (text.trim()) {
@@ -481,9 +437,6 @@ function Studio() {
               }
               const updated = await post<Memory>(`/api/memories/${mem.id}/card`)
               syncMemory(updated)
-              if (updated.card) {
-                setWorkspaceTab("gorseller")
-              }
             })
           }
           onGenerateDrafts={() =>
@@ -544,12 +497,14 @@ function Studio() {
           >
             <img
               src={preview.src}
-              alt="Sentetik anı tam ekran"
+              alt={preview.id ? "Sentetik anı" : "Anı fotoğrafı"}
               className="max-h-[88vh] w-auto object-contain"
             />
-            <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/60 px-3 py-1 text-xs font-medium text-white backdrop-blur-xs">
-              Sentetik anı
-            </span>
+            {preview.id && (
+              <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/60 px-3 py-1 text-xs font-medium text-white backdrop-blur-xs">
+                Sentetik anı
+              </span>
+            )}
             {previewSound?.url && (
               <div className="absolute right-3 bottom-3">
                 <PhotoAmbience

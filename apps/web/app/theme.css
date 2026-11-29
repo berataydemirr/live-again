@@ -246,3 +246,19 @@ body {
     transition-duration: 0ms !important;
   }
 }
+
+.album-cover {
+  background: linear-gradient(0deg, #191712d9, transparent 80%),
+    linear-gradient(90deg, #17151166, transparent 70%),
+    url("/album/guverte.png") center 46% / cover no-repeat, #393733;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .album-cover-content {
+    animation: album-enter 650ms ease-out both;
+  }
+  @keyframes album-enter {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

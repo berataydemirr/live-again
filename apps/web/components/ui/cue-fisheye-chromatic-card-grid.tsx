@@ -32,8 +32,6 @@ export interface EdgeDistortionGalleryProps {
   drift?: [number, number]
   /** Optional callback fired when a card is tapped/clicked without dragging */
   onCardClick?: (index: number, src: string) => void
-  /** Show 'Sentetik anı' badge & interaction hint overlay */
-  showSyntheticBadge?: boolean
   /** Optional message shown when images array is explicitly empty */
   emptyMessage?: string
   /** Görsellerin arasına "+" düzenleme kartı ekler; tıklanınca onEditClick çağrılır */
@@ -159,7 +157,6 @@ export default function EdgeDistortionGallery({
   gridSize = 5,
   drift = [1.0, -0.5],
   onCardClick,
-  showSyntheticBadge = false,
   emptyMessage,
   editCardLabel = "Düzenle",
   onEditClick,
@@ -484,14 +481,7 @@ export default function EdgeDistortionGallery({
           </div>
         </div>
       )}
-      {images.length > 0 && showSyntheticBadge && (
-        <div className="pointer-events-none fixed bottom-4 left-4 z-10 flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-[11px] text-foreground/85 shadow-2xs backdrop-blur-sm">
-          <span className="font-medium">Sentetik anı</span>
-          <span className="hidden text-muted-foreground md:inline">
-            · Sürükleyerek gezinin · Büyütmek için karta tıklayın
-          </span>
-        </div>
-      )}
+
     </div>
   )
 }

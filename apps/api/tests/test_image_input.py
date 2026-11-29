@@ -72,14 +72,8 @@ def test_validate_image_bytes_rejects_unsupported_format(monkeypatch: pytest.Mon
 
 
 def test_validate_image_caption_and_batch_limits() -> None:
-    assert image_input.validate_image_caption("  Arkadaşım Mehmet  ", "a.jpg") == "Arkadaşım Mehmet"
-
-    with pytest.raises(image_input.ImageValidationError) as blank_cap:
-        image_input.validate_image_caption("   ", "a.jpg")
-    assert blank_cap.value.status_code == 400
-
     files = [("a.jpg", _make_image_bytes()), ("b.jpg", _make_image_bytes())]
-    assert image_input.resolve_batch_captions(files, ["Arkadaşım Mehmet", "Sahil"], "") == [
+    assert image_input.resolve_batch_captions(files, ["  Arkadaşım Mehmet ", "Sahil"], "") == [
         "Arkadaşım Mehmet",
         "Sahil",
     ]
@@ -88,9 +82,7 @@ def test_validate_image_caption_and_batch_limits() -> None:
         "Ortak not",
     ]
 
-    with pytest.raises(image_input.ImageValidationError) as missing_cap:
-        image_input.resolve_batch_captions(files, None, "")
-    assert missing_cap.value.status_code == 400
+    assert image_input.resolve_batch_captions(files, None) == ["", ""]
 
     with pytest.raises(image_input.ImageValidationError) as mismatch_cap:
         image_input.resolve_batch_captions(files, ["Tek"], "")
@@ -360,13 +352,6 @@ def test_routes_images_and_delete(
         )
         assert bad.status_code == 400
 
-        missing_cap_batch = tc.post(
-            "/api/memories/m1/inputs/images",
-            files=[("files", ("a.jpg", _make_image_bytes("JPEG"), "image/jpeg"))],
-            data={"image_role": "place"},
-        )
-        assert missing_cap_batch.status_code == 400
-
         mismatch_cap_batch = tc.post(
             "/api/memories/m1/inputs/images",
             files=[
@@ -383,13 +368,6 @@ def test_routes_images_and_delete(
             data={"kind": "image", "caption": "Arkadaşım Mehmet"},
         )
         assert bad_single.status_code == 400
-
-        missing_cap_single = tc.post(
-            "/api/memories/m1/inputs/file",
-            files={"file": ("a.jpg", _make_image_bytes("JPEG"), "image/jpeg")},
-            data={"kind": "image"},
-        )
-        assert missing_cap_single.status_code == 400
 
         ok = tc.post(
             "/api/memories/m1/inputs/images",
@@ -424,3 +402,31 @@ def test_routes_images_and_delete(
 
         missing_del = tc.delete("/api/memories/m1/inputs/does-not-exist")
         assert missing_del.status_code == 404
+
+
+@pytest.mark.parametrize("batch", [True, False])
+def test_import_image_without_caption(
+    env: tuple[Person, Memory], monkeypatch: pytest.MonkeyPatch, batch: bool
+) -> None:
+    monkeypatch.setattr(objectstore, "upload", AsyncMock(return_value=None))
+    monkeypatch.setattr(
+        image_input.client, "upload", AsyncMock(return_value="https://fal.invalid/photo.jpg")
+    )
+    monkeypatch.setattr(image_input, "look", AsyncMock(return_value="Bir iskele."))
+    photo = ("a.jpg", _make_image_bytes("JPEG"), "image/jpeg")
+    with TestClient(app) as tc:
+        if batch:
+            response = tc.post("/api/memories/m1/inputs/images", files={"files": photo})
+        else:
+            response = tc.post(
+                "/api/memories/m1/inputs/file", files={"file": photo}, data={"kind": "image"}
+            )
+        assert response.status_code == 200
+        saved = response.json()
+        for _ in range(100):
+            if saved["jobs"]["girdi"]["status"] != "running":
+                break
+            saved = tc.get("/api/memories/m1").json()
+        assert saved["jobs"]["girdi"]["status"] == "done"
+        assert saved["inputs"][0]["caption_local"] == ""
+        assert saved["inputs"][0]["local_text"] == "Bir iskele."

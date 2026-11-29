@@ -177,7 +177,6 @@ async def add_file(
     if kind == "image":
         try:
             image_input.validate_image_bytes(data, name)
-            image_input.validate_image_caption(caption, name)
         except image_input.ImageValidationError as exc:
             raise HTTPException(exc.status_code, str(exc)) from exc
     return await _start(
