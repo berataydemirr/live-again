@@ -69,11 +69,11 @@ export function WorkspacePanel({
   onToggleRefId,
   useRefsInRefine,
   onToggleUseRefsInRefine,
-  onAddText,
+  sending,
   onUploadVideo,
   onUploadImages,
   onUploadAudio,
-  onBuildCard,
+  onSend,
   onGenerateDrafts,
   onRefine,
   onSelectImage,
@@ -103,7 +103,7 @@ export function WorkspacePanel({
   onToggleRefId: (id: string) => void
   useRefsInRefine: boolean
   onToggleUseRefsInRefine: () => void
-  onAddText: () => Promise<void>
+  sending: boolean
   onUploadVideo: (file: File) => Promise<void>
   onUploadImages: (files: File[]) => Promise<void>
   onUploadAudio: (
@@ -111,7 +111,7 @@ export function WorkspacePanel({
     speaker: "narrator" | "facilitator",
     local: boolean
   ) => Promise<void>
-  onBuildCard: () => Promise<void>
+  onSend: () => Promise<void>
   onGenerateDrafts: () => Promise<void>
   onRefine: (imageId: string, imgMoment: number) => Promise<void>
   onSelectImage: (imageId: string, imgMoment: number) => Promise<void>
@@ -125,7 +125,6 @@ export function WorkspacePanel({
   onClose: () => void
 }) {
   const [audioOpen, setAudioOpen] = useState(false)
-  const [sendingText, setSendingText] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState("")
   const photoPicker = useRef<HTMLInputElement>(null)
@@ -192,16 +191,13 @@ export function WorkspacePanel({
     ([k, j]) => j.status === "error" && !dismissed.has(`${k}:${j.error}`)
   )
 
-  const inputBusy = uploading || sendingText || job("girdi") === "running"
-  async function sendText(event: FormEvent) {
+  const preparing = sending || job("kart") === "running"
+  const inputBusy = uploading || preparing || job("girdi") === "running"
+  const canSend = !inputBusy && (Boolean(text.trim()) || mem.inputs.length > 0)
+
+  function submitMemory(event: FormEvent) {
     event.preventDefault()
-    if (!text.trim() || inputBusy) return
-    setSendingText(true)
-    try {
-      await onAddText()
-    } finally {
-      setSendingText(false)
-    }
+    if (canSend) void onSend()
   }
 
   return (
@@ -228,7 +224,7 @@ export function WorkspacePanel({
       >
         <header className="flex shrink-0 items-center justify-between gap-4 px-5 pt-5 pb-3 sm:px-8 sm:pt-7">
           <DialogTitle className="font-heading text-3xl sm:text-4xl">
-            Anıyı düzenle
+            Selam, neler hatırlıyorsun?
           </DialogTitle>
           <DialogClose asChild>
             <Button
@@ -273,15 +269,15 @@ export function WorkspacePanel({
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-3">
               <form
-                onSubmit={sendText}
+                onSubmit={submitMemory}
                 className="rounded-3xl border border-stone-300 bg-white p-2 shadow-sm focus-within:border-stone-500 sm:p-3"
               >
                 <Textarea
                   aria-label="Anı metni"
                   value={text}
                   onChange={(event) => onTextChange(event.target.value)}
-                  readOnly={sendingText}
-                  placeholder="Anını anlat…"
+                  readOnly={sending}
+                  placeholder="O gün neredeydin, yanında kimler vardı? Aklında kalan bir ses, bir koku ya da küçük bir ayrıntıyla başlayabilirsin."
                   rows={4}
                   className="min-h-32 resize-none rounded-none border-0 px-3 py-3 text-base shadow-none focus-visible:ring-0 sm:min-h-40 md:text-lg"
                 />
@@ -327,10 +323,10 @@ export function WorkspacePanel({
                     type="submit"
                     size="sm"
                     className="h-9 rounded-full px-4"
-                    disabled={!text.trim() || inputBusy}
+                    disabled={!canSend}
                   >
                     <IconArrowUp />
-                    Gönder
+                    {preparing ? "Hazırlanıyor…" : "Gönder"}
                   </Button>
                 </div>
               </form>
@@ -343,7 +339,14 @@ export function WorkspacePanel({
                   <InterviewAudio
                     cloudAllowed={!!person?.consent.audio}
                     busy={inputBusy}
-                    onSubmit={onUploadAudio}
+                    onSubmit={async (file, speaker, local) => {
+                      setUploading(true)
+                      try {
+                        await onUploadAudio(file, speaker, local)
+                      } finally {
+                        setUploading(false)
+                      }
+                    }}
                   />
                 )}
               </div>
@@ -380,84 +383,52 @@ export function WorkspacePanel({
                   {uploadError}
                 </p>
               )}
-              {/* Sahne hazırlığı (Anı kutusu duvarı yok, tek net aksiyon) */}
-              <div className="flex flex-col gap-2.5 rounded-2xl bg-secondary/45 p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-xs font-medium text-foreground">
-                      {card ? "Sahne hazır" : "Sahneyi hazırla"}
+              {card && (
+                <details className="rounded-xl bg-white/50 px-3 py-2 text-xs">
+                  <summary className="cursor-pointer font-medium text-foreground/80">
+                    Sesli anlatım ve ortam sesi
+                  </summary>
+                  <div className="mt-2.5 flex flex-col gap-3">
+                    <CardSpeech
+                      key={JSON.stringify([
+                        mem.id,
+                        card.narration,
+                        card.follow_up_questions,
+                      ])}
+                      memoryId={mem.id}
+                      card={card}
+                      tokens={tok}
+                      onSettled={onRefresh}
+                    />
+                    <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-2">
+                      <span className="text-muted-foreground">
+                        Dönem ortam sesi
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={job("ortam_sesi") === "running"}
+                        onClick={onMakeAmbient}
+                        className="rounded-full"
+                      >
+                        <IconVolume className="mr-1 size-3.5" />
+                        {job("ortam_sesi") === "running"
+                          ? "Üretiliyor…"
+                          : "Ortam sesi üret"}
+                      </Button>
                     </div>
-                    <div className="truncate text-[11px] text-muted-foreground">
-                      {card
-                        ? `${card.moments.length} an · ${card.emotion || "Rüyamsı sahne"}`
-                        : "Girdilerden görsel sahneleri çıkarır"}
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    disabled={
-                      (!mem.inputs.length && !text.trim()) ||
-                      job("kart") === "running"
-                    }
-                    onClick={onBuildCard}
-                    className="shrink-0 rounded-full"
-                  >
-                    <IconSparkles className="mr-1 size-3.5" />
-                    {job("kart") === "running"
-                      ? "Hazırlanıyor…"
-                      : card
-                        ? "Yenile"
-                        : "Hazırla"}
-                  </Button>
-                </div>
-
-                {card && (
-                  <details className="rounded-xl bg-white/50 px-3 py-2 text-xs">
-                    <summary className="cursor-pointer font-medium text-foreground/80">
-                      Sesli anlatım ve ortam sesi
-                    </summary>
-                    <div className="mt-2.5 flex flex-col gap-3">
-                      <CardSpeech
-                        key={JSON.stringify([
-                          mem.id,
-                          card.narration,
-                          card.follow_up_questions,
-                        ])}
-                        memoryId={mem.id}
-                        card={card}
-                        tokens={tok}
-                        onSettled={onRefresh}
+                    {activeSound && (
+                      <audio
+                        key={activeSound.id}
+                        src={media(activeSound.url)}
+                        controls
+                        loop
+                        className="w-full"
                       />
-                      <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-2">
-                        <span className="text-muted-foreground">
-                          Dönem ortam sesi
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={job("ortam_sesi") === "running"}
-                          onClick={onMakeAmbient}
-                          className="rounded-full"
-                        >
-                          <IconVolume className="mr-1 size-3.5" />
-                          {job("ortam_sesi") === "running"
-                            ? "Üretiliyor…"
-                            : "Ortam sesi üret"}
-                        </Button>
-                      </div>
-                      {activeSound && (
-                        <audio
-                          key={activeSound.id}
-                          src={media(activeSound.url)}
-                          controls
-                          loop
-                          className="w-full"
-                        />
-                      )}
-                    </div>
-                  </details>
-                )}
-              </div>
+                    )}
+                  </div>
+                </details>
+              )}
             </div>
             {card && (
               <>

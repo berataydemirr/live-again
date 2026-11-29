@@ -50,6 +50,7 @@ function Studio() {
   const [mem, setMem] = useState<Memory>()
   const [error, setError] = useState("")
 
+  const [sending, setSending] = useState(false)
   const [text, setText] = useState("")
   const [moment, setMoment] = useState(0)
   const [picked, setPicked] = useState<string>()
@@ -445,13 +446,7 @@ function Studio() {
           }
           useRefsInRefine={useRefsInRefine}
           onToggleUseRefsInRefine={() => setUseRefsInRefine((v) => !v)}
-          onAddText={() =>
-            run(async () => {
-              await post(`/api/memories/${mem.id}/inputs/text`, { text })
-              setText("")
-              await refresh(mem.id)
-            })
-          }
+          sending={sending}
           onUploadVideo={uploadVideo}
           onUploadImages={async (files) => {
             const fd = new FormData()
@@ -466,16 +461,33 @@ function Studio() {
             const updated = await uploadInterview(mem.id, file, speaker, local)
             syncMemory(updated)
           }}
-          onBuildCard={() =>
-            run(async () => {
-              if (text.trim()) {
-                await post(`/api/memories/${mem.id}/inputs/text`, { text })
-                setText("")
-              }
-              const updated = await post<Memory>(`/api/memories/${mem.id}/card`)
-              syncMemory(updated)
-            })
-          }
+          onSend={async () => {
+            if (sending) return
+            setSending(true)
+            try {
+              await run(async () => {
+                if (text.trim()) {
+                  const input = await post<Memory["inputs"][number]>(
+                    `/api/memories/${mem.id}/inputs/text`,
+                    { text: text.trim() }
+                  )
+                  setMem((current) =>
+                    current?.id === mem.id &&
+                    !current.inputs.some((item) => item.id === input.id)
+                      ? { ...current, inputs: [...current.inputs, input] }
+                      : current
+                  )
+                  if (lastMemIdRef.current === mem.id) setText("")
+                }
+                const updated = await post<Memory>(
+                  `/api/memories/${mem.id}/card`
+                )
+                syncMemory(updated)
+              })
+            } finally {
+              setSending(false)
+            }
+          }}
           onGenerateDrafts={() =>
             act("drafts", {
               style: "ruya",

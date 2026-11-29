@@ -17,6 +17,11 @@ type WheelProps = {
   onPick: (memory: Memory) => void
 }
 
+function pickerTitle(memory: Memory) {
+  const title = memory.card?.title || memory.title
+  return title === "Yeni anı" ? "Yeni" : title
+}
+
 function Wheel({ memories, activeId, onPick }: WheelProps) {
   const initial = Math.max(
     0,
@@ -96,9 +101,7 @@ function Wheel({ memories, activeId, onPick }: WheelProps) {
               className={`flex h-12 cursor-pointer snap-center items-center justify-center px-4 font-heading transition-[opacity,scale] motion-reduce:transition-none ${i === index ? "text-2xl text-stone-950" : "scale-95 text-xl text-stone-500"}`}
               onClick={() => onPick(memory)}
             >
-              <span className="truncate">
-                {memory.card?.title || memory.title}
-              </span>
+              <span className="truncate">{pickerTitle(memory)}</span>
             </div>
           ))}
         </div>
@@ -179,7 +182,7 @@ function Picker({ current, memories, persons, onPick, onNew }: PickerProps) {
           <p>Henüz anı yok.</p>
           {owner && (
             <Button size="sm" onClick={() => onNew(owner)}>
-              Yeni anı
+              Yeni
             </Button>
           )}
         </div>
@@ -207,9 +210,7 @@ export function MemoryWheel({
           type="button"
           className="pointer-events-auto inline-flex max-w-full items-center gap-1 rounded-full bg-white/95 px-3 py-2 font-heading text-base shadow-sm sm:text-xl"
         >
-          <span className="truncate">
-            {props.current.card?.title || props.current.title}
-          </span>
+          <span className="truncate">{pickerTitle(props.current)}</span>
           <IconChevronDown
             size={15}
             className={`shrink-0 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
