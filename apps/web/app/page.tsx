@@ -78,6 +78,12 @@ function Studio() {
   const [panel, setPanel] = useState<PanelKind>(null)
   const afterCreateViewRef = useRef<"sky" | "interview">("sky")
   const lastMemIdRef = useRef<string | undefined>(undefined)
+  // Ses kaydı: dökümü bitince metin kutusuna aktarılır (yükleme öncesi girdi kimlikleri)
+  const pendingAudioRef = useRef<{ memId: string; before: Set<string> } | null>(
+    null
+  )
+  // Gönder: sahne kartı hazır olunca görsel kendiliğinden üretilir
+  const autoDraftRef = useRef<string | null>(null)
   const seenImageIdsRef = useRef<Set<string>>(new Set())
   const pendingInterviewRef = useRef(false)
 
@@ -242,6 +248,53 @@ function Studio() {
       )
       syncMemory(updated)
     })
+
+  // Ses dökümü bitince metni kutuya taşı, ses girdisini kaldır (Gönder'de metin olarak eklenir)
+  useEffect(() => {
+    const pending = pendingAudioRef.current
+    if (!mem || !pending || pending.memId !== mem.id) return
+    if (mem.jobs?.girdi?.status === "running") return
+    pendingAudioRef.current = null
+    const fresh = mem.inputs.filter(
+      (i) => i.kind === "audio" && !pending.before.has(i.id)
+    )
+    if (mem.jobs?.girdi?.status === "error" || fresh.length === 0) return
+    const spoken = fresh
+      .map((i) => (i.local_text || i.redacted_text).trim())
+      .filter(Boolean)
+      .join(" ")
+    if (spoken) {
+      setText((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken))
+    }
+    const mid = mem.id
+    void (async () => {
+      let latest: Memory | undefined
+      for (const item of fresh) {
+        latest = await api<Memory>(`/api/memories/${mid}/inputs/${item.id}`, {
+          method: "DELETE",
+        }).catch(() => latest)
+      }
+      if (latest) syncMemory(latest)
+    })()
+  }, [mem, syncMemory])
+
+  useEffect(() => {
+    if (!mem || autoDraftRef.current !== mem.id) return
+    const status = mem.jobs?.kart?.status
+    if (status === "running") return
+    autoDraftRef.current = null
+    if (status === "done" && mem.card) {
+      void act("drafts", {
+        style: "ruya",
+        blur_level: "medium",
+        moment,
+        count: 1,
+        ref_input_ids: selectedRefIds,
+      })
+    }
+    // act her çizimde yeniden tanımlanır; yalnız anı değişimi tetiklesin
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mem])
 
   const uploadVideo = async (file: File) => {
     const fd = new FormData()
@@ -586,6 +639,10 @@ function Studio() {
             syncMemory(updated)
           }}
           onUploadAudio={async (file, speaker, local) => {
+            pendingAudioRef.current = {
+              memId: mem.id,
+              before: new Set(mem.inputs.map((i) => i.id)),
+            }
             const updated = await uploadInterview(mem.id, file, speaker, local)
             syncMemory(updated)
           }}
@@ -610,6 +667,7 @@ function Studio() {
                 const updated = await post<Memory>(
                   `/api/memories/${mem.id}/card`
                 )
+                autoDraftRef.current = mem.id
                 syncMemory(updated)
               })
             } finally {

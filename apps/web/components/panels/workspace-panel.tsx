@@ -23,7 +23,6 @@ import {
 import { PixelAsciiMedia } from "@/components/sky/pixel-ascii-media"
 import {
   media,
-  restore,
   type GenImage,
   type Memory,
   type Person,
@@ -155,7 +154,6 @@ export function WorkspacePanel({
   const [dismissed, setDismissed] = useState<Set<string>>(new Set())
 
   const card = mem.card
-  const tok = mem.tokens ?? {}
   const images = (mem.images ?? []).filter((i) => i.moment === moment)
   const selectedId = mem.selected?.[moment] ?? mem.selected?.[String(moment)]
   const effectivePicked =
@@ -188,7 +186,8 @@ export function WorkspacePanel({
     ([k, j]) => j.status === "error" && !dismissed.has(`${k}:${j.error}`)
   )
 
-  const preparing = sending || job("kart") === "running"
+  const preparing =
+    sending || job("kart") === "running" || job("taslak") === "running"
   const inputBusy = uploading || preparing || job("girdi") === "running"
   const canSend = !inputBusy && (Boolean(text.trim()) || mem.inputs.length > 0)
 
@@ -323,7 +322,11 @@ export function WorkspacePanel({
                     disabled={!canSend}
                   >
                     <IconArrowUp />
-                    {preparing ? "Hazırlanıyor…" : "Gönder"}
+                    {job("taslak") === "running"
+                      ? "Görsel üretiliyor…"
+                      : preparing
+                        ? "Hazırlanıyor…"
+                        : "Gönder"}
                   </Button>
                 </div>
               </form>
@@ -348,33 +351,6 @@ export function WorkspacePanel({
                   />
                 )}
               </div>
-              {mem.inputs.some(
-                (i) =>
-                  (i.kind === "audio" || i.note === "Sesli röportaj") &&
-                  (i.local_text || i.redacted_text)
-              ) && (
-                <div className="flex flex-col gap-1.5 rounded-2xl bg-white/65 px-3.5 py-2.5 text-xs">
-                  <span className="font-medium text-foreground/75">
-                    Kaydedilen konuşmalar
-                  </span>
-                  <ul className="flex flex-col gap-1 text-foreground/90">
-                    {mem.inputs
-                      .filter(
-                        (i) =>
-                          (i.kind === "audio" || i.note === "Sesli röportaj") &&
-                          (i.local_text || i.redacted_text)
-                      )
-                      .map((inp) => (
-                        <li
-                          key={inp.id}
-                          className="rounded-xl bg-white/80 px-2.5 py-1.5 leading-relaxed"
-                        >
-                          {restore(inp.local_text || inp.redacted_text, tok)}
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-              )}
               <input
                 ref={photoPicker}
                 hidden
