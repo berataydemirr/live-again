@@ -29,9 +29,12 @@ from app.schemas.models import (
 def _setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Person, Memory]:
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
+    from tests.conftest import TEST_USER_ID
+
     p = store.save_person(
         Person(
             id="p_bh",
+            owner_id=str(TEST_USER_ID),
             display_name="Ahmet Demir",
             birth_year=1955,
             hometown="Atatürk Cad. No: 5, Kadıköy, İstanbul",
@@ -42,6 +45,7 @@ def _setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Person, Mem
         Memory(
             id="m_bh",
             person_id=p.id,
+            owner_id=str(TEST_USER_ID),
             created_at=store.now(),
             card=MemoryCard(
                 title="Test",

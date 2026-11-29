@@ -84,11 +84,14 @@ def get_person(pid: str) -> Person | None:
     return Person.model_validate_json(f.read_text(encoding="utf-8")) if f.exists() else None
 
 
-def list_persons() -> list[Person]:
-    return [
+def list_persons(owner_id: str | None = None) -> list[Person]:
+    out = [
         Person.model_validate_json(f.read_text(encoding="utf-8"))
         for f in sorted(_dir("persons").glob("*.json"))
     ]
+    if owner_id is not None:
+        out = [p for p in out if p.owner_id == owner_id]
+    return out
 
 
 # ---------- anılar ----------
@@ -110,14 +113,52 @@ def get_memory(mid: str) -> Memory | None:
     return Memory.model_validate_json(f.read_text(encoding="utf-8")) if f.exists() else None
 
 
-def list_memories(person_id: str | None = None) -> list[Memory]:
+def list_memories(person_id: str | None = None, owner_id: str | None = None) -> list[Memory]:
     out = [
         Memory.model_validate_json(f.read_text(encoding="utf-8"))
         for f in _dir("memories").glob("*.json")
     ]
+    if owner_id is not None:
+        out = [m for m in out if m.owner_id == owner_id]
     if person_id:
         out = [m for m in out if m.person_id == person_id]
     return sorted(out, key=lambda m: m.created_at, reverse=True)
+
+
+def claim_legacy_records(owner_id: str) -> int:
+    """Sahipsiz (owner_id=='') eski kişi ve anı kayıtlarını ilk kullanıcıya devreder."""
+    claimed = 0
+    for p in list_persons():
+        if p.owner_id == "":
+            save_person(p.model_copy(update={"owner_id": owner_id}))
+            claimed += 1
+    for m in list_memories():
+        if m.owner_id == "":
+            save_memory(m.model_copy(update={"owner_id": owner_id}))
+            claimed += 1
+    return claimed
+
+
+# ---------- kullanıcılar ----------
+
+
+def user_file(uid: str) -> Path:
+    return _dir("users") / f"{uid}.json"
+
+
+def list_user_files() -> list[Path]:
+    return sorted(_dir("users").glob("*.json"))
+
+
+def write_user_json(uid: str, text: str) -> None:
+    _atomic_write_text(user_file(uid), text)
+    backup.push_sync("users", uid, text)
+
+
+def delete_user_file(uid: str) -> None:
+    f = user_file(uid)
+    if f.exists():
+        f.unlink()
 
 
 @asynccontextmanager

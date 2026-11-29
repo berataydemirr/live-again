@@ -17,6 +17,7 @@ dependencies = [
     "imageio-ffmpeg",
     "boto3",
     "cryptography>=43",
+    "fastapi-users>=15.0",
 ]
 
 [dependency-groups]
@@ -44,6 +45,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["real_auth: run HTTP tests without auth dependency override"]
 
 [tool.pyright]
 typeCheckingMode = "standard"

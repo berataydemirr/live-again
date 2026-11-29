@@ -62,10 +62,13 @@ def _make_wav(path: Path, seconds: float = 1.0) -> None:
 
 @pytest.fixture
 def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Person, Memory]:
+    from tests.conftest import TEST_USER_ID
+
     monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
     p = store.save_person(
         Person(
             id="p_vid",
+            owner_id=str(TEST_USER_ID),
             display_name="Hasan",
             birth_year=1950,
             hometown="İzmir",
@@ -78,6 +81,7 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Person, Memory
         Memory(
             id="m_vid",
             person_id=p.id,
+            owner_id=str(TEST_USER_ID),
             created_at=store.now(),
             card=MemoryCard(
                 title="Kordon",
@@ -331,7 +335,16 @@ def test_video_routes_validation_and_dispatch(
         )
         assert ok_tree.status_code == 200
 
-        m_empty = store.save_memory(Memory(id="m_empty", person_id="p_vid", created_at=store.now()))
+        from tests.conftest import TEST_USER_ID
+
+        m_empty = store.save_memory(
+            Memory(
+                id="m_empty",
+                person_id="p_vid",
+                owner_id=str(TEST_USER_ID),
+                created_at=store.now(),
+            )
+        )
         bad_direct = tc.post(f"/api/memories/{m_empty.id}/videos/direct", json={})
         assert bad_direct.status_code == 400
 

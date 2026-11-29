@@ -20,12 +20,17 @@ from app.schemas.models import (
 
 
 def _setup_sparse(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Person, Memory]:
+    from tests.conftest import TEST_USER_ID
+
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    person = Person(id=store.new_id(), display_name="Ayşe Yılmaz", birth_year=1955)
+    person = Person(
+        id=store.new_id(), owner_id=str(TEST_USER_ID), display_name="Ayşe Yılmaz", birth_year=1955
+    )
     store.save_person(person)
     mem = Memory(
         id=store.new_id(),
         person_id=person.id,
+        owner_id=str(TEST_USER_ID),
         created_at=store.now(),
         card=MemoryCard(
             title="Eski Bir Gün",
@@ -118,8 +123,15 @@ async def test_unsure_skips_without_mutating_card_and_caps_at_max_questions(
 def test_prompt_strength_routes_and_error_handling(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from tests.conftest import TEST_USER_ID
+
     _, mem = _setup_sparse(tmp_path, monkeypatch)
-    no_card = Memory(id=store.new_id(), person_id=mem.person_id, created_at=store.now())
+    no_card = Memory(
+        id=store.new_id(),
+        person_id=mem.person_id,
+        owner_id=str(TEST_USER_ID),
+        created_at=store.now(),
+    )
     store.save_memory(no_card)
 
     client = TestClient(app)

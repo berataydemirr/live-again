@@ -11,6 +11,7 @@ import {
 import {
   IconCloudDownload,
   IconLayoutSidebarRight,
+  IconLogout,
   IconShieldLock,
   IconVolume,
   IconVolumeOff,
@@ -25,6 +26,7 @@ import {
   WorkspacePanel,
   type WorkspaceTab,
 } from "@/components/panels/workspace-panel"
+import { AuthScreen } from "@/components/sky/auth-screen"
 import { Home } from "@/components/sky/home"
 import { Horizon } from "@/components/sky/horizon"
 import { type PieAction } from "@/components/sky/pie-menu"
@@ -33,13 +35,20 @@ import { SkyScene } from "@/components/sky/sky-scene"
 import { DockThreads, type DockThreadTarget } from "@/components/sky/threads"
 import {
   api,
+  type AuthStatus,
+  getAuthStatus,
+  getMe,
+  getToken,
+  logoutAccount,
   type Config,
   media,
   type Memory,
+  onUnauthorized,
   type Person,
   type PersonIn,
   post,
   uploadInterview,
+  type UserRead,
 } from "@/lib/api/client"
 import { frameBounds, framePoint, zoomAt } from "@/lib/sky/camera"
 import { isTypingTarget } from "@/lib/sky/dom"
@@ -50,8 +59,13 @@ import { Button } from "@workspace/ui/components/button"
 
 type ViewMode = "home" | "sky"
 type PanelKind = "new" | "memories" | "transparency" | "workspace" | null
+type AuthState = "loading" | "guest" | "ready"
 
 export default function Page() {
+  const [authState, setAuthState] = useState<AuthState>("loading")
+  const [user, setUser] = useState<UserRead | null>(null)
+  const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null)
+  const [authNotice, setAuthNotice] = useState("")
   const [config, setConfig] = useState<Config>()
   const [persons, setPersons] = useState<Person[]>([])
   const [person, setPerson] = useState<Person>()
@@ -146,13 +160,89 @@ export default function Page() {
     }
   }
 
+  const resetSessionState = useCallback(() => {
+    const audio = ambientAudioRef.current
+    if (audio) {
+      audio.pause()
+      audio.removeAttribute("src")
+      audio.load()
+    }
+    setAmbientPlaying(false)
+    setPersons([])
+    setPerson(undefined)
+    setForm(EMPTY_PERSON)
+    setRelText("")
+    setMemories([])
+    setMem(undefined)
+    setGathered(new Set())
+    setFocusId(null)
+    setView("home")
+    setPanel(null)
+    setError("")
+    if (typeof window !== "undefined") {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith("ses:")) localStorage.removeItem(key)
+      }
+    }
+  }, [])
+
+  const handleLogout = useCallback(
+    async (notice = "") => {
+      await logoutAccount()
+      resetSessionState()
+      setUser(null)
+      setAuthNotice(notice)
+      setAuthState("guest")
+      void getAuthStatus()
+        .then(setAuthStatus)
+        .catch(() => {})
+    },
+    [resetSessionState]
+  )
+
+  useEffect(() => {
+    onUnauthorized(() => {
+      resetSessionState()
+      setUser(null)
+      setAuthNotice("Oturum süresi doldu, lütfen tekrar giriş yapın.")
+      setAuthState("guest")
+      void getAuthStatus()
+        .then(setAuthStatus)
+        .catch(() => {})
+    })
+    return () => onUnauthorized(null)
+  }, [resetSessionState])
+
   useEffect(() => {
     api<Config>("/api/config")
       .then(setConfig)
       .catch(() => setError("API'ye ulaşılamıyor"))
-    api<Person[]>("/api/persons")
-      .then(setPersons)
-      .catch(() => {})
+    let cancelled = false
+    const bootstrapAuth = async () => {
+      try {
+        const status = await getAuthStatus()
+        if (!cancelled) setAuthStatus(status)
+      } catch {
+        // Durum alınamazsa çoklu mod varsayılır.
+      }
+      if (!getToken()) {
+        if (!cancelled) setAuthState("guest")
+        return
+      }
+      try {
+        const me = await getMe()
+        if (!cancelled) {
+          setUser(me)
+          setAuthState("ready")
+        }
+      } catch {
+        if (!cancelled) setAuthState("guest")
+      }
+    }
+    void bootstrapAuth()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const loadMemories = useCallback(async (pid: string) => {
@@ -179,6 +269,23 @@ export default function Page() {
     },
     [loadMemories]
   )
+
+  useEffect(() => {
+    if (authState !== "ready") return
+    let cancelled = false
+    api<Person[]>("/api/persons")
+      .then((list) => {
+        if (cancelled) return
+        setPersons(list)
+        if (list.length === 1 && list[0]) {
+          choosePerson(list[0])
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [authState, choosePerson])
 
   const savePerson = () =>
     run(async () => {
@@ -643,6 +750,29 @@ export default function Page() {
       />
       <SkyBackground camera={view === "sky" ? camera : undefined} />
 
+      {authState === "loading" && (
+        <div className="relative z-10 flex min-h-screen items-center justify-center px-4">
+          <div className="rounded-full border border-white/60 bg-white/75 px-5 py-2.5 text-xs text-foreground/80 shadow-sm backdrop-blur-md">
+            Gökyüzü hazırlanıyor…
+          </div>
+        </div>
+      )}
+
+      {authState === "guest" && (
+        <AuthScreen
+          status={authStatus}
+          notice={authNotice}
+          onAuthenticated={(u) => {
+            setUser(u)
+            setAuthNotice("")
+            setAuthState("ready")
+          }}
+        />
+      )}
+
+      {authState === "ready" && (
+        <>
+
       {/* Hata bildirimi */}
       {error && (
         <div
@@ -742,6 +872,16 @@ export default function Page() {
               <IconLayoutSidebarRight className="mr-1 size-3.5" />
               Çalışma alanı
             </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="rounded-full text-xs"
+              onClick={() => void handleLogout()}
+              title="Çıkış yap"
+              aria-label="Çıkış yap"
+            >
+              <IconLogout className="size-3.5" />
+            </Button>
           </div>
         </header>
       )}
@@ -751,6 +891,8 @@ export default function Page() {
         <Home
           heroRef={heroRef}
           hasSky={memories.some((m) => !gathered.has(m.id)) && !!mem}
+          userLabel={user?.display_name || user?.email}
+          onLogout={() => void handleLogout()}
           onAction={handlePieAction}
           onEnterSky={() => {
             setView("sky")
@@ -995,6 +1137,8 @@ export default function Page() {
             </button>
           </div>
         </div>
+      )}
+        </>
       )}
     </main>
   )

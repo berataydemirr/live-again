@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     r2_bucket: str = ""
     r2_public_base: str = ""
 
+    # Kimlik doğrulama (tembel okunur; boşsa yerelde kalıcı gizli anahtar üretilir).
+    auth_secret: str = ""
+    auth_token_ttl_seconds: int = 60 * 60 * 24 * 7
+
     @property
     def cors_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

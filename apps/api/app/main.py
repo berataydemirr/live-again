@@ -7,8 +7,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app.api.auth_routes import auth_status_router
 from app.api.routes import router
 from app.core import backup, store
+from app.core.auth import UserCreate, UserRead, UserUpdate, auth_backend, fastapi_users
 from app.core.config import get_settings
 from app.schemas.models import Job
 
@@ -44,6 +46,16 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware, allow_origins=settings.cors_list, allow_methods=["*"], allow_headers=["*"]
+)
+app.include_router(auth_status_router)
+app.include_router(
+    fastapi_users.get_auth_router(auth_backend), prefix="/api/auth/jwt", tags=["auth"]
+)
+app.include_router(
+    fastapi_users.get_register_router(UserRead, UserCreate), prefix="/api/auth", tags=["auth"]
+)
+app.include_router(
+    fastapi_users.get_users_router(UserRead, UserUpdate), prefix="/api/users", tags=["users"]
 )
 app.include_router(router)
 

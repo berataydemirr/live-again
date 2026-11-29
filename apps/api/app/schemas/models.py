@@ -50,6 +50,7 @@ class PersonIn(BaseModel):
 
 class Person(PersonIn):
     id: str
+    owner_id: str = ""
 
 
 # ---------- Anı ----------
@@ -249,6 +250,7 @@ class Job(BaseModel):
 class Memory(BaseModel):
     id: str
     person_id: str
+    owner_id: str = ""
     title: str = "Yeni anı"
     created_at: str
     style: Style = "ruya"
@@ -427,3 +429,10 @@ class PromptStrengthResponse(BaseModel):
 class PromptAnswerRequest(BaseModel):
     question_key: str
     option_id: str
+
+
+class AuthStatus(BaseModel):
+    mode: Literal["setup", "single", "multi"]
+    user_count: int
+    single_user_email: str | None = None
+    single_user_display_name: str | None = None

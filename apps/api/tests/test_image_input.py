@@ -31,10 +31,13 @@ def _make_image_bytes(fmt: str = "JPEG", size: tuple[int, int] = (120, 80)) -> b
 
 @pytest.fixture
 def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Person, Memory]:
+    from tests.conftest import TEST_USER_ID
+
     monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
     p = store.save_person(
         Person(
             id="p1",
+            owner_id=str(TEST_USER_ID),
             display_name="Ahmet",
             birth_year=1950,
             hometown="İzmir",
@@ -43,7 +46,9 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Person, Memory
             consent=Consent(audio=False, likeness=False, research=False),
         )
     )
-    m = store.save_memory(Memory(id="m1", person_id=p.id, created_at=store.now()))
+    m = store.save_memory(
+        Memory(id="m1", person_id=p.id, owner_id=str(TEST_USER_ID), created_at=store.now())
+    )
     return p, m
 
 

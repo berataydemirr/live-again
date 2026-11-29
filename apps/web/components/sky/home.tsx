@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { IconLogout } from "@tabler/icons-react"
 
 import { PieMenu, type PieAction } from "@/components/sky/pie-menu"
 import { Button } from "@workspace/ui/components/button"
@@ -8,11 +9,15 @@ import { Button } from "@workspace/ui/components/button"
 export function Home({
   heroRef,
   hasSky,
+  userLabel,
+  onLogout,
   onAction,
   onEnterSky,
 }: {
   heroRef: React.RefObject<HTMLDivElement | null>
   hasSky: boolean
+  userLabel?: string
+  onLogout?: () => void
   onAction: (action: PieAction) => void
   onEnterSky: () => void
 }) {
@@ -35,6 +40,24 @@ export function Home({
 
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-between px-4 pt-8 pb-36">
+      {userLabel && onLogout && (
+        <div className="fixed top-4 right-4 z-20 flex items-center gap-2 rounded-full bg-white/75 px-3 py-1.5 text-xs shadow-xs backdrop-blur-md">
+          <span className="max-w-36 truncate font-medium text-foreground/85">
+            {userLabel}
+          </span>
+          <button
+            type="button"
+            onClick={onLogout}
+            title="Çıkış yap"
+            aria-label="Çıkış yap"
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-muted-foreground transition hover:bg-white/80 hover:text-foreground"
+          >
+            <IconLogout className="size-3.5" />
+            <span>Çıkış</span>
+          </button>
+        </div>
+      )}
+
       <header className="relative z-10 flex max-w-xl flex-col items-center text-center">
         <h1 className="font-heading text-4xl tracking-tight text-foreground md:text-5xl">
           Live Again

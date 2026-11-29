@@ -12,9 +12,20 @@ from app.schemas.models import Consent, Memory, Person
 
 @pytest.fixture
 def interview(tmp_path, monkeypatch):
+    from tests.conftest import TEST_USER_ID
+
     monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
-    p = store.save_person(Person(id="p", display_name="Deniz", consent=Consent(audio=False)))
-    store.save_memory(Memory(id="m", person_id=p.id, created_at=store.now()))
+    p = store.save_person(
+        Person(
+            id="p",
+            owner_id=str(TEST_USER_ID),
+            display_name="Deniz",
+            consent=Consent(audio=False),
+        )
+    )
+    store.save_memory(
+        Memory(id="m", person_id=p.id, owner_id=str(TEST_USER_ID), created_at=store.now())
+    )
     audio = tmp_path / "test.wav"
     with wave.open(str(audio), "wb") as f:
         f.setparams((2, 2, 44100, 0, "NONE", ""))

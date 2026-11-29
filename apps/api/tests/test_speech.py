@@ -7,31 +7,41 @@ from fastapi import FastAPI
 
 from app.api.routes import router
 from app.core import store
+from app.core.auth import current_active_user
 from app.core.config import get_settings
 from app.integrations.fal import client
 from app.integrations.fal.registry import TTS
 from app.pipeline import film
 from app.schemas.models import GenVideo, Memory, MemoryCard, Person, VoiceClip
-from tests.conftest import patch_fal
+from tests.conftest import TEST_USER, TEST_USER_ID, patch_fal
 
 
 @pytest.fixture
 def memory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Memory:
     monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
-    person = store.save_person(Person(id=store.new_id(), display_name="Ece"))
+    person = store.save_person(
+        Person(id=store.new_id(), owner_id=str(TEST_USER_ID), display_name="Ece")
+    )
     card = MemoryCard(
         title="Vapur",
         narration="Ece martıları izledi.",
         follow_up_questions=["Ece kimi gördü?", "Ortam nasıldı?"],
     )
     return store.save_memory(
-        Memory(id=store.new_id(), person_id=person.id, created_at=store.now(), card=card)
+        Memory(
+            id=store.new_id(),
+            person_id=person.id,
+            owner_id=str(TEST_USER_ID),
+            created_at=store.now(),
+            card=card,
+        )
     )
 
 
 @pytest.fixture
 async def api():
     app = FastAPI()
+    app.dependency_overrides[current_active_user] = lambda: TEST_USER
     app.include_router(router)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"

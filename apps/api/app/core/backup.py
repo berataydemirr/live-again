@@ -19,7 +19,7 @@ from app.core.config import get_settings
 
 log = logging.getLogger("live-again")
 PREFIX = "records"
-KINDS = ("persons", "memories")
+KINDS = ("users", "persons", "memories")
 _pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="kayit-yedegi")
 
 
@@ -63,6 +63,12 @@ def push(kind: str, rid: str, text: str) -> None:
     """Kaydı arka planda (sırayla) R2'ye yazar. Çağıranı bekletmez."""
     if enabled():
         _pool.submit(_put, kind, rid, text)
+
+
+def push_sync(kind: str, rid: str, text: str) -> None:
+    """Kaydı eşzamanlı olarak R2'ye yazar (kayıt/parola gibi kritik anlar için)."""
+    if enabled():
+        _put(kind, rid, text)
 
 
 def restore(data_dir: Path) -> int:

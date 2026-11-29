@@ -38,7 +38,7 @@ export function MemoriesPanel({
       onClose={onClose}
     >
       <div className="flex flex-col gap-4">
-        {persons.length > 0 && (
+        {persons.length > 1 && (
           <div className="flex flex-wrap gap-1.5">
             {persons.map((p) => (
               <Button

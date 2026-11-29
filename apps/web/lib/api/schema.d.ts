@@ -4,6 +4,111 @@
  */
 
 export interface paths {
+  "/api/auth/status": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Auth Status */
+    get: operations["auth_status_api_auth_status_get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/auth/jwt/login": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Auth:Jwt.Login */
+    post: operations["auth_jwt_login_api_auth_jwt_login_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/auth/jwt/logout": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Auth:Jwt.Logout */
+    post: operations["auth_jwt_logout_api_auth_jwt_logout_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/auth/register": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Register:Register */
+    post: operations["register_register_api_auth_register_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/users/me": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Users:Current User */
+    get: operations["users_current_user_api_users_me_get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /** Users:Patch Current User */
+    patch: operations["users_patch_current_user_api_users_me_patch"]
+    trace?: never
+  }
+  "/api/users/{id}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Users:User */
+    get: operations["users_user_api_users__id__get"]
+    put?: never
+    post?: never
+    /** Users:Delete User */
+    delete: operations["users_delete_user_api_users__id__delete"]
+    options?: never
+    head?: never
+    /** Users:Patch User */
+    patch: operations["users_patch_user_api_users__id__patch"]
+    trace?: never
+  }
   "/api/config": {
     parameters: {
       query?: never
@@ -556,6 +661,27 @@ export interface components {
        */
       duration_mode: "short" | "story30"
     }
+    /** AuthStatus */
+    AuthStatus: {
+      /**
+       * Mode
+       * @enum {string}
+       */
+      mode: "setup" | "single" | "multi"
+      /** User Count */
+      user_count: number
+      /** Single User Email */
+      single_user_email?: string | null
+      /** Single User Display Name */
+      single_user_display_name?: string | null
+    }
+    /** BearerResponse */
+    BearerResponse: {
+      /** Access Token */
+      access_token: string
+      /** Token Type */
+      token_type: string
+    }
     /** Body_add_file_api_memories__mid__inputs_file_post */
     Body_add_file_api_memories__mid__inputs_file_post: {
       /** Kind */
@@ -597,6 +723,30 @@ export interface components {
        * @enum {string}
        */
       image_role: "atmosphere" | "place" | "person" | "object"
+    }
+    /** Body_auth_jwt_login_api_auth_jwt_login_post */
+    Body_auth_jwt_login_api_auth_jwt_login_post: {
+      /** Grant Type */
+      grant_type?: string | null
+      /** Username */
+      username: string
+      /**
+       * Password
+       * Format: password
+       */
+      password: string
+      /**
+       * Scope
+       * @default
+       */
+      scope: string
+      /** Client Id */
+      client_id?: string | null
+      /**
+       * Client Secret
+       * Format: password
+       */
+      client_secret?: string | null
     }
     /** Body_upload_chunk_api_memories__mid__uploads__upload__post */
     Body_upload_chunk_api_memories__mid__uploads__upload__post: {
@@ -735,6 +885,15 @@ export interface components {
        * @default 0
        */
       cost_usd: number
+    }
+    /** ErrorModel */
+    ErrorModel: {
+      /** Detail */
+      detail:
+        | string
+        | {
+            [key: string]: string
+          }
     }
     /** Film */
     Film: {
@@ -967,6 +1126,11 @@ export interface components {
       id: string
       /** Person Id */
       person_id: string
+      /**
+       * Owner Id
+       * @default
+       */
+      owner_id: string
       /**
        * Title
        * @default Yeni anı
@@ -1347,6 +1511,11 @@ export interface components {
       consent: components["schemas"]["Consent"]
       /** Id */
       id: string
+      /**
+       * Owner Id
+       * @default
+       */
+      owner_id: string
     }
     /** PersonIn */
     PersonIn: {
@@ -1626,6 +1795,84 @@ export interface components {
        */
       children: components["schemas"]["TreeNode"][]
     }
+    /** UserCreate */
+    UserCreate: {
+      /**
+       * Email
+       * Format: email
+       */
+      email: string
+      /** Password */
+      password: string
+      /**
+       * Is Active
+       * @default true
+       */
+      is_active: boolean | null
+      /**
+       * Is Superuser
+       * @default false
+       */
+      is_superuser: boolean | null
+      /**
+       * Is Verified
+       * @default false
+       */
+      is_verified: boolean | null
+      /**
+       * Display Name
+       * @default
+       */
+      display_name: string
+    }
+    /** UserRead */
+    UserRead: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /**
+       * Email
+       * Format: email
+       */
+      email: string
+      /**
+       * Is Active
+       * @default true
+       */
+      is_active: boolean
+      /**
+       * Is Superuser
+       * @default false
+       */
+      is_superuser: boolean
+      /**
+       * Is Verified
+       * @default false
+       */
+      is_verified: boolean
+      /**
+       * Display Name
+       * @default
+       */
+      display_name: string
+    }
+    /** UserUpdate */
+    UserUpdate: {
+      /** Password */
+      password?: string | null
+      /** Email */
+      email?: string | null
+      /** Is Active */
+      is_active?: boolean | null
+      /** Is Superuser */
+      is_superuser?: boolean | null
+      /** Is Verified */
+      is_verified?: boolean | null
+      /** Display Name */
+      display_name?: string | null
+    }
     /** ValidationError */
     ValidationError: {
       /** Location */
@@ -1658,6 +1905,386 @@ export interface components {
 }
 export type $defs = Record<string, never>
 export interface operations {
+  auth_status_api_auth_status_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AuthStatus"]
+        }
+      }
+    }
+  }
+  auth_jwt_login_api_auth_jwt_login_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/x-www-form-urlencoded": components["schemas"]["Body_auth_jwt_login_api_auth_jwt_login_post"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          /**
+           * @example {
+           *       "access_token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjoiOTIyMWZmYzktNjQwZi00MzcyLTg2ZDMtY2U2NDJjYmE1NjAzIiwiYXVkIjoiZmFzdGFwaS11c2VyczphdXRoIiwiZXhwIjoxNTcxNTA0MTkzfQ.M10bjOe45I5Ncu_uXvOmVV8QxnL-nZfcH96U90JaocI",
+           *       "token_type": "bearer"
+           *     }
+           */
+          "application/json": components["schemas"]["BearerResponse"]
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorModel"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  auth_jwt_logout_api_auth_jwt_logout_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": unknown
+        }
+      }
+      /** @description Missing token or inactive user. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+    }
+  }
+  register_register_api_auth_register_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UserCreate"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["UserRead"]
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorModel"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  users_current_user_api_users_me_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["UserRead"]
+        }
+      }
+      /** @description Missing token or inactive user. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+    }
+  }
+  users_patch_current_user_api_users_me_patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UserUpdate"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["UserRead"]
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorModel"]
+        }
+      }
+      /** @description Missing token or inactive user. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  users_user_api_users__id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["UserRead"]
+        }
+      }
+      /** @description Missing token or inactive user. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Not a superuser. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description The user does not exist. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  users_delete_user_api_users__id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Missing token or inactive user. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Not a superuser. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description The user does not exist. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  users_patch_user_api_users__id__patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UserUpdate"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["UserRead"]
+        }
+      }
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorModel"]
+        }
+      }
+      /** @description Missing token or inactive user. */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Not a superuser. */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description The user does not exist. */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
   config_api_config_get: {
     parameters: {
       query?: never

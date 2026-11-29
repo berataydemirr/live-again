@@ -1,13 +1,39 @@
 """Ortak test yardımcıları."""
 
-from collections.abc import Awaitable, Callable
+import uuid
+from collections.abc import Awaitable, Callable, Iterator
 from typing import Any
 
 import pytest
 
+from app.core.auth import UserDoc, current_active_user
 from app.integrations.fal import client
+from app.main import app
 
 FalFake = Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
+
+TEST_USER_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")
+TEST_USER = UserDoc(
+    id=TEST_USER_ID,
+    email="test@example.com",
+    hashed_password="x",
+    is_active=True,
+    is_verified=True,
+    display_name="Test Kullanıcı",
+)
+
+
+@pytest.fixture(autouse=True)
+def _override_auth(request: pytest.FixtureRequest) -> Iterator[None]:
+    """real_auth işaretli olmayan testlerde varsayılan test kullanıcısını bağlar."""
+    if request.node.get_closest_marker("real_auth"):
+        yield
+        return
+    app.dependency_overrides[current_active_user] = lambda: TEST_USER
+    try:
+        yield
+    finally:
+        app.dependency_overrides.pop(current_active_user, None)
 
 
 class _Handle:
