@@ -36,6 +36,9 @@ export interface EdgeDistortionGalleryProps {
   showSyntheticBadge?: boolean
   /** Optional message shown when images array is explicitly empty */
   emptyMessage?: string
+  /** Görsellerin arasına "+" düzenleme kartı ekler; tıklanınca onEditClick çağrılır */
+  editCardLabel?: string
+  onEditClick?: () => void
   className?: string
 }
 
@@ -105,6 +108,48 @@ function createRoundedAlphaMask(
   return new THREE.CanvasTexture(canvas)
 }
 
+const EDIT_CARD = "__edit__"
+
+/** "+" işaretli düzenleme kartı dokusu (görsellerle aynı oranda, yumuşak renk). */
+function createEditCardTexture(label: string): THREE.CanvasTexture {
+  const w = 600
+  const h = 750
+  const canvas = document.createElement("canvas")
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext("2d")!
+  const grad = ctx.createLinearGradient(0, 0, w, h)
+  grad.addColorStop(0, "#fbf8ff")
+  grad.addColorStop(1, "#ece4f7")
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, w, h)
+  ctx.strokeStyle = "rgba(43, 45, 99, 0.25)"
+  ctx.lineWidth = 6
+  ctx.setLineDash([22, 16])
+  ctx.strokeRect(36, 36, w - 72, h - 72)
+  ctx.setLineDash([])
+  ctx.fillStyle = "#2b2d63"
+  ctx.beginPath()
+  ctx.arc(w / 2, h / 2 - 50, 110, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = "#ffffff"
+  ctx.lineWidth = 22
+  ctx.lineCap = "round"
+  ctx.beginPath()
+  ctx.moveTo(w / 2 - 52, h / 2 - 50)
+  ctx.lineTo(w / 2 + 52, h / 2 - 50)
+  ctx.moveTo(w / 2, h / 2 - 102)
+  ctx.lineTo(w / 2, h / 2 + 2)
+  ctx.stroke()
+  ctx.fillStyle = "#2b2d63"
+  ctx.font = "600 52px Inter, system-ui, sans-serif"
+  ctx.textAlign = "center"
+  ctx.fillText(label, w / 2, h / 2 + 150)
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
 export default function EdgeDistortionGallery({
   images = DEFAULT_IMAGES,
   corsProxy = "",
@@ -114,15 +159,20 @@ export default function EdgeDistortionGallery({
   onCardClick,
   showSyntheticBadge = false,
   emptyMessage,
+  editCardLabel = "Düzenle",
+  onEditClick,
   className,
 }: EdgeDistortionGalleryProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const rafRef = useRef<number | null>(null)
   const onCardClickRef = useRef(onCardClick)
+  const onEditClickRef = useRef(onEditClick)
+  const hasEditCard = Boolean(onEditClick)
 
   useEffect(() => {
     onCardClickRef.current = onCardClick
-  }, [onCardClick])
+    onEditClickRef.current = onEditClick
+  }, [onCardClick, onEditClick])
 
   const driftXProp = drift[0]
   const driftYProp = drift[1]
@@ -162,11 +212,34 @@ export default function EdgeDistortionGallery({
     const cardGeometry = new THREE.PlaneGeometry(600, 750)
     const cards: THREE.Mesh[] = []
 
-    if (images.length > 0) {
+    // Düzenleme kartı görsel dizisinin sonuna eklenir; ızgara döngüsel dolduğu için
+    // kartların arasında düzenli aralıklarla görünür.
+    const slots = hasEditCard ? [...images, EDIT_CARD] : images
+    const editTexture = hasEditCard
+      ? createEditCardTexture(editCardLabel)
+      : null
+
+    if (slots.length > 0) {
       for (let i = 0; i < gridSize; i++) {
         for (let j = 0; j < gridSize; j++) {
-          const idx = (i * gridSize + j) % images.length
-          const rawSrc = images[idx]!
+          const idx = (i * gridSize + j) % slots.length
+          const rawSrc = slots[idx]!
+          if (rawSrc === EDIT_CARD && editTexture) {
+            const editMaterial = new THREE.MeshBasicMaterial({
+              alphaMap,
+              transparent: true,
+              alphaTest: 0.1,
+              map: editTexture,
+            })
+            const editCard = new THREE.Mesh(cardGeometry, editMaterial)
+            editCard.userData = { index: -1, src: EDIT_CARD }
+            const c = (gridSize - 1) / 2
+            editCard.position.x = (i - c) * 800
+            editCard.position.y = (j - c) * -950
+            scene.add(editCard)
+            cards.push(editCard)
+            continue
+          }
           const resolvedUrl = resolveTextureUrl(rawSrc, corsProxy)
 
           const material = new THREE.MeshBasicMaterial({
@@ -219,8 +292,15 @@ export default function EdgeDistortionGallery({
     const pickCard = (clientX: number, clientY: number) => {
       const rect = mount.getBoundingClientRect()
       if (!rect.width || !rect.height) return null
-      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1
-      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1
+      const px = ((clientX - rect.left) / rect.width) * 2 - 1
+      const py = -((clientY - rect.top) / rect.height) * 2 + 1
+      // Ekrandaki nokta, kenar kırılması shader'ında sahnenin başka bir noktasını gösterir;
+      // tıklama da aynı dönüşümle doğru karta denk gelir.
+      const r = Math.max(Math.abs(px), Math.abs(py))
+      const t = Math.min(1, Math.max(0, (r - 0.75) / 0.3))
+      const k = 0.3 * t * t * (3 - 2 * t)
+      const scale = 1 / (1 + k * r * r)
+      pointerNdc.set(px * scale, py * scale)
       raycaster.setFromCamera(pointerNdc, camera)
       const hits = raycaster.intersectObjects(cards, false)
       return hits[0]?.object ?? null
@@ -261,7 +341,8 @@ export default function EdgeDistortionGallery({
         const hit = pickCard(x, y)
         if (hit) {
           const { index, src } = hit.userData as { index: number; src: string }
-          onCardClickRef.current(index, src)
+          if (src === EDIT_CARD) onEditClickRef.current?.()
+          else onCardClickRef.current(index, src)
         }
       }
     }
@@ -355,12 +436,22 @@ export default function EdgeDistortionGallery({
       distortionPass.material.dispose()
       composer.renderTarget1.dispose()
       composer.renderTarget2.dispose()
+      editTexture?.dispose()
       renderer.dispose()
       if (renderer.domElement.parentNode) {
         renderer.domElement.parentNode.removeChild(renderer.domElement)
       }
     }
-  }, [images, corsProxy, bg, gridSize, driftXProp, driftYProp])
+  }, [
+    images,
+    corsProxy,
+    bg,
+    gridSize,
+    driftXProp,
+    driftYProp,
+    hasEditCard,
+    editCardLabel,
+  ])
 
   return (
     <div className={cn("fixed inset-0 overflow-hidden", className)}>

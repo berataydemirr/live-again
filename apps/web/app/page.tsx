@@ -245,7 +245,7 @@ function Studio() {
       if (isTypingTarget(e.target)) return
       if (e.key !== "Escape") return
       if (previewSrc) setPreviewSrc(null)
-      else if (panel === "new" || panel === "memories") setPanel(null)
+      else if (panel) setPanel(null)
       else {
         setView("home")
         setPanel(null)
@@ -512,7 +512,14 @@ function Studio() {
           images={activeMemoryImages.map((item) => item.src)}
           bg="#f7f4fb"
           showSyntheticBadge={(mem?.images.length ?? 0) > 0}
-          emptyMessage="Bu anıda henüz görsel yok · Sağdaki panelden ekleyip görsel üretin"
+          emptyMessage="Bu anıda henüz görsel yok · + kartına tıklayıp başlayın"
+          editCardLabel={(mem?.images.length ?? 0) > 0 ? "Düzenle" : "Başla"}
+          onEditClick={() => {
+            setWorkspaceTab(
+              (mem?.images.length ?? 0) > 0 ? "gorseller" : "ekle"
+            )
+            setPanel("workspace")
+          }}
           onCardClick={(idx, src) => {
             const target = activeMemoryImages[idx]
             if (target) {
@@ -566,7 +573,7 @@ function Studio() {
         />
       )}
 
-      {view === "sky" && mem && panel !== "new" && panel !== "memories" && (
+      {view === "sky" && mem && panel === "workspace" && (
         <WorkspacePanel
           mem={mem}
           person={person}
@@ -674,10 +681,7 @@ function Studio() {
           onMakeFilm={() => act("film")}
           onPreviewImage={setPreviewSrc}
           onRefresh={() => void run(() => refresh(mem.id))}
-          onClose={() => {
-            setView("home")
-            setPanel(null)
-          }}
+          onClose={() => setPanel(null)}
         />
       )}
 
