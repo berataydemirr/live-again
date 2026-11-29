@@ -25,6 +25,8 @@ _cascades = [
 
 def _yunet_faces(image: np.ndarray, model: Path) -> list[tuple[int, int, int, int]]:
     height, width = image.shape[:2]
+    if min(height, width) < 16:  # yüz içeremeyecek kadar ince/küçük
+        return []
     detector = cv2.FaceDetectorYN.create(str(model), "", (width, height), 0.65)
     boxes: list[tuple[int, int, int, int]] = []
     scores = []
@@ -35,6 +37,9 @@ def _yunet_faces(image: np.ndarray, model: Path) -> list[tuple[int, int, int, in
         _, faces = detector.detect(frame)
         if faces is not None:
             for face in faces:
+                # Aşırı en-boy oranlı görsellerde model sonsuz/NaN kutu döndürebiliyor
+                if not np.all(np.isfinite(face[:4])):
+                    continue
                 x, y, w, h = face[:4] / scale
                 boxes.append((int(x), int(y), int(np.ceil(w)), int(np.ceil(h))))
                 scores.append(float(face[-1]))

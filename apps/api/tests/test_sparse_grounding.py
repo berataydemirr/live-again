@@ -165,7 +165,8 @@ async def test_inspect_commons_visuals_accepts_period_match_and_drops_modern(
         ),
     )
     facts = await memory._inspect_commons_visuals("m1", sources, card, "Kadıköy, İstanbul", None)
-    assert "Tiled Ottoman-revival pier facade" in facts
+    # Yerel NER kuruluysa "Ottoman" isim sanılıp maskelenebilir; görsel bilgi yine aktarılır
+    assert "pier facade" in facts and "steam ferry" in facts
 
     monkeypatch.setattr(
         memory,
