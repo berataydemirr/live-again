@@ -57,7 +57,9 @@ export function MemoriesPanel({
         {!person ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl bg-white/50 p-6 text-center">
             <p className="text-sm text-muted-foreground">
-              Henüz kayıtlı kişi yok.
+              {persons.length > 0
+                ? "Anılarını görmek için yukarıdan bir kişi seçin."
+                : "Henüz kayıtlı kişi yok."}
             </p>
             <Button size="sm" className="rounded-full" onClick={onNewMemory}>
               <IconPlus className="mr-1 size-4" />
