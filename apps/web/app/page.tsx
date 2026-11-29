@@ -78,6 +78,7 @@ function Studio() {
   const [panel, setPanel] = useState<PanelKind>(null)
   const lastMemIdRef = useRef<string | undefined>(undefined)
   const seenImageIdsRef = useRef<Set<string>>(new Set())
+  const pendingInterviewRef = useRef(false)
 
   const syncMemory = useCallback((updated: Memory) => {
     setMem((current) =>
@@ -283,19 +284,36 @@ function Studio() {
     ? mem?.ambient_sounds?.find((sound) => sound.id === previewImage.ambient_id)
     : undefined
 
-  // Sesli röportaj açık anı üzerinde yürür; anı yoksa önce anı oluşturma paneli açılır
+  // Sesli röportaj açık anı üzerinde yürür; kişi varsa otomatik yeni anı açar, yoksa kişi ekletir
   const openVoiceInterview = () => {
     const target = mem ?? memories[0]
-    if (!target) {
-      setError("Sesli röportaj için önce bir anı oluşturun.")
-      setPanel("new")
+    if (target) {
+      if (!mem || mem.id !== target.id) setMem(target)
+      setMoment(0)
+      setPicked(undefined)
+      setPanel(null)
+      setView("interview")
       return
     }
-    if (!mem || mem.id !== target.id) setMem(target)
-    setMoment(0)
-    setPicked(undefined)
-    setPanel(null)
-    setView("interview")
+    const targetPerson = person ?? persons[0]
+    if (targetPerson) {
+      void run(async () => {
+        if (!person || person.id !== targetPerson.id) setPerson(targetPerson)
+        const created = await post<Memory>("/api/memories", {
+          person_id: targetPerson.id,
+          title: "Sesli anı",
+        })
+        setMemories((prev) => [created, ...prev])
+        setMem(created)
+        setMoment(0)
+        setPicked(undefined)
+        setPanel(null)
+        setView("interview")
+      })
+      return
+    }
+    pendingInterviewRef.current = true
+    setPanel("new")
   }
 
   return (
@@ -398,6 +416,12 @@ function Studio() {
             <VoiceInterview
               mem={mem}
               person={person}
+              onPersonChange={(next) => {
+                setPerson(next)
+                setPersons((prev) =>
+                  prev.map((p) => (p.id === next.id ? next : p))
+                )
+              }}
               onMemoryChange={(next) => {
                 setMem(next)
                 setMemories((prev) =>
@@ -451,10 +475,22 @@ function Studio() {
                 ...(title ? { title } : {}),
               })
               await loadMemories(person!.id)
-              openMemoryInSky(created)
+              if (pendingInterviewRef.current) {
+                pendingInterviewRef.current = false
+                setMem(created)
+                setMoment(0)
+                setPicked(undefined)
+                setPanel(null)
+                setView("interview")
+              } else {
+                openMemoryInSky(created)
+              }
             })
           }
-          onClose={() => setPanel(null)}
+          onClose={() => {
+            pendingInterviewRef.current = false
+            setPanel(null)
+          }}
         />
       )}
 

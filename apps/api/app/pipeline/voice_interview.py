@@ -46,7 +46,8 @@ DECISION_SYSTEM = (
     "Sesli anı röportajı yöneticisisin. Kullanıcının son görsele verdiği tepkiyi analiz edip "
     "sonraki adımı belirlersin: 'yes_done' (görsel tamam ve onaylandı), 'yes_refine' "
     "(temel doğru ama ekleme/düzeltme istendi), 'no_retry' (görsel yanlış, yeniden ya da son "
-    "onaylı kareden farklı üretilmeli), 'clarify' (niyet belirsiz, nazikçe sor). "
+    "onaylı kareden farklı üretilmeli), 'clarify' (niyet belirsiz ya da kullanıcı sadece soru "
+    "sorup sohbet ediyor, yeni görsel üretmeden sesli yanıtla sor/yanıtla). "
     "Sadece geçerli JSON döndür."
 )
 
@@ -116,6 +117,28 @@ async def _safe_tts(memory_id: str, text: str, person: Person, purpose: str) -> 
     except Exception as exc:
         log.warning("Röportaj TTS hatası (%s): %s", memory_id, exc)
         return None
+
+
+async def _silent_retry_response(
+    memory_id: str, m: Memory, person: Person | None
+) -> InterviewReplyResponse:
+    retry_text = "Sesini tam duyamadım, biraz daha net tekrar söyler misin?"
+    clip = await _safe_tts(
+        memory_id, retry_text, _person_for_speech(m, person), "Röportaj ses tekrarı"
+    )
+    async with store.mutate(memory_id) as mm:
+        mm.interview.active = True
+        turn = InterviewTurn(
+            id=store.new_id(),
+            role="ai",
+            text=retry_text,
+            verdict="clarify",
+            attempt_id=mm.interview.current_attempt_id,
+            audio_url=clip.url if clip else "",
+            duration_ms=clip.duration_ms if clip else 0,
+        )
+        mm.interview.turns.append(turn)
+    return InterviewReplyResponse(memory=mm, reply_turn=turn, job_started=False)
 
 
 async def transcribe_short_turn(
@@ -344,13 +367,25 @@ async def start_session(
     if job is not None and job.status == "running":
         raise RuntimeError("Röportaj görseli zaten hazırlanıyor.")
 
+    had_prior_inputs = any(i.redacted_text.strip() and i.speaker != "facilitator" for i in m.inputs)
+    had_prior_user_turns = any(t.role == "user" for t in m.interview.turns)
+
     if audio_bytes:
-        raw_text = await transcribe_short_turn(memory_id, audio_bytes, filename, person, audio_mode)
+        try:
+            raw_text = await transcribe_short_turn(
+                memory_id, audio_bytes, filename, person, audio_mode
+            )
+        except ValueError as exc:
+            if "konuşma algılanmadı" in str(exc).lower():
+                return await _silent_retry_response(memory_id, m, person)
+            raise
     else:
         raw_text = text.strip()
 
+    redacted_input = ""
     if raw_text:
         r = redact(raw_text, person)
+        redacted_input = r.text
         async with store.mutate(memory_id) as mm:
             mm.inputs.append(
                 MemoryInput(
@@ -388,6 +423,42 @@ async def start_session(
                 mm.interview.turns.append(turn)
             else:
                 turn = mm.interview.turns[-1]
+        return InterviewReplyResponse(memory=mm, reply_turn=turn, job_started=False)
+
+    if (
+        m.card is None
+        and not had_prior_inputs
+        and not had_prior_user_turns
+        and redacted_input
+        and len(redacted_input.split()) < 5
+    ):
+        followup = (
+            "Harika, hangi anıyı canlandıralım? Nerede, ne zaman geçtiğini ve aklında kalan "
+            "birkaç detayı anlatır mısın?"
+        )
+        clip = await _safe_tts(
+            memory_id, followup, _person_for_speech(m, person), "Röportaj ilk soru"
+        )
+        async with store.mutate(memory_id) as mm:
+            mm.interview.active = True
+            mm.interview.completed = False
+            mm.interview.turns.append(
+                InterviewTurn(
+                    id=store.new_id(),
+                    role="user",
+                    text=redacted_input,
+                    verdict="start",
+                )
+            )
+            turn = InterviewTurn(
+                id=store.new_id(),
+                role="ai",
+                text=followup,
+                verdict="ask",
+                audio_url=clip.url if clip else "",
+                duration_ms=clip.duration_ms if clip else 0,
+            )
+            mm.interview.turns.append(turn)
         return InterviewReplyResponse(memory=mm, reply_turn=turn, job_started=False)
 
     if m.card is None:
@@ -514,7 +585,14 @@ async def handle_reply(
         raise ValueError("Röportaj deneme sınırına ulaşıldı.")
 
     if audio_bytes:
-        raw_text = await transcribe_short_turn(memory_id, audio_bytes, filename, person, audio_mode)
+        try:
+            raw_text = await transcribe_short_turn(
+                memory_id, audio_bytes, filename, person, audio_mode
+            )
+        except ValueError as exc:
+            if "konuşma algılanmadı" in str(exc).lower():
+                return await _silent_retry_response(memory_id, m, person)
+            raise
     else:
         raw_text = text.strip()
 
