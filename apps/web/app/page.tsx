@@ -1,10 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { IconChevronDown, IconPlus, IconX } from "@tabler/icons-react"
+import { IconPlus, IconX } from "@tabler/icons-react"
 
 import { PhotoAmbience } from "@/components/photo-ambience"
 import { AccessGate } from "@/components/access-gate"
+import { MemoryWheel } from "@/components/memory-wheel"
 import { MemoriesPanel } from "@/components/panels/memories-panel"
 import { NewMemoryPanel } from "@/components/panels/new-memory-panel"
 import { EMPTY_PERSON } from "@/components/panels/person-form"
@@ -30,7 +31,7 @@ import {
 import { isTypingTarget } from "@/lib/sky/dom"
 
 type ViewMode = "home" | "sky"
-type PanelKind = "new" | "memories" | "workspace" | null
+type PanelKind = "new" | "memories" | "switcher" | "workspace" | null
 
 export default function Page() {
   return (
@@ -142,18 +143,22 @@ function Studio() {
     return list
   }, [])
 
+  const updatePersonForm = useCallback((p: Person) => {
+    setPerson(p)
+    setForm(p)
+    setRelText(p.relatives.map((r) => `${r.name}=${r.role}`).join("\n"))
+  }, [])
+
   const choosePerson = useCallback(
     (p: Person) => {
-      setPerson(p)
-      setForm(p)
-      setRelText(p.relatives.map((r) => `${r.name}=${r.role}`).join("\n"))
+      updatePersonForm(p)
       setMem(undefined)
       setMemories([])
       // Panel açık kalır: kişinin anıları hemen aynı panelde listelenir
       setView("home")
       void loadMemories(p.id)
     },
-    [loadMemories]
+    [loadMemories, updatePersonForm]
   )
 
   const savePerson = () =>
@@ -242,7 +247,7 @@ function Studio() {
   // Klavye: Esc önizlemeyi, açık paneli ya da anıyı kapatır
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (preview || panel === "workspace") return
+      if (preview || panel === "workspace" || panel === "switcher") return
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
       if (isTypingTarget(e.target)) return
       if (e.key !== "Escape") return
@@ -307,15 +312,26 @@ function Studio() {
             <Wordmark />
           </button>
           <div className="flex min-w-0 flex-col items-center gap-1">
-            <button
-              aria-haspopup="dialog"
-              aria-expanded={panel === "memories"}
-              onClick={() => setPanel(panel === "memories" ? null : "memories")}
-              className="pointer-events-auto inline-flex max-w-full items-center gap-1 rounded-full bg-white/95 px-3 py-2 font-heading text-base shadow-sm sm:text-xl"
-            >
-              <span className="truncate">{mem.card?.title || mem.title}</span>
-              <IconChevronDown size={15} className="shrink-0" />
-            </button>
+            <MemoryWheel
+              current={mem}
+              persons={persons}
+              memories={memories}
+              open={panel === "switcher"}
+              onOpenChange={(open) => setPanel(open ? "switcher" : null)}
+              onPick={(memory, owner, list) => {
+                if (owner && owner.id !== person?.id) {
+                  ++personReqRef.current
+                  updatePersonForm(owner)
+                  setMemories(list)
+                }
+                if (memory.id !== mem.id) openMemoryInSky(memory)
+                else setPanel(null)
+              }}
+              onNew={(owner) => {
+                choosePerson(owner)
+                setPanel("new")
+              }}
+            />
             {!!mem.images.length && (
               <span className="rounded-full bg-white/85 px-2 text-[10px] text-stone-600">
                 Sentetik anı
