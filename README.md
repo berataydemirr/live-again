@@ -1,5 +1,8 @@
 # Live Again
 
+> **Demo access:** open https://live-again.netlify.app/#k=Mbyvl6nl81w721OvM2D8XDR0ncl_TgTy
+> or enter the access key `Mbyvl6nl81w721OvM2D8XDR0ncl_TgTy` when the site asks for it.
+
 Many family memories were never photographed. For people living with dementia this is a hard reality: as memories fade, families are left with stories told in pieces and nothing to look at together.
 
 Live Again turns those fragmented stories into dreamlike images, short clips and a narrated film. You type, speak or upload an old photo, and the app builds a scene you can correct in plain words until it feels right. Each correction adds a detail and the scene becomes a gentle cue for remembering. The idea comes from reminiscence work, where a single photo, sound or place can bring a forgotten moment back.
