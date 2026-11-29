@@ -1,6 +1,6 @@
 "use client"
 
-import { IconArrowUpRight, IconPlus } from "@tabler/icons-react"
+import { IconArrowUpRight, IconMicrophone, IconPlus } from "@tabler/icons-react"
 import {
   ImageStreamHero,
   type StreamImage,
@@ -23,10 +23,12 @@ export function Home({
   onOpenArchive,
   onCreate,
   onResume,
+  onInterview,
 }: {
   onOpenArchive: () => void
   onCreate: () => void
   onResume?: () => void
+  onInterview?: () => void
 }) {
   return (
     <ImageStreamHero
@@ -61,6 +63,14 @@ export function Home({
             >
               <IconPlus size={16} /> Yeni anı
             </button>
+            {onInterview && (
+              <button
+                onClick={onInterview}
+                className="inline-flex items-center gap-2 rounded-full border border-white/50 bg-black/20 px-5 py-3 text-sm hover:bg-black/35"
+              >
+                <IconMicrophone size={16} /> Sesli anlat
+              </button>
+            )}
             {onResume && (
               <button
                 onClick={onResume}

@@ -250,6 +250,44 @@ class Job(BaseModel):
     error: str = ""
 
 
+class InterviewAttempt(BaseModel):
+    id: str
+    index: int
+    strategy: Literal["draft", "edit"] = "draft"
+    parent_attempt_id: str | None = None
+    status: Literal["pending", "accepted", "rejected"] = "pending"
+    prompt: str = ""
+    summary_tr: str = ""
+    feedback_tr: str = ""
+    url: str = ""
+    raw_url: str = ""
+    remote_url: str = ""
+    model: str = ""
+    ambient_id: str = ""
+
+
+class InterviewTurn(BaseModel):
+    id: str
+    role: Literal["ai", "user"]
+    text: str
+    verdict: Literal["start", "ask", "yes_refine", "yes_done", "no_retry", "clarify"] = "ask"
+    reason: str = ""
+    proposals: list[str] = Field(default_factory=list)
+    attempt_id: str | None = None
+    audio_url: str = ""
+    duration_ms: int = 0
+
+
+class VoiceInterview(BaseModel):
+    active: bool = False
+    completed: bool = False
+    current_attempt_id: str | None = None
+    last_accepted_attempt_id: str | None = None
+    promoted_image_id: str | None = None
+    attempts: list[InterviewAttempt] = Field(default_factory=list)
+    turns: list[InterviewTurn] = Field(default_factory=list)
+
+
 class Memory(BaseModel):
     id: str
     person_id: str
@@ -273,8 +311,15 @@ class Memory(BaseModel):
     prompt_answers: dict[str, str] = Field(
         default_factory=dict, description="Prompt gücü sorularına verilen cevaplar."
     )
+    interview: VoiceInterview = Field(default_factory=VoiceInterview)
     cost_usd: float = 0
     jobs: dict[str, Job] = {}
+
+
+class InterviewReplyResponse(BaseModel):
+    memory: Memory
+    reply_turn: InterviewTurn | None = None
+    job_started: bool = False
 
 
 class MemoryCreate(BaseModel):

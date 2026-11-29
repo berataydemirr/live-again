@@ -461,6 +461,57 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/memories/{mid}/interview/start": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Interview Start */
+    post: operations["interview_start_api_memories__mid__interview_start_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/memories/{mid}/interview/reply": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Interview Reply */
+    post: operations["interview_reply_api_memories__mid__interview_reply_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/memories/{mid}/interview/reset": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Interview Reset */
+    post: operations["interview_reset_api_memories__mid__interview_reset_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/health": {
     parameters: {
       query?: never
@@ -617,6 +668,44 @@ export interface components {
        * @enum {string}
        */
       image_role: "atmosphere" | "place" | "person" | "object"
+    }
+    /** Body_interview_reply_api_memories__mid__interview_reply_post */
+    Body_interview_reply_api_memories__mid__interview_reply_post: {
+      /**
+       * Text
+       * @default
+       */
+      text: string
+      /**
+       * Verdict Hint
+       * @default auto
+       * @enum {string}
+       */
+      verdict_hint: "auto" | "yes" | "no" | "force_retry" | "done"
+      /**
+       * Audio Mode
+       * @default auto
+       * @enum {string}
+       */
+      audio_mode: "auto" | "local"
+      /** Audio */
+      audio?: string | null
+    }
+    /** Body_interview_start_api_memories__mid__interview_start_post */
+    Body_interview_start_api_memories__mid__interview_start_post: {
+      /**
+       * Text
+       * @default
+       */
+      text: string
+      /**
+       * Audio Mode
+       * @default auto
+       * @enum {string}
+       */
+      audio_mode: "auto" | "local"
+      /** Audio */
+      audio?: string | null
     }
     /** Body_upload_chunk_api_memories__mid__uploads__upload__post */
     Body_upload_chunk_api_memories__mid__uploads__upload__post: {
@@ -939,6 +1028,67 @@ export interface components {
        */
       role: "atmosphere" | "place" | "person" | "object"
     }
+    /** InterviewAttempt */
+    InterviewAttempt: {
+      /** Id */
+      id: string
+      /** Index */
+      index: number
+      /**
+       * Strategy
+       * @default draft
+       * @enum {string}
+       */
+      strategy: "draft" | "edit"
+      /** Parent Attempt Id */
+      parent_attempt_id?: string | null
+      /**
+       * Status
+       * @default pending
+       * @enum {string}
+       */
+      status: "pending" | "accepted" | "rejected"
+      /**
+       * Prompt
+       * @default
+       */
+      prompt: string
+      /**
+       * Summary Tr
+       * @default
+       */
+      summary_tr: string
+      /**
+       * Feedback Tr
+       * @default
+       */
+      feedback_tr: string
+      /**
+       * Url
+       * @default
+       */
+      url: string
+      /**
+       * Raw Url
+       * @default
+       */
+      raw_url: string
+      /**
+       * Remote Url
+       * @default
+       */
+      remote_url: string
+      /**
+       * Model
+       * @default
+       */
+      model: string
+      /**
+       * Ambient Id
+       * @default
+       */
+      ambient_id: string
+    }
     /** InterviewCandidate */
     InterviewCandidate: {
       /**
@@ -958,6 +1108,16 @@ export interface components {
        */
       contradictions: string[]
     }
+    /** InterviewReplyResponse */
+    InterviewReplyResponse: {
+      memory: components["schemas"]["Memory"]
+      reply_turn?: components["schemas"]["InterviewTurn"] | null
+      /**
+       * Job Started
+       * @default false
+       */
+      job_started: boolean
+    }
     /** InterviewSegment */
     InterviewSegment: {
       /** Start */
@@ -966,6 +1126,49 @@ export interface components {
       end: number
       /** Text */
       text: string
+    }
+    /** InterviewTurn */
+    InterviewTurn: {
+      /** Id */
+      id: string
+      /**
+       * Role
+       * @enum {string}
+       */
+      role: "ai" | "user"
+      /** Text */
+      text: string
+      /**
+       * Verdict
+       * @default ask
+       * @enum {string}
+       */
+      verdict:
+        | "start"
+        | "ask"
+        | "yes_refine"
+        | "yes_done"
+        | "no_retry"
+        | "clarify"
+      /**
+       * Reason
+       * @default
+       */
+      reason: string
+      /** Proposals */
+      proposals?: string[]
+      /** Attempt Id */
+      attempt_id?: string | null
+      /**
+       * Audio Url
+       * @default
+       */
+      audio_url: string
+      /**
+       * Duration Ms
+       * @default 0
+       */
+      duration_ms: number
     }
     /** Job */
     Job: {
@@ -1069,6 +1272,7 @@ export interface components {
       prompt_answers?: {
         [key: string]: string
       }
+      interview?: components["schemas"]["VoiceInterview"]
       /**
        * Cost Usd
        * @default 0
@@ -1668,6 +1872,29 @@ export interface components {
       url: string
       /** Duration Ms */
       duration_ms: number
+    }
+    /** VoiceInterview */
+    VoiceInterview: {
+      /**
+       * Active
+       * @default false
+       */
+      active: boolean
+      /**
+       * Completed
+       * @default false
+       */
+      completed: boolean
+      /** Current Attempt Id */
+      current_attempt_id?: string | null
+      /** Last Accepted Attempt Id */
+      last_accepted_attempt_id?: string | null
+      /** Promoted Image Id */
+      promoted_image_id?: string | null
+      /** Attempts */
+      attempts?: components["schemas"]["InterviewAttempt"][]
+      /** Turns */
+      turns?: components["schemas"]["InterviewTurn"][]
     }
   }
   responses: never
@@ -2598,6 +2825,107 @@ export interface operations {
         "application/json": components["schemas"]["AmbientRequest"]
       }
     }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["Memory"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  interview_start_api_memories__mid__interview_start_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        mid: string
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_interview_start_api_memories__mid__interview_start_post"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["InterviewReplyResponse"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  interview_reply_api_memories__mid__interview_reply_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        mid: string
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_interview_reply_api_memories__mid__interview_reply_post"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["InterviewReplyResponse"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  interview_reset_api_memories__mid__interview_reset_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        mid: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
     responses: {
       /** @description Successful Response */
       200: {

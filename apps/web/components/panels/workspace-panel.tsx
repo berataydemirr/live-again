@@ -43,6 +43,7 @@ function hashSeed(value: string): number {
 
 const JOB_LABELS: Record<string, string> = {
   girdi: "Ekleme",
+  roportaj: "Sesli röportaj",
   kart: "Sahne",
   taslak: "Görsel",
   duzelt: "Düzeltme",

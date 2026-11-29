@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { IconPlus, IconX } from "@tabler/icons-react"
+import { IconMicrophone, IconPlus, IconX } from "@tabler/icons-react"
 
 import { PhotoAmbience } from "@/components/photo-ambience"
 import { AccessGate } from "@/components/access-gate"
@@ -11,6 +11,8 @@ import { NewMemoryPanel } from "@/components/panels/new-memory-panel"
 import { EMPTY_PERSON } from "@/components/panels/person-form"
 import { WorkspacePanel } from "@/components/panels/workspace-panel"
 import { Home } from "@/components/sky/home"
+import { SkyBackground } from "@/components/sky/sky-background"
+import { VoiceInterview } from "@/components/voice-interview"
 import { Wordmark } from "@/components/wordmark"
 import EdgeDistortionGallery from "@/components/ui/cue-fisheye-chromatic-card-grid"
 import {
@@ -30,7 +32,7 @@ import {
 } from "@workspace/ui/components/dialog"
 import { isTypingTarget } from "@/lib/sky/dom"
 
-type ViewMode = "home" | "sky"
+type ViewMode = "home" | "sky" | "interview"
 type PanelKind = "new" | "memories" | "switcher" | "workspace" | null
 
 export default function Page() {
@@ -281,6 +283,21 @@ function Studio() {
     ? mem?.ambient_sounds?.find((sound) => sound.id === previewImage.ambient_id)
     : undefined
 
+  // Sesli röportaj açık anı üzerinde yürür; anı yoksa önce anı oluşturma paneli açılır
+  const openVoiceInterview = () => {
+    const target = mem ?? memories[0]
+    if (!target) {
+      setError("Sesli röportaj için önce bir anı oluşturun.")
+      setPanel("new")
+      return
+    }
+    if (!mem || mem.id !== target.id) setMem(target)
+    setMoment(0)
+    setPicked(undefined)
+    setPanel(null)
+    setView("interview")
+  }
+
   return (
     <main className="relative min-h-screen overflow-hidden">
       {/* Hata bildirimi */}
@@ -340,6 +357,13 @@ function Studio() {
             )}
           </div>
           <button
+            onClick={openVoiceInterview}
+            className="pointer-events-auto inline-flex items-center gap-1.5 justify-self-end rounded-full bg-white/90 px-3 py-2 text-xs font-medium text-stone-800 shadow-xs hover:bg-white"
+          >
+            <IconMicrophone size={15} />
+            <span className="hidden sm:inline">Sesli röportaj</span>
+          </button>
+          <button
             ref={addButton}
             aria-label="Anıya ekle"
             aria-haspopup="dialog"
@@ -365,7 +389,32 @@ function Studio() {
                 }
               : undefined
           }
+          onInterview={openVoiceInterview}
         />
+      ) : view === "interview" ? (
+        mem && (
+          <>
+            <SkyBackground />
+            <VoiceInterview
+              mem={mem}
+              person={person}
+              onMemoryChange={(next) => {
+                setMem(next)
+                setMemories((prev) =>
+                  prev.map((x) => (x.id === next.id ? next : x))
+                )
+              }}
+              onExitToSky={() => {
+                setView("sky")
+                setPanel(null)
+              }}
+              onBackHome={() => {
+                setView("home")
+                setPanel(null)
+              }}
+            />
+          </>
+        )
       ) : (
         <EdgeDistortionGallery
           images={gallerySources}

@@ -38,6 +38,8 @@ EXPENSIVE = (
     "/inputs/file",
     "/inputs/images",
     "/finish",
+    "/interview/start",
+    "/interview/reply",
 )
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
