@@ -44,10 +44,12 @@ PROBE_SYSTEM = (
 
 DECISION_SYSTEM = (
     "Sesli anı röportajı yöneticisisin. Kullanıcının son görsele verdiği tepkiyi analiz edip "
-    "sonraki adımı belirlersin: 'yes_done' (görsel tamam ve onaylandı), 'yes_refine' "
+    "sonraki adımı belirlersin: 'yes_done' (YALNIZCA kullanıcı açıkça 'kaydet', 'bitti', "
+    "'bitirelim', 'kapat' gibi röportajı sonlandırma isteği söylediğinde), 'yes_refine' "
     "(temel doğru ama ekleme/düzeltme istendi), 'no_retry' (görsel yanlış, yeniden ya da son "
-    "onaylı kareden farklı üretilmeli), 'clarify' (niyet belirsiz ya da kullanıcı sadece soru "
-    "sorup sohbet ediyor, yeni görsel üretmeden sesli yanıtla sor/yanıtla). "
+    "onaylı kareden farklı üretilmeli), 'clarify' (kullanıcı kısa bir onay/beğeni verdiyse, "
+    "niyet belirsizse ya da sohbet edip soru soruyorsa; yeni görsel üretmeden sesli yanıtla "
+    "devam et ve eklemek istediği detay olup olmadığını veya kaydetmek isteyip istemediğini sor). "
     "Sadece geçerli JSON döndür."
 )
 
@@ -119,7 +121,11 @@ def _card_context_text(card: MemoryCard) -> str:
 
 def _turns_context_text(turns: list[InterviewTurn], limit: int) -> str:
     recent = turns[-limit:]
-    return "\n".join(f"- {t.role} ({t.verdict}): {t.text}" for t in recent if t.text)
+    return "\n".join(
+        f"- {'Asistan' if t.role == 'ai' else 'Kullanıcı'} ({t.verdict}): {t.text}"
+        for t in recent
+        if t.text
+    )
 
 
 def _rejected_history_text(interview: VoiceInterview) -> str:
