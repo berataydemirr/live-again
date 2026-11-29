@@ -1,13 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import {
-  IconCloud,
-  IconVolume,
-  IconVolumeOff,
-  IconX,
-} from "@tabler/icons-react"
+import { IconCloud, IconX } from "@tabler/icons-react"
 
+import { PhotoAmbience } from "@/components/photo-ambience"
 import { AccessGate } from "@/components/access-gate"
 import { MemoriesPanel } from "@/components/panels/memories-panel"
 import { NewMemoryPanel } from "@/components/panels/new-memory-panel"
@@ -60,10 +56,10 @@ function Studio() {
   const [feedback, setFeedback] = useState("")
   const [selectedRefIds, setSelectedRefIds] = useState<string[]>([])
   const [useRefsInRefine, setUseRefsInRefine] = useState(false)
-  const [previewSrc, setPreviewSrc] = useState<string | null>(null)
+  const [preview, setPreview] = useState<{ src: string; id?: string } | null>(
+    null
+  )
   const [ambientMuted, setAmbientMuted] = useState(false)
-  const [ambientPlaying, setAmbientPlaying] = useState(false)
-  const ambientAudioRef = useRef<HTMLAudioElement | null>(null)
   const personReqRef = useRef(0)
 
   const [view, setView] = useState<ViewMode>("home")
@@ -244,7 +240,7 @@ function Studio() {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
       if (isTypingTarget(e.target)) return
       if (e.key !== "Escape") return
-      if (previewSrc) setPreviewSrc(null)
+      if (preview) setPreview(null)
       else if (panel) setPanel(null)
       else {
         setView("home")
@@ -253,7 +249,7 @@ function Studio() {
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [view, panel, previewSrc])
+  }, [view, panel, preview])
 
   const openMemoryInSky = (m: Memory) => {
     setGathered((prev) => {
@@ -278,143 +274,15 @@ function Studio() {
     ([, j]) => j.status === "running"
   )
 
-  const activeAmbientSound = useMemo(() => {
-    if (view !== "sky" || !mem) return undefined
-    const momentImgs = (mem.images ?? []).filter((i) => i.moment === moment)
-    const selectedId = mem.selected?.[moment] ?? mem.selected?.[String(moment)]
-    const activeImgId =
-      (picked && momentImgs.some((i) => i.id === picked)
-        ? picked
-        : undefined) ??
-      (selectedId && momentImgs.some((i) => i.id === selectedId)
-        ? selectedId
-        : undefined)
-    const activeImg =
-      momentImgs.find((i) => i.id === activeImgId) ??
-      momentImgs[momentImgs.length - 1]
-    return (
-      mem.ambient_sounds?.find((s) => s.id === activeImg?.ambient_id) ??
-      mem.ambient_sounds?.[mem.ambient_sounds.length - 1]
-    )
-  }, [view, mem, moment, picked])
-
-  const activeAmbientId = activeAmbientSound?.id ?? ""
-  const activeAmbientUrl = activeAmbientSound?.url ?? ""
-
-  const shouldPlayAmbient =
-    view === "sky" &&
-    Boolean(activeAmbientId && activeAmbientUrl) &&
-    !ambientMuted &&
-    !(panel === "workspace" && workspaceTab === "film")
-
-  useEffect(() => {
-    const audio = ambientAudioRef.current
-    if (!audio) return
-    audio.volume = 0.55
-
-    if (!shouldPlayAmbient || !activeAmbientId || !activeAmbientUrl) {
-      audio.pause()
-      return
-    }
-
-    const nextSrc = media(activeAmbientUrl)
-    if (audio.dataset.soundId !== activeAmbientId) {
-      audio.src = nextSrc
-      audio.dataset.soundId = activeAmbientId
-      audio.load()
-    }
-
-    let cancelled = false
-    let unlock: ((e: Event) => void) | null = null
-    const onUnlock = (ev: Event) => unlock?.(ev)
-
-    const startPlay = () => {
-      void audio
-        .play()
-        .then(() => {
-          if (!cancelled) setAmbientPlaying(true)
-        })
-        .catch(() => {
-          if (cancelled) return
-          setAmbientPlaying(false)
-          if (!unlock) {
-            unlock = (ev: Event) => {
-              if (
-                ev.target instanceof Element &&
-                ev.target.closest("[data-ambient-toggle]")
-              ) {
-                return
-              }
-              unlock = null
-              window.removeEventListener("pointerdown", onUnlock)
-              if (!cancelled) {
-                void audio
-                  .play()
-                  .then(() => {
-                    if (!cancelled) setAmbientPlaying(true)
-                  })
-                  .catch(() => {})
-              }
-            }
-            window.addEventListener("pointerdown", onUnlock)
-          }
-        })
-    }
-
-    startPlay()
-    return () => {
-      cancelled = true
-      unlock = null
-      window.removeEventListener("pointerdown", onUnlock)
-    }
-  }, [shouldPlayAmbient, activeAmbientId, activeAmbientUrl])
-
-  const toggleAmbient = useCallback(() => {
-    const audio = ambientAudioRef.current
-    if (!audio || !activeAmbientId || !activeAmbientUrl) return
-    audio.volume = 0.55
-    const nextSrc = media(activeAmbientUrl)
-    if (audio.dataset.soundId !== activeAmbientId) {
-      audio.src = nextSrc
-      audio.dataset.soundId = activeAmbientId
-      audio.load()
-    }
-    if (ambientMuted) {
-      setAmbientMuted(false)
-      if (!(panel === "workspace" && workspaceTab === "film")) {
-        void audio.play().catch(() => {})
-      }
-      return
-    }
-    if (
-      !ambientPlaying &&
-      !(panel === "workspace" && workspaceTab === "film")
-    ) {
-      void audio.play().catch(() => {})
-      return
-    }
-    setAmbientMuted(true)
-    audio.pause()
-  }, [
-    ambientMuted,
-    ambientPlaying,
-    activeAmbientId,
-    activeAmbientUrl,
-    panel,
-    workspaceTab,
-  ])
+  const previewImage = preview?.id
+    ? mem?.images.find((img) => img.id === preview.id)
+    : undefined
+  const previewSound = previewImage?.ambient_id
+    ? mem?.ambient_sounds?.find((sound) => sound.id === previewImage.ambient_id)
+    : undefined
 
   return (
     <main className="relative min-h-screen overflow-hidden">
-      <audio
-        ref={ambientAudioRef}
-        loop
-        playsInline
-        preload="auto"
-        onPlay={() => setAmbientPlaying(true)}
-        onPause={() => setAmbientPlaying(false)}
-        className="sr-only"
-      />
       {view === "home" && <SkyBackground />}
 
       {/* Hata bildirimi */}
@@ -461,28 +329,6 @@ function Studio() {
           </div>
 
           <div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-white/75 p-1 shadow-xs backdrop-blur-md">
-            {activeAmbientSound && (
-              <Button
-                size="sm"
-                data-ambient-toggle=""
-                variant={
-                  !ambientMuted && ambientPlaying ? "secondary" : "ghost"
-                }
-                className="rounded-full text-xs"
-                onClick={toggleAmbient}
-                title={
-                  activeAmbientSound.description_tr ||
-                  "Dönem ortam sesini aç/kapat"
-                }
-              >
-                {ambientMuted || !ambientPlaying ? (
-                  <IconVolumeOff className="mr-1 size-3.5" />
-                ) : (
-                  <IconVolume className="mr-1 size-3.5" />
-                )}
-                Ortam
-              </Button>
-            )}
             <Button
               size="sm"
               variant="ghost"
@@ -527,7 +373,7 @@ function Studio() {
               if (target.id) setPicked(target.id)
               setWorkspaceTab("gorseller")
             }
-            setPreviewSrc(src)
+            setPreview({ src, id: target?.id })
           }}
         />
       )}
@@ -675,22 +521,23 @@ function Studio() {
             })
           }
           onMakeAmbient={() => act("ambient", { duration: 15, muffled: true })}
-          ambientMuted={ambientMuted}
-          ambientPlaying={ambientPlaying}
-          onToggleAmbient={toggleAmbient}
+          previewOpen={!!preview}
+          onMuteChange={setAmbientMuted}
           onMakeFilm={() => act("film")}
-          onPreviewImage={setPreviewSrc}
+          onPreviewImage={(img) =>
+            setPreview({ src: media(img.url), id: img.id })
+          }
           onRefresh={() => void run(() => refresh(mem.id))}
           onClose={() => setPanel(null)}
         />
       )}
 
       {/* Tam ekran görsel önizleme */}
-      {previewSrc && (
+      {preview && (
         <div
           role="dialog"
           aria-label="Tam ekran önizleme"
-          onClick={() => setPreviewSrc(null)}
+          onClick={() => setPreview(null)}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
           <div
@@ -698,17 +545,27 @@ function Studio() {
             className="relative max-h-[90vh] max-w-5xl overflow-hidden rounded-3xl bg-black shadow-2xl"
           >
             <img
-              src={previewSrc}
+              src={preview.src}
               alt="Sentetik anı tam ekran"
               className="max-h-[88vh] w-auto object-contain"
             />
             <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/60 px-3 py-1 text-xs font-medium text-white backdrop-blur-xs">
               Sentetik anı
             </span>
+            {previewSound?.url && (
+              <div className="absolute bottom-3 right-3">
+                <PhotoAmbience
+                  key={preview.id}
+                  src={media(previewSound.url)}
+                  autoStart={!ambientMuted}
+                  onMuteChange={setAmbientMuted}
+                />
+              </div>
+            )}
             <button
               type="button"
               aria-label="Önizlemeyi kapat"
-              onClick={() => setPreviewSrc(null)}
+              onClick={() => setPreview(null)}
               className="absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80"
             >
               <IconX className="size-4" />
