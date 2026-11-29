@@ -11,9 +11,9 @@ import {
   IconTrash,
   IconVideo,
   IconVolume,
-  IconVolumeOff,
 } from "@tabler/icons-react"
 
+import { PhotoAmbience } from "@/components/photo-ambience"
 import { CardSpeech } from "@/components/card-speech"
 import {
   IMAGE_ROLE_LABELS,
@@ -24,7 +24,12 @@ import {
 import { InterviewAudio } from "@/components/interview-audio"
 import { MistPanel } from "@/components/sky/mist-panel"
 import { PixelAsciiMedia } from "@/components/sky/pixel-ascii-media"
-import { media, type Memory, type Person } from "@/lib/api/client"
+import {
+  media,
+  type GenImage,
+  type Memory,
+  type Person,
+} from "@/lib/api/client"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -85,9 +90,8 @@ export function WorkspacePanel({
   onSelectImage,
   onAnimate,
   onMakeAmbient,
-  ambientMuted,
-  ambientPlaying,
-  onToggleAmbient,
+  previewOpen,
+  onMuteChange,
   onMakeFilm,
   onPreviewImage,
   onRefresh,
@@ -124,11 +128,10 @@ export function WorkspacePanel({
   onSelectImage: (imageId: string, imgMoment: number) => Promise<void>
   onAnimate: (imageId: string, imgMoment: number) => Promise<void>
   onMakeAmbient: () => Promise<void>
-  ambientMuted?: boolean
-  ambientPlaying?: boolean
-  onToggleAmbient?: () => void
+  previewOpen: boolean
+  onMuteChange: (muted: boolean) => void
   onMakeFilm: () => Promise<void>
-  onPreviewImage?: (src: string) => void
+  onPreviewImage?: (img: GenImage) => void
   onRefresh: () => void
   onClose: () => void
 }) {
@@ -147,9 +150,11 @@ export function WorkspacePanel({
       : undefined)
   const activeImg =
     images.find((i) => i.id === effectivePicked) ?? images[images.length - 1]
+  const photoSound = activeImg?.ambient_id
+    ? mem.ambient_sounds?.find((s) => s.id === activeImg.ambient_id)
+    : undefined
   const activeSound =
-    mem.ambient_sounds?.find((s) => s.id === activeImg?.ambient_id) ??
-    mem.ambient_sounds?.[mem.ambient_sounds.length - 1]
+    photoSound ?? mem.ambient_sounds?.[mem.ambient_sounds.length - 1]
 
   const latestRoundId =
     [...images].reverse().find((i) => i.kind === "refine" && i.round_id)
@@ -633,7 +638,7 @@ export function WorkspacePanel({
                 <div className="flex flex-col gap-2.5 rounded-2xl bg-white/60 p-3">
                   <button
                     type="button"
-                    onClick={() => onPreviewImage?.(media(activeImg.url))}
+                    onClick={() => onPreviewImage?.(activeImg)}
                     className="group relative w-full cursor-zoom-in overflow-visible text-left focus-visible:outline-none"
                     title="Tam ekran görüntüle"
                   >
@@ -659,25 +664,12 @@ export function WorkspacePanel({
                     />
                   </button>
 
-                  {activeSound && onToggleAmbient && (
-                    <button
-                      type="button"
-                      data-ambient-toggle=""
-                      onClick={onToggleAmbient}
-                      className="flex w-full items-center gap-1.5 rounded-full bg-foreground/[0.06] px-3 py-1.5 text-[11px] font-medium text-foreground/80 transition-colors hover:bg-foreground/[0.1]"
-                      title={activeSound.description_tr || "Ortam sesi"}
-                    >
-                      {ambientMuted || !ambientPlaying ? (
-                        <IconVolumeOff className="size-3.5 shrink-0" />
-                      ) : (
-                        <IconVolume className="size-3.5 shrink-0" />
-                      )}
-                      <span className="truncate">
-                        {!ambientMuted && ambientPlaying
-                          ? activeSound.description_tr || "Ortam sesi açık"
-                          : "Ortam sesini aç"}
-                      </span>
-                    </button>
+                  {photoSound?.url && !previewOpen && tab === "gorseller" && (
+                    <PhotoAmbience
+                      key={activeImg.id}
+                      src={media(photoSound.url)}
+                      onMuteChange={onMuteChange}
+                    />
                   )}
 
                   <div className="flex flex-wrap items-center gap-1.5">
