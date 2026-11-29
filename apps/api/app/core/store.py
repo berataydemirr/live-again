@@ -6,6 +6,7 @@ sonuç `mutate` ile diske taze okunarak yazılır; paralel işler birbirini ezme
 
 import asyncio
 import json
+import logging
 import os
 import re
 import tempfile
@@ -17,10 +18,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
+from pydantic import ValidationError
+
 from app.core import backup
 from app.core.config import get_settings
 from app.schemas.models import Memory, Person
 
+log = logging.getLogger("live-again")
 _locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 
@@ -94,14 +98,23 @@ def get_person(pid: str) -> Person | None:
     if not _valid(pid):
         return None
     f = _dir("persons") / f"{pid}.json"
-    return Person.model_validate_json(f.read_text(encoding="utf-8")) if f.exists() else None
+    if not f.exists():
+        return None
+    try:
+        return Person.model_validate_json(f.read_text(encoding="utf-8"))
+    except (ValidationError, ValueError, OSError):
+        log.warning("bozuk kişi kaydı atlandı: %s", f.name)
+        return None
 
 
 def list_persons() -> list[Person]:
-    return [
-        Person.model_validate_json(f.read_text(encoding="utf-8"))
-        for f in sorted(_dir("persons").glob("*.json"))
-    ]
+    out: list[Person] = []
+    for f in sorted(_dir("persons").glob("*.json")):
+        try:
+            out.append(Person.model_validate_json(f.read_text(encoding="utf-8")))
+        except (ValidationError, ValueError, OSError):
+            log.warning("bozuk kişi kaydı atlandı: %s", f.name)
+    return out
 
 
 # ---------- anılar ----------
@@ -124,14 +137,22 @@ def get_memory(mid: str) -> Memory | None:
     if not _valid(mid):
         return None
     f = _mem_file(mid)
-    return Memory.model_validate_json(f.read_text(encoding="utf-8")) if f.exists() else None
+    if not f.exists():
+        return None
+    try:
+        return Memory.model_validate_json(f.read_text(encoding="utf-8"))
+    except (ValidationError, ValueError, OSError):
+        log.warning("bozuk anı kaydı atlandı: %s", f.name)
+        return None
 
 
 def list_memories(person_id: str | None = None) -> list[Memory]:
-    out = [
-        Memory.model_validate_json(f.read_text(encoding="utf-8"))
-        for f in _dir("memories").glob("*.json")
-    ]
+    out: list[Memory] = []
+    for f in _dir("memories").glob("*.json"):
+        try:
+            out.append(Memory.model_validate_json(f.read_text(encoding="utf-8")))
+        except (ValidationError, ValueError, OSError):
+            log.warning("bozuk anı kaydı atlandı: %s", f.name)
     if person_id:
         out = [m for m in out if m.person_id == person_id]
     return sorted(out, key=lambda m: m.created_at, reverse=True)
