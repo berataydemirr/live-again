@@ -10,11 +10,9 @@ import {
   IconPhoto,
   IconSparkles,
   IconVideo,
-  IconVolume,
 } from "@tabler/icons-react"
 
 import { PhotoAmbience } from "@/components/photo-ambience"
-import { CardSpeech } from "@/components/card-speech"
 import { InterviewAudio } from "@/components/interview-audio"
 import {
   Dialog,
@@ -63,7 +61,6 @@ export function WorkspacePanel({
   text,
   onTextChange,
   moment,
-  onMomentChange,
   picked,
   onPick,
   feedback,
@@ -81,12 +78,10 @@ export function WorkspacePanel({
   onRefine,
   onSelectImage,
   onAnimate,
-  onMakeAmbient,
   previewOpen,
   onMuteChange,
   onMakeFilm,
   onPreviewImage,
-  onRefresh,
   onClose,
 }: {
   origin: { x: number; y: number }
@@ -173,8 +168,6 @@ export function WorkspacePanel({
   const photoSound = activeImg?.ambient_id
     ? mem.ambient_sounds?.find((s) => s.id === activeImg.ambient_id)
     : undefined
-  const activeSound =
-    photoSound ?? mem.ambient_sounds?.[mem.ambient_sounds.length - 1]
 
   const latestRoundId =
     [...images].reverse().find((i) => i.kind === "refine" && i.round_id)
@@ -415,121 +408,9 @@ export function WorkspacePanel({
                   {uploadError}
                 </p>
               )}
-              {card && (
-                <details className="rounded-xl bg-white/50 px-3 py-2 text-xs">
-                  <summary className="cursor-pointer font-medium text-foreground/80">
-                    Sesli anlatım ve ortam sesi
-                  </summary>
-                  <div className="mt-2.5 flex flex-col gap-3">
-                    <CardSpeech
-                      key={JSON.stringify([
-                        mem.id,
-                        card.narration,
-                        card.follow_up_questions,
-                      ])}
-                      memoryId={mem.id}
-                      card={card}
-                      tokens={tok}
-                      onSettled={onRefresh}
-                    />
-                    <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-2">
-                      <span className="text-muted-foreground">
-                        Dönem ortam sesi
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={job("ortam_sesi") === "running"}
-                        onClick={onMakeAmbient}
-                        className="rounded-full"
-                      >
-                        <IconVolume className="mr-1 size-3.5" />
-                        {job("ortam_sesi") === "running"
-                          ? "Üretiliyor…"
-                          : "Ortam sesi üret"}
-                      </Button>
-                    </div>
-                    {activeSound && (
-                      <audio
-                        key={activeSound.id}
-                        src={media(activeSound.url)}
-                        controls
-                        loop
-                        className="w-full"
-                      />
-                    )}
-                  </div>
-                </details>
-              )}
             </div>
             {card && (
               <>
-                {/* An seçici: taşmayan kısa sekmeler + tam açıklama kartı */}
-                {card.moments.length > 0 && (
-                  <div className="flex flex-col gap-2">
-                    {card.moments.length > 1 && (
-                      <div
-                        className="grid gap-1 rounded-xl bg-foreground/[0.06] p-1"
-                        style={{
-                          gridTemplateColumns: `repeat(${card.moments.length}, minmax(0, 1fr))`,
-                        }}
-                      >
-                        {card.moments.map((_, idx) => {
-                          const hasImg = mem.images.some(
-                            (i) => i.moment === idx
-                          )
-                          const isActive = idx === moment
-                          return (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => {
-                                onMomentChange(idx)
-                                onPick(undefined)
-                              }}
-                              className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-all ${
-                                isActive
-                                  ? "bg-primary text-primary-foreground shadow-xs"
-                                  : "text-foreground/75 hover:bg-white/60 hover:text-foreground"
-                              }`}
-                            >
-                              <span>An {idx + 1}</span>
-                              {hasImg && (
-                                <span
-                                  className={`size-1.5 rounded-full ${
-                                    isActive
-                                      ? "bg-primary-foreground/80"
-                                      : "bg-primary/65"
-                                  }`}
-                                />
-                              )}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    )}
-
-                    {card.moments[moment]?.caption && (
-                      <div className="flex items-start justify-between gap-2 rounded-2xl border border-border/60 bg-white/75 px-3.5 py-2.5 text-xs leading-relaxed text-foreground/90">
-                        <p>{card.moments[moment]!.caption}</p>
-                        {moment + 1 < card.moments.length &&
-                          images.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onMomentChange(moment + 1)
-                                onPick(undefined)
-                              }}
-                              className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-medium text-secondary-foreground hover:bg-secondary/80"
-                            >
-                              Sonraki an →
-                            </button>
-                          )}
-                      </div>
-                    )}
-                  </div>
-                )}
-
                 {/* Tek Görsel Üretimi */}
                 <div className="flex flex-col gap-2.5 rounded-2xl border border-border/50 bg-white/70 p-3">
                   {imageRefs.length > 0 && (

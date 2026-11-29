@@ -47,9 +47,6 @@ export function Home({
           <h1 className="text-[clamp(2.5rem,6.5vw,5.25rem)] leading-none text-stone-50 drop-shadow-[0_6px_28px_rgba(0,0,0,0.45)]">
             <Wordmark />
           </h1>
-          <p className="mt-2.5 text-[11px] tracking-[0.22em] text-stone-200/80 uppercase sm:text-xs">
-            Sözden sahneye, aile anıları
-          </p>
         </header>
 
         <nav
