@@ -1,13 +1,6 @@
 "use client"
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   IconCloud,
   IconVolume,
@@ -26,7 +19,7 @@ import {
 import { Home } from "@/components/sky/home"
 import { type PieAction } from "@/components/sky/pie-menu"
 import { SkyBackground } from "@/components/sky/sky-background"
-import { SkyScene } from "@/components/sky/sky-scene"
+import EdgeDistortionGallery from "@/components/ui/cue-fisheye-chromatic-card-grid"
 import {
   api,
   type Config,
@@ -37,10 +30,7 @@ import {
   post,
   uploadInterview,
 } from "@/lib/api/client"
-import { frameBounds, framePoint, zoomAt } from "@/lib/sky/camera"
 import { isTypingTarget } from "@/lib/sky/dom"
-import { buildSky } from "@/lib/sky/layout"
-import type { Camera, SkyEdge, SkyNode } from "@/lib/sky/types"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 
@@ -70,27 +60,18 @@ function Studio() {
   const [feedback, setFeedback] = useState("")
   const [selectedRefIds, setSelectedRefIds] = useState<string[]>([])
   const [useRefsInRefine, setUseRefsInRefine] = useState(false)
-  const [nodeOffsets, setNodeOffsets] = useState<
-    Record<string, { dx: number; dy: number }>
-  >({})
   const [previewSrc, setPreviewSrc] = useState<string | null>(null)
   const [ambientMuted, setAmbientMuted] = useState(false)
   const [ambientPlaying, setAmbientPlaying] = useState(false)
   const ambientAudioRef = useRef<HTMLAudioElement | null>(null)
   const personReqRef = useRef(0)
-  const lastFittedMemRef = useRef<string | null>(null)
 
   const [view, setView] = useState<ViewMode>("home")
   const [panel, setPanel] = useState<PanelKind>(null)
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("ekle")
-  const [focusId, setFocusId] = useState<string | null>(null)
   const [gathered, setGathered] = useState<Set<string>>(() => new Set())
-  const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, scale: 1 })
-  const [flying, setFlying] = useState(false)
-  const [travelEdgeId, setTravelEdgeId] = useState<string | null>(null)
 
   const heroRef = useRef<HTMLDivElement | null>(null)
-  const activeCardRef = useRef<HTMLDivElement | null>(null)
 
   const lastMemIdRef = useRef<string | undefined>(undefined)
   const seenImageIdsRef = useRef<Set<string>>(new Set())
@@ -170,9 +151,8 @@ function Studio() {
       setMem(undefined)
       setMemories([])
       setGathered(new Set())
-      setFocusId(null)
+      // Panel açık kalır: kişinin anıları hemen aynı panelde listelenir
       setView("home")
-      setPanel(null)
       void loadMemories(p.id)
     },
     [loadMemories]
@@ -237,196 +217,43 @@ function Studio() {
       syncMemory(updated)
     })
 
-  const baseGraph = useMemo(
-    () =>
-      buildSky(
-        memories,
-        mem?.id,
-        gathered,
-        moment,
-        mem?.jobs?.taslak?.status === "running" ? moment : null
-      ),
-    [memories, mem?.id, mem?.jobs?.taslak?.status, gathered, moment]
-  )
-
-  const graph = useMemo(() => {
-    if (Object.keys(nodeOffsets).length === 0) return baseGraph
-    return {
-      ...baseGraph,
-      nodes: baseGraph.nodes.map((n) => {
-        const off = nodeOffsets[n.id]
-        return off ? { ...n, x: n.x + off.dx, y: n.y + off.dy } : n
-      }),
+  // Aktif anının görselleri: galeride hareketli kartlar olarak gösterilir.
+  // Henüz üretilmiş görsel yoksa yüklenen (temizlenmiş) fotoğraflar kullanılır.
+  const activeMemoryImages = useMemo(() => {
+    if (!mem) return []
+    const items: { src: string; id?: string; moment: number }[] = []
+    for (const img of mem.images) {
+      const src = media(img.url)
+      if (src) items.push({ src, id: img.id, moment: img.moment })
     }
-  }, [baseGraph, nodeOffsets])
-
-  const rightOffset =
-    panel && typeof window !== "undefined" && window.innerWidth >= 768
-      ? Math.min(440, window.innerWidth * 0.46)
-      : 0
-
-  const fitCluster = useCallback(
-    (memoryId?: string) => {
-      if (typeof window === "undefined") return
-      const target =
-        graph.clusters.find((c) => c.memoryId === (memoryId ?? mem?.id)) ??
-        graph.clusters[0]
-      if (!target) return
-      setFlying(true)
-      setCamera(
-        frameBounds(
-          target.bounds,
-          window.innerWidth,
-          window.innerHeight,
-          rightOffset
-        )
-      )
-    },
-    [graph.clusters, mem?.id, rightOffset]
-  )
-
-  const focusNode = useCallback(
-    (node: SkyNode) => {
-      if (typeof window === "undefined") return
-      setFocusId(node.id)
-      const targetMem = memories.find((m) => m.id === node.memoryId)
-      if (targetMem && targetMem.id !== mem?.id) {
-        setMem(targetMem)
+    if (items.length === 0) {
+      for (const inp of mem.inputs) {
+        if (inp.kind === "image" && inp.safe_file) {
+          const src = media(inp.safe_file)
+          if (src) items.push({ src, moment: 0 })
+        }
       }
-      if (node.moment !== undefined) setMoment(node.moment)
-      if (node.imageId) setPicked(node.imageId)
-
-      setFlying(true)
-      setCamera(
-        framePoint(
-          node.x,
-          node.y,
-          window.innerWidth,
-          window.innerHeight,
-          1,
-          rightOffset
-        )
-      )
-
-      if (node.kind === "image" || node.kind === "ghost") {
-        setWorkspaceTab("gorseller")
-        setPanel("workspace")
-      } else if (node.kind === "card") {
-        setWorkspaceTab("ekle")
-        setPanel("workspace")
-      } else if (node.kind === "film" || node.kind === "video") {
-        setWorkspaceTab("film")
-        setPanel("workspace")
-      }
-    },
-    [memories, mem?.id, rightOffset]
-  )
-
-  const travelEdge = useCallback(
-    (edge: SkyEdge) => {
-      const targetId = focusId === edge.to ? edge.from : edge.to
-      const target = graph.nodes.find((n) => n.id === targetId)
-      if (!target) return
-      setTravelEdgeId(edge.id)
-      window.setTimeout(() => {
-        focusNode(target)
-      }, 220)
-      window.setTimeout(() => {
-        setTravelEdgeId(null)
-      }, 650)
-    },
-    [focusId, graph.nodes, focusNode]
-  )
-
-  useLayoutEffect(() => {
-    if (view !== "sky") {
-      lastFittedMemRef.current = null
-      return
     }
-    if (
-      mem?.id &&
-      graph.clusters.length > 0 &&
-      !focusId &&
-      lastFittedMemRef.current !== mem.id
-    ) {
-      lastFittedMemRef.current = mem.id
-      fitCluster(mem.id)
-    }
-  }, [view, mem?.id, graph.clusters.length, focusId, fitCluster])
+    return items
+  }, [mem])
 
+  // Klavye: Esc önizlemeyi, açık paneli ya da anıyı kapatır
   useEffect(() => {
-    if (!flying) return
-    const t = window.setTimeout(() => setFlying(false), 950)
-    return () => window.clearTimeout(t)
-  }, [flying, camera])
-
-  // Klavye seyrüseferi
-  useEffect(() => {
-    if (view !== "sky") return
+    if (view === "home") return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
       if (isTypingTarget(e.target)) return
-
-      if (e.key === "Escape") {
-        if (previewSrc) {
-          setPreviewSrc(null)
-        } else if (panel) {
-          setPanel(null)
-        } else {
-          setFocusId(null)
-        }
-        return
-      }
-      if (e.key === "Home") {
-        e.preventDefault()
-        const cardNode = graph.nodes.find(
-          (n) => n.kind === "card" && n.memoryId === mem?.id
-        )
-        if (cardNode) focusNode(cardNode)
-        else fitCluster()
-        return
-      }
-      if (e.key === "+" || e.key === "=") {
-        e.preventDefault()
-        setFlying(false)
-        setCamera((c) =>
-          zoomAt(c, window.innerWidth / 2, window.innerHeight * 0.45, 1.18)
-        )
-        return
-      }
-      if (e.key === "-") {
-        e.preventDefault()
-        setFlying(false)
-        setCamera((c) =>
-          zoomAt(c, window.innerWidth / 2, window.innerHeight * 0.45, 0.85)
-        )
-        return
-      }
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-        if (graph.nodes.length === 0) return
-        e.preventDefault()
-        const sorted = [...graph.nodes].sort((a, b) => a.x - b.x || a.y - b.y)
-        const idx = sorted.findIndex((n) => n.id === focusId)
-        const nextIdx =
-          e.key === "ArrowRight"
-            ? (idx + 1) % sorted.length
-            : (idx - 1 + sorted.length) % sorted.length
-        const next = sorted[nextIdx]
-        if (next) focusNode(next)
+      if (e.key !== "Escape") return
+      if (previewSrc) setPreviewSrc(null)
+      else if (panel === "new" || panel === "memories") setPanel(null)
+      else {
+        setView("home")
+        setPanel(null)
       }
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [
-    view,
-    panel,
-    previewSrc,
-    graph.nodes,
-    focusId,
-    mem?.id,
-    focusNode,
-    fitCluster,
-  ])
+  }, [view, panel, previewSrc])
 
   const openMemoryInSky = (m: Memory) => {
     setGathered((prev) => {
@@ -435,10 +262,8 @@ function Studio() {
       return next
     })
     setMem(m)
-    setNodeOffsets({})
     setMoment(0)
     setPicked(undefined)
-    setFocusId(null)
     setView("sky")
     setPanel("workspace")
     setWorkspaceTab(m.images.length > 0 ? "gorseller" : "ekle")
@@ -590,7 +415,7 @@ function Studio() {
         onPause={() => setAmbientPlaying(false)}
         className="sr-only"
       />
-      <SkyBackground camera={view === "sky" ? camera : undefined} />
+      {view === "home" && <SkyBackground />}
 
       {/* Hata bildirimi */}
       {error && (
@@ -683,34 +508,20 @@ function Studio() {
           }}
         />
       ) : (
-        <SkyScene
-          graph={graph}
-          camera={camera}
-          flying={flying}
-          focusId={focusId}
-          travelEdgeId={travelEdgeId}
-          hasMovedNodes={Object.keys(nodeOffsets).length > 0}
-          activeCardRef={activeCardRef}
-          onCameraChange={setCamera}
-          onStopFlying={() => setFlying(false)}
-          onFocusNode={focusNode}
-          onDoubleClickNode={(node) => {
-            if (node.kind === "image" && node.src) {
-              setPreviewSrc(node.src)
+        <EdgeDistortionGallery
+          images={activeMemoryImages.map((item) => item.src)}
+          bg="#f7f4fb"
+          showSyntheticBadge={(mem?.images.length ?? 0) > 0}
+          emptyMessage="Bu anıda henüz görsel yok · Sağdaki panelden ekleyip görsel üretin"
+          onCardClick={(idx, src) => {
+            const target = activeMemoryImages[idx]
+            if (target) {
+              setMoment(target.moment)
+              if (target.id) setPicked(target.id)
+              setWorkspaceTab("gorseller")
             }
+            setPreviewSrc(src)
           }}
-          onMoveNode={(nodeId, dx, dy) =>
-            setNodeOffsets((prev) => {
-              const cur = prev[nodeId] ?? { dx: 0, dy: 0 }
-              return {
-                ...prev,
-                [nodeId]: { dx: cur.dx + dx, dy: cur.dy + dy },
-              }
-            })
-          }
-          onResetNodes={() => setNodeOffsets({})}
-          onTravelEdge={travelEdge}
-          onFitCluster={() => fitCluster()}
         />
       )}
 

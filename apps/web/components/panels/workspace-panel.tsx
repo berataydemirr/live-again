@@ -23,6 +23,7 @@ import {
 } from "@/components/image-inputs"
 import { InterviewAudio } from "@/components/interview-audio"
 import { MistPanel } from "@/components/sky/mist-panel"
+import { PixelAsciiMedia } from "@/components/sky/pixel-ascii-media"
 import { media, type Memory, type Person } from "@/lib/api/client"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
@@ -36,6 +37,15 @@ import { Textarea } from "@workspace/ui/components/textarea"
 
 export type WorkspaceTab = "ekle" | "gorseller" | "film"
 type InputMode = "text" | "image" | "audio" | "video"
+
+function hashSeed(value: string): number {
+  let hash = 2166136261
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return hash >>> 0
+}
 
 const JOB_LABELS: Record<string, string> = {
   girdi: "Ekleme",
@@ -574,16 +584,30 @@ export function WorkspacePanel({
                         key={img.id}
                         className="flex flex-col gap-1.5 rounded-xl bg-white/80 p-1.5"
                       >
-                        <div className="relative overflow-hidden rounded-lg">
-                          <img
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onPick(img.id)
+                            void onSelectImage(img.id, img.moment)
+                          }}
+                          className="group relative w-full cursor-pointer overflow-visible text-left focus-visible:outline-none"
+                        >
+                          <PixelAsciiMedia
                             src={media(img.url)}
-                            alt="Sentetik anı görseli"
-                            className="aspect-video w-full object-cover"
+                            kind="image"
+                            variant="panel"
+                            seed={hashSeed(
+                              `${mem.id}:${img.moment}:${img.id || img.url}`
+                            )}
+                            alt="Sentetik anı"
+                            className="aspect-video w-full transition-transform duration-300 group-hover:scale-[1.02]"
+                            innerOverlay={
+                              <span className="pointer-events-none absolute top-1.5 left-1.5 z-10 rounded bg-black/55 px-1.5 py-0.5 text-[9px] text-white">
+                                Sentetik anı
+                              </span>
+                            }
                           />
-                          <span className="absolute top-1 left-1 rounded bg-black/55 px-1.5 py-0.5 text-[9px] text-white">
-                            Sentetik anı
-                          </span>
-                        </div>
+                        </button>
                         <Button
                           size="sm"
                           variant="secondary"
@@ -610,20 +634,29 @@ export function WorkspacePanel({
                   <button
                     type="button"
                     onClick={() => onPreviewImage?.(media(activeImg.url))}
-                    className="group relative overflow-hidden rounded-xl text-left focus-visible:outline-none"
+                    className="group relative w-full cursor-zoom-in overflow-visible text-left focus-visible:outline-none"
                     title="Tam ekran görüntüle"
                   >
-                    <img
+                    <PixelAsciiMedia
                       src={media(activeImg.url)}
-                      alt="Sentetik anı görseli"
-                      className="aspect-video w-full cursor-zoom-in object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                      kind="image"
+                      variant="panel"
+                      seed={hashSeed(
+                        `${mem.id}:${activeImg.moment}:${activeImg.id || activeImg.url}`
+                      )}
+                      alt="Sentetik anı"
+                      className="aspect-video w-full transition-transform duration-300 group-hover:scale-[1.02]"
+                      innerOverlay={
+                        <>
+                          <span className="pointer-events-none absolute top-2 left-2 z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] text-white">
+                            Sentetik anı
+                          </span>
+                          <span className="pointer-events-none absolute right-2 bottom-2 z-10 grid size-7 place-items-center rounded-full bg-black/50 text-white opacity-80 transition-opacity group-hover:opacity-100">
+                            <IconMaximize className="size-3.5" />
+                          </span>
+                        </>
+                      }
                     />
-                    <span className="absolute top-2 left-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] text-white">
-                      Sentetik anı
-                    </span>
-                    <span className="absolute right-2 bottom-2 grid size-7 place-items-center rounded-full bg-black/50 text-white opacity-80 transition-opacity group-hover:opacity-100">
-                      <IconMaximize className="size-3.5" />
-                    </span>
                   </button>
 
                   {activeSound && onToggleAmbient && (
